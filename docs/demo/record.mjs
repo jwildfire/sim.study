@@ -119,7 +119,7 @@ await press('#tab-week'); await page.evaluate(() => { const t = document.querySe
 await say('Monitoring', 'gsm reviews every site, every month. Red roofs need a look.', 'look'); await untilDay(124);
 await press('#tab-safety'); await mark('#panel .blind'); await say('Safety', 'Adverse events as they arrive. Blinded until lock.', 'ask'); await untilDay(152);
 await press('#tab-sub'); await mark(null); await say('Regulatory', 'What a submission needs, and what isn’t built yet.', 'ask'); await untilDay(184);
-await mark(null); await say('Database lock', 'Last data in. Lock, unblind, analyse.', 'hack');
+await mark(null); await say('Database lock', 'Last data in. Lock, unblind, analyze.', 'hack');
 await page.waitForFunction(() => window.__sim.S.done, null, { timeout: 60000 }); await sleep(600);
 await mark('#panel .csr table'); await say('Statistics', 'Results by arm, from the study’s own analysis tables.', 'yes'); await sleep(3600);
 await mark(null); await say('Every row is synthetic', 'Built from open blocks: gsm.datasim, study.builder, gsm, safety.viz.', 'hello'); await sleep(3600);
