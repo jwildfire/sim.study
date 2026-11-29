@@ -25,7 +25,7 @@
   ];
   const CFG = {
     id: "ORG-301", target: 240, uln: 40, start: new Date(2027, 0, 4),
-    title: "A randomised, double-blind, placebo-controlled phase 3 study of orangeril in adults with hypertension",
+    title: "A randomized, double-blind, placebo-controlled phase 3 study of orangeril in adults with hypertension",
     primary: "Change from baseline in seated systolic blood pressure at week 12",
     planFrom: 21, planTo: 180, qtl: 0.15,
   };
@@ -112,8 +112,8 @@
         p.arm = site.block.pop(); p.status = "active"; site.rand++; site.on++; S.nRand++;
         p.resp = norm(p.arm ? -12.5 : -4, 11);
         p.liver = R() < (p.arm ? 0.04 : 0.005);
-        if (S.nRand === 1) mile("First patient randomised");
-        if (S.nRand === CFG.target / 2) mile("Half of the patients randomised");
+        if (S.nRand === 1) mile("First patient randomized");
+        if (S.nRand === CFG.target / 2) mile("Half of the patients randomized");
       } else if (i <= 5 && R() < (p.arm ? 0.022 : 0.016)) {
         p.status = "dropped"; site.on--; site.dropped++; enter(site, "DS"); return;
       }
@@ -181,7 +181,7 @@
       return z > 0 ? 1 - p : p;
     }
 
-    function analyse() {
+    function analyze() {
       const arms = [0, 1].map((a) => {
         const all = S.subjects.filter((p) => p.arm === a);
         const ch = all.filter((p) => p.sbp[5] !== undefined && p.sbp[1] !== undefined).map((p) => p.sbp[5] - p.sbp[1]);
@@ -249,7 +249,7 @@
       if (!locked) { S.cuts.push(cut); deliv("cuts").count++; if (d > 0 && d % 7 === 0) snapshot(); }
 
       const stillIn = S.subjects.some((p) => p.status === "screening"), active = S.subjects.some((p) => p.status === "active");
-      if (S.phase === "enrolling" && S.recruitClosed && !stillIn) { S.phase = "treatment"; mile("Last patient randomised (" + S.nRand + " in all)"); }
+      if (S.phase === "enrolling" && S.recruitClosed && !stillIn) { S.phase = "treatment"; mile("Last patient randomized (" + S.nRand + " in all)"); }
       if (S.phase === "treatment" && !active) { S.phase = "cleaning"; S.lplv = d; mile("Last patient, last visit"); S.sites.forEach((s) => { s.qDelay = 1; s.lag = Math.min(s.lag, 2); }); }
       if (S.phase === "cleaning" && d >= S.lplv + 10 && S.pending === 0 && S.openQ === 0) {
         S.phase = "analysis"; mile("Database lock"); const x = deliv("lock"); x.status = "done"; x.day = d;
@@ -257,7 +257,7 @@
         timers.push([d + 1, () => { S.unblinded = true; say("Treatment codes released to the statisticians.", "mile"); }],
           [d + 4, () => finish("sdtm", "built and checked")], [d + 8, () => finish("adam", "built and checked")],
           [d + 12, () => finish("tlf", "run from the analysis datasets")],
-          [d + 14, () => { S.results = analyse(); S.phase = "reporting"; mile("Topline results"); }],
+          [d + 14, () => { S.results = analyze(); S.phase = "reporting"; mile("Topline results"); }],
           [d + 42, () => finish("csr", "signed")], [d + 44, () => { finish("package", "assembled"); S.done = true; S.phase = "ready to submit"; mile("Ready to submit"); }]);
       }
       for (let k = timers.length - 1; k >= 0; k--) if (d >= timers[k][0]) { const f = timers[k][1]; timers.splice(k, 1); f(); }
