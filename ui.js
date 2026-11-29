@@ -214,7 +214,7 @@
   const SEEN = "simstudy.about.seen";
   function openAbout() {
     const body = overlay("What is simstudy?", "An end-to-end clinical trial simulator", "sb about");
-    const can = ["Run a study on a clock: sites open, participants enrol, data arrives", "Cut the raw data every day and take an operational snapshot every week", "Review every site's risk each month, with amber and red flags", "Review safety blinded, then lock the database and analyse by arm", "Draw the charts with safety.viz and gsm.viz", "Play any study that study.builder has built"];
+    const can = ["Run a study on a clock: sites open, participants enroll, data arrives", "Cut the raw data every day and take an operational snapshot every week", "Review every site's risk each month, with amber and red flags", "Review safety blinded, then lock the database and analyze by arm", "Draw the charts with safety.viz and gsm.viz", "Play any study that study.builder has built"];
     const cannot = ["Open and close data queries", "Make SDTM datasets and define.xml", "Make submission-grade tables, listings and figures", "Write the clinical study report"];
     const row = (ok) => (t) => "<li class='" + (ok ? "yes" : "no") + "'><i aria-hidden='true'>" + (ok ? "✓" : "✗") + "</i><span>" + (ok ? "" : "<span class='sr'>Not yet: </span>") + t + "</span></li>";
     body.innerHTML =
@@ -343,18 +343,18 @@
     if (!s.active) return h + "Opens on day " + s.actDay + "</div>";
     if (built()) return h + s.screened + " screened · " + s.rand + " enrolled · " + s.completed + " completed · " + s.dropped + " discontinued<br>" + s.aeN + " adverse events · " + s.pdN + " protocol deviations<br><span class='soft'>This study was simulated ahead of time, so a monitor cannot change it yet. The made-up trial lets you send one.</span></div>";
     const can = s.monitor === null && !locked();
-    return h + s.screened + " screened · " + s.rand + " randomised · " + s.on + " on study · " + s.completed + " completed · " + s.dropped + " discontinued" +
+    return h + s.screened + " screened · " + s.rand + " randomized · " + s.on + " on study · " + s.completed + " completed · " + s.dropped + " discontinued" +
       "<br>Monitoring visits: " + s.visitsBy + (s.found ? " · last finding: " + ({ underreport: "adverse events under-reported", slow: "slow data entry", sloppy: "careless data entry" })[s.found] : "") +
       "<br><button data-monitor='" + s.i + "'" + (can ? "" : " disabled") + " style='margin-top:6px'>" + (s.monitor !== null ? "Monitor on the way" : "Send a monitor · $15k") + "</button></div>";
   }
 
   function pWeek() {
-    const sn = S.snapshots[S.snapshots.length - 1], word = built() ? "enrolled" : "randomised";
+    const sn = S.snapshots[S.snapshots.length - 1], word = built() ? "enrolled" : "randomized";
     let h = sel !== null && S.sites[sel] ? siteCard(S.sites[sel]) : "";
     if (!sn) return h + "<h2>Weekly operational snapshot</h2><p class='soft'>The first snapshot is taken on day 7.</p>";
-    h += "<h2>Weekly snapshot " + sn.n + " · " + date(sn.day) + "</h2><p class='soft'>Enrolment against plan, and each site's risk indicators.</p>";
+    h += "<h2>Weekly snapshot " + sn.n + " · " + date(sn.day) + "</h2><p class='soft'>Enrollment against plan, and each site's risk indicators.</p>";
     h += "<div class='stats'>" + stat(sn.rand + "/" + S.cfg.target, word) + stat(sn.plan, "planned by now") + stat(sn.screened, "screened") + stat(Math.round(sn.dropRate * 100) + "%", "discontinued") + "</div>";
-    if (sn.qtl) h += "<div class='note'>Quality tolerance limit crossed: more than " + S.cfg.qtl * 100 + "% of randomised patients have discontinued.</div>";
+    if (sn.qtl) h += "<div class='note'>Quality tolerance limit crossed: more than " + S.cfg.qtl * 100 + "% of randomized patients have discontinued.</div>";
     const xm = Math.max(S.cfg.planTo, S.day);
     h += cv("ce", (el) => chart(el, { xmax: xm, ymax: S.cfg.target * 1.05, xl: weekTicks(xm), series: [{ name: "plan", color: "#888", dash: [4, 3], width: 1.5, pts: [[0, 0], [S.cfg.planFrom, 0], [S.cfg.planTo, S.cfg.target], [xm, S.cfg.target]] }, { name: word, color: "#1f3a6e", pts: S.snapshots.map((x) => [x.day, x.rand]) }] }));
     if (built()) {
@@ -406,7 +406,7 @@
 
   function pCsrBuilt() {
     const R = S.results;
-    if (!R) return "<h2>Analysis results</h2><div class='blind'>Sealed until the database is locked and analysed. The study is in: " + esc(S.phase) + ".</div>";
+    if (!R) return "<h2>Analysis results</h2><div class='blind'>Sealed until the database is locked and analyzed. The study is in: " + esc(S.phase) + ".</div>";
     const short = (n) => esc(String(n).replace("Xanomeline", "Xan."));
     const hd = "<tr><th></th>" + R.arms.map((a) => "<th>" + short(a.name) + "</th>").join("") + "</tr>", row = (l, f) => "<tr><td>" + l + "</td>" + R.arms.map((a) => "<td>" + f(a) + "</td>").join("") + "</tr>";
     let h = "<div class='csr'><h2>" + esc(S.cfg.id) + " · Analysis results</h2><p><i>" + esc(S.cfg.title) + ".</i></p><p>From study.builder's ADaM and analysis layers, as the study stood at its last snapshot. The study file holds " + Math.round(S.last / 30.4) + " months, so late visits have few participants.</p>";
@@ -426,10 +426,10 @@
     if (!R) return "<h2>Clinical study report</h2><div class='blind'>Sealed until topline. The study is in: " + S.phase + ".</div><h3>Planned tables and figures</h3><p>14.1.1 Patient disposition<br>14.2.1 Primary endpoint<br>14.3.1 Overview of adverse events<br>Figure 1 Mean systolic blood pressure by visit</p>";
     const [a, b] = R.arms, pv = R.p < 0.001 ? "&lt;0.001" : R.p.toFixed(3), win = R.hi < 0;
     let h = "<div class='csr'><h2>" + S.cfg.id + " · Clinical study report" + (S.done ? "" : " (draft)") + "</h2><p><i>" + S.cfg.title + ".</i></p>";
-    h += "<p><b>Synopsis.</b> " + R.screened + " patients were screened at 12 sites and " + (a.n + b.n) + " were randomised. At week 12, systolic blood pressure had changed by " + n1(b.mean) + " mm Hg on orangeril and " + n1(a.mean) + " mm Hg on placebo: a difference of " + n1(R.diff) + " mm Hg (95% interval " + n1(R.lo) + " to " + n1(R.hi) + "; p " + pv + "). " + (win ? "The study met its primary endpoint." : "The study did not meet its primary endpoint.") + "</p>";
+    h += "<p><b>Synopsis.</b> " + R.screened + " patients were screened at 12 sites and " + (a.n + b.n) + " were randomized. At week 12, systolic blood pressure had changed by " + n1(b.mean) + " mm Hg on orangeril and " + n1(a.mean) + " mm Hg on placebo: a difference of " + n1(R.diff) + " mm Hg (95% interval " + n1(R.lo) + " to " + n1(R.hi) + "; p " + pv + "). " + (win ? "The study met its primary endpoint." : "The study did not meet its primary endpoint.") + "</p>";
     const row = (l, f) => "<tr><td>" + l + "</td><td>" + f(a) + "</td><td>" + f(b) + "</td></tr>", hd = "<tr><th></th><th>Placebo</th><th>Orangeril</th></tr>";
-    h += "<b>Table 14.1.1 Patient disposition</b><table>" + hd + row("Randomised", (x) => x.n) + row("Completed", (x) => x.completed + " (" + pct(x.completed, x.n) + ")") + row("Discontinued", (x) => x.dropped + " (" + pct(x.dropped, x.n) + ")") + "</table>";
-    h += "<b>Table 14.2.1 " + S.cfg.primary + "</b><table>" + hd + row("Patients analysed", (x) => x.nPrim) + row("Baseline, mean", (x) => n1(x.base)) + row("Change, mean (SD)", (x) => n1(x.mean) + " (" + n1(x.sd) + ")") + "<tr><td>Difference (95% interval)</td><td colspan='2'>" + n1(R.diff) + " (" + n1(R.lo) + ", " + n1(R.hi) + ")</td></tr><tr><td>p-value</td><td colspan='2'>" + pv + "</td></tr></table>";
+    h += "<b>Table 14.1.1 Patient disposition</b><table>" + hd + row("Randomized", (x) => x.n) + row("Completed", (x) => x.completed + " (" + pct(x.completed, x.n) + ")") + row("Discontinued", (x) => x.dropped + " (" + pct(x.dropped, x.n) + ")") + "</table>";
+    h += "<b>Table 14.2.1 " + S.cfg.primary + "</b><table>" + hd + row("Patients analyzed", (x) => x.nPrim) + row("Baseline, mean", (x) => n1(x.base)) + row("Change, mean (SD)", (x) => n1(x.mean) + " (" + n1(x.sd) + ")") + "<tr><td>Difference (95% interval)</td><td colspan='2'>" + n1(R.diff) + " (" + n1(R.lo) + ", " + n1(R.hi) + ")</td></tr><tr><td>p-value</td><td colspan='2'>" + pv + "</td></tr></table>";
     h += "<b>Table 14.3.1 Overview of adverse events, patients (%)</b><table>" + hd + row("Any adverse event", (x) => x.anyAE + " (" + pct(x.anyAE, x.n) + ")") + row("Serious", (x) => x.sae + " (" + pct(x.sae, x.n) + ")") + row("Severe", (x) => x.severe + " (" + pct(x.severe, x.n) + ")") + row("ALT above 3 × upper limit", (x) => x.alt3 + " (" + pct(x.alt3, x.n) + ")") + row("Events", (x) => x.events) + "</table>";
     h += "<b>Figure 1 Mean systolic blood pressure by visit, mm Hg</b>" + cv("cf", (el) => chart(el, { xmax: 14, ymin: 130, ymax: 165, xl: [[0, "base"], [2, "wk 2"], [4, "wk 4"], [8, "wk 8"], [12, "wk 12"], [14, "f/u"]], series: R.arms.map((x, i) => ({ name: x.name.toLowerCase(), color: i ? "#d0661f" : "#888", dots: true, pts: x.curve.map((y, j) => [S.visits[j].d / 7, y]).slice(1) })) }));
     h += "<p style='font-size:12px;color:#555'>Method in the made-up trial: patients with a week 12 value, two-sample comparison of means, normal approximation.</p></div>";

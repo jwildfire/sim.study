@@ -26,7 +26,7 @@
   }
 
   const DOMS = [
-    ["ENROLL", "Screening and enrolment", "enroll_dt"], ["VISIT", "Visits", "visit_dt"], ["VS", "Vital signs", "vs_dt"], ["LB", "Laboratory", "lb_dt"],
+    ["ENROLL", "Screening and enrollment", "enroll_dt"], ["VISIT", "Visits", "visit_dt"], ["VS", "Vital signs", "vs_dt"], ["LB", "Laboratory", "lb_dt"],
     ["EG", "ECG", "eg_dt"], ["QS", "Questionnaires", "qs_dt"], ["AE", "Adverse events", "aest_dt"], ["PD", "Protocol deviations", "dvdtm"],
     ["STUDCOMP", "Study completion", "mincreated_dts"], ["SDRGCOMP", "Treatment completion", "mincreated_dts"],
     ["QUERY", "Queries", null], ["DATAENT", "Data entry", null], ["DATACHG", "Data changes", null],
@@ -138,7 +138,7 @@
       say("Risk review " + h.number + " (gsm, " + metrics.length + " metrics): " + red + " red, " + amber + " amber of " + S.sites.filter((s) => s.kri).length + " sites.", "rbqm");
     }
 
-    function analyse() {
+    function analyze() {
       const snap = study, adsl = table("adam", "ADSL", snap), adae = table("adam", "ADAE", snap), eff = table("analysis", "EfficacySummary", snap), top = table("analysis", "AESummaryByArm", snap);
       const comp = table("raw", "STUDCOMP"), out = {};
       const arms = S.arms.map((name) => {
@@ -194,7 +194,7 @@
         S.phase = "analysis"; mile("Database lock"); const x = deliv("lock"); x.status = "done"; x.day = d;
         ["cuts", "snaps", "reviews"].forEach((k) => { deliv(k).status = "done"; deliv(k).day = d; });
         timers.push([d + 1, () => { S.unblinded = true; say("Treatment codes released to the statisticians.", "mile"); }], [d + 3, () => finish("adam")], [d + 7, () => finish("analysis")],
-          [d + 9, () => { S.results = analyse(); mile("Analysis results"); S.done = true; S.phase = "analysed"; S.banner = "LOCKED AND ANALYSED"; }]);
+          [d + 9, () => { S.results = analyze(); mile("Analysis results"); S.done = true; S.phase = "analyzed"; S.banner = "LOCKED AND ANALYZED"; }]);
       }
       for (let k = timers.length - 1; k >= 0; k--) if (d >= timers[k][0]) { const f = timers[k][1]; timers.splice(k, 1); f(); }
       return cut;

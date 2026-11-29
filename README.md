@@ -3,7 +3,7 @@
 **A clinical trial you can play, pause and speed up.**
 
 Sim Study puts a clock on a simulated trial. Press Play and the study runs a day at a time:
-sites open, participants enrol, data arrives, risk reviews flag sites, the database locks and
+sites open, participants enroll, data arrives, risk reviews flag sites, the database locks and
 the analysis comes out. It is drawn as a small city, with the sites around a sponsor campus.
 
 **▶ Try it: <https://jwildfire.github.io/sim.study/>**
@@ -31,9 +31,9 @@ submission.
   adverse events, deviations, who left), each with a bar for what it gained in every week; then
   study.builder's facts for the study, and its full study view (every layer, table and participant) one press away.
 - **Data hub: daily raw data cuts.** The rows of each raw table that are dated today, and to date.
-- **Monitoring: weekly operational snapshots.** Enrolment against plan, screening and discontinuations.
+- **Monitoring: weekly operational snapshots.** Enrollment against plan, screening and discontinuations.
 - **Monitoring: risk-based quality monitoring.** Each month's review of every site on eight metrics, with
-  amber and red flags. A site's roof in the city is its risk colour.
+  amber and red flags. A site's roof in the city is its risk color.
 - **Safety: the review.** Adverse events as they arrive, pooled and blinded until the database locks.
 - **Statistics: lock and analysis.** Treatment codes are released, and adverse events and efficacy come out
   by arm.
@@ -92,7 +92,7 @@ Sim Study is a thin layer. The work is done by the projects below.
 - Every row is synthetic. A flag on a simulated site says nothing about any real one.
 - In the pilot study, Sim Study makes no data. It places each raw row on the day its own date
   says, and it reads gsm's monthly results as they are.
-- gsm.datasim builds a study a month at a time, so enrolment arrives in monthly steps and the
+- gsm.datasim builds a study a month at a time, so enrollment arrives in monthly steps and the
   risk reviews and charts are monthly. Weekly snapshots count what has arrived; they do not
   re-run gsm.
 - A row dated after the study file's last snapshot is counted on the last day, so the last day's cut is
