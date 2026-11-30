@@ -8,7 +8,7 @@
   const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const canBuild = !!(window.StudyBuilder && window.SIM_STUDY_FILE && window.DecompressionStream);
 
-  let S, mode = "arcade", opened = null, speed = 7, playing = false, acc = 0, sel = null, tab = "over", vans = [], widget = null, lastT = 0, dirty = true, lastRender = 0, newsN = -1;
+  let held = false, S, mode = "arcade", opened = null, speed = 7, playing = false, acc = 0, sel = null, tab = "over", vans = [], widget = null, lastT = 0, dirty = true, lastRender = 0, newsN = -1;
   // a tab a department, each named for its building in the city: [tab, name, building]
   const TABS = [["over", "HQ", "hq"], ["today", "Data hub", "hub"], ["clean", "Data cleaning", "dm"], ["week", "Monitoring", "rbqm"], ["safety", "Safety", "safety"], ["csr", "Statistics", "stats"], ["sub", "Regulatory", "reg"]];
   const FORMS = [["DM", "Demographics"], ["VS", "Vital signs"], ["LB", "Laboratory"], ["EX", "Dosing"], ["AE", "Adverse events"], ["DS", "Disposition"], ["DV", "Protocol deviations"]];
@@ -158,6 +158,7 @@
 
   // ---------- the other projects' charts, opened over the city ----------
   const SB_BASE = "https://jwildfire.github.io/study.builder/";
+  const SCN = window.SimStudy.scenarios || null;
   function closeViz() { if (widget && widget.destroy) { try { widget.destroy(); } catch (e) { /* the widget is gone already */ } } widget = null; $("viz").hidden = true; $("vizBody").textContent = ""; }
   function overlay(title, sub, cls) { closeViz(); playing = false; const body = $("vizBody"); body.className = cls || ""; $("viz").hidden = false; $("vizTitle").textContent = title; $("vizSub").textContent = sub; return body; }
 
@@ -205,6 +206,18 @@
       const mark = document.createElement("i"); mark.textContent = entry.id === MADE_UP.id ? "Game" : ready ? "Ready" : "Not built";
       row.title = entry.name; row.append(name, mark, facts); row.addEventListener("click", () => pick(entry)); host.appendChild(row);
     });
+    // Scenarios: guided cases, each on one study stopped on one day.
+    if (SCN && SCN.list.length) {
+      const head = document.createElement("p"); head.className = "pick-head"; head.textContent = "Scenarios"; menu.insertBefore(head, note);
+      const group = document.createElement("div"); group.className = "pick-host"; group.setAttribute("role", "group"); group.setAttribute("aria-label", "Scenarios"); menu.insertBefore(group, note);
+      SCN.list.forEach((def) => {
+        const row = document.createElement("button"); row.type = "button"; row.className = "prow" + (SCN.on === def.id ? " on" : ""); row.dataset.scenario = def.id;
+        const name = document.createElement("b"); name.textContent = def.title;
+        const facts = document.createElement("span"); facts.textContent = def.line || "";
+        const mark = document.createElement("i"); mark.textContent = def.minutes + " min";
+        row.title = def.title; row.append(name, mark, facts); row.addEventListener("click", () => { closeChooser(); SCN.start(def.id); }); group.appendChild(row);
+      });
+    }
     const first = host.querySelector(".on") || host.firstChild; if (first) first.focus();
   }
   document.addEventListener("click", (e) => { const m = $("pickMenu"); if (!m.hidden && !m.contains(e.target) && !$("pick").contains(e.target)) closeChooser(); });
@@ -458,7 +471,7 @@
     $("date").textContent = date(d) + " · day " + d + " · week " + (Math.floor(d / 7) + 1);
     $("money").textContent = built() ? S.cfg.id + " · " + S.nRand + "/" + S.cfg.target + " enrolled" : "$" + (S.spent / 1e6).toFixed(1) + "M spent";
     $("phase").textContent = cap(S.phase);
-    $("play").textContent = S.done ? "■ Finished" : playing ? "❚❚ Pause" : "▶ Play"; $("play").disabled = S.done; $("stepBtn").disabled = S.done;
+    $("play").textContent = S.done ? "■ Finished" : playing ? "❚❚ Pause" : "▶ Play"; $("play").disabled = S.done || held; $("stepBtn").disabled = S.done || held; $("speedBtn").disabled = held; document.querySelectorAll("[data-speed]").forEach((b) => { b.disabled = held; });
     document.querySelectorAll("[data-speed]").forEach((b) => b.classList.toggle("on", +b.dataset.speed === speed));
     $("play").classList.toggle("on", playing && !S.done);
     $("speedBtn").textContent = ({ 1: "1 day/s", 7: "1 wk/s", 30: "1 mo/s" })[speed] + ($("timeMore").hidden ? " ▸" : " ◂");
@@ -491,7 +504,8 @@
     if (dirty && t - lastRender > 220) { lastRender = t; render(); }
     requestAnimationFrame(frame);
   }
-  async function start(m, seed, picked, listedId) {
+  async function start(m, seed, picked, listedId, forScenario) {
+    if (!forScenario && SCN && SCN.on) SCN.end();
     playing = false; closeViz(); let made = null, problem = null;
     if (m === "built" && picked) {
       try { made = window.SimStudy.fromBuilt(picked, {}); if (!made.sites.length) throw new Error("the study has no sites"); made.cfg.listed = listedId || null; made.news.push({ day: 0, kind: "info", text: "Opened " + made.cfg.id + " from study.builder's portfolio. Every row is synthetic." }); } catch (e) { problem = String(e); made = null; }
@@ -514,7 +528,7 @@
 
   $("tabs").innerHTML = TABS.map(([k, n, b]) => "<button role='tab' id='tab-" + k + "' data-tab='" + k + "'><i style='background:" + CAMPUS.find((x) => x.k === b).col + "'></i>" + n + "</button>").join("");
   $("tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) { tab = b.dataset.tab; $("panel").scrollTop = 0; render(); } });
-  $("play").addEventListener("click", () => { playing = !playing; if (playing) closeViz(); render(); });
+  $("play").addEventListener("click", () => { if (held) return; playing = !playing; if (playing) closeViz(); render(); });
   $("speedBtn").addEventListener("click", () => { const m = $("timeMore"); m.hidden = !m.hidden; $("speedBtn").setAttribute("aria-expanded", String(!m.hidden)); render(); });
   $("pick").addEventListener("click", openChooser);
   $("info").addEventListener("click", openAbout);
@@ -536,9 +550,20 @@
     if (dept) { tab = TABS.find((t) => t[2] === dept)[0]; $("panel").scrollTop = 0; render(); return; }
     sel = best; if (best !== null) tab = "week"; render();
   });
-  document.addEventListener("keydown", (e) => { if (e.code === "Space" && e.target.tagName !== "BUTTON" && e.target.tagName !== "INPUT") { e.preventDefault(); playing = !playing; render(); } });
+  document.addEventListener("keydown", (e) => { if (e.code === "Space" && e.target.tagName !== "BUTTON" && e.target.tagName !== "INPUT") { e.preventDefault(); if (!held) { playing = !playing; render(); } } });
   window.addEventListener("resize", () => { dirty = true; });
 
-  start(hash("study", "pilot") === "made-up" ? "arcade" : "built").then(() => { requestAnimationFrame(frame); if (firstVisit() && !/about=off/.test(location.hash)) openAbout(); });
+  // What a scenario may do to the page: open its study, move the clock, open and close a chart, and hold Play.
+  if (SCN) SCN.attach({
+    open: async (id) => { if (id !== PILOT || !canBuild) return null; await start("built", null, null, null, true); return mode === "built" ? S : null; },
+    tick, render, chart: (kind, settings) => openViz(kind, null, settings), closeChart: closeViz,
+    lock: (on) => { held = !!on; if (on) playing = false; render(); }
+  });
+  const wanted = hash("scenario", "");
+  start(hash("study", "pilot") === "made-up" ? "arcade" : "built").then(() => {
+    requestAnimationFrame(frame);
+    if (wanted && SCN && SCN.list.some((x) => x.id === wanted)) SCN.start(wanted);
+    else if (firstVisit() && !/about=off/.test(location.hash)) openAbout();
+  });
   window.__sim = { get S() { return S; }, tick, render, openViz, openChooser, openAbout, openStudyView, start, set tab(v) { tab = v; }, set sel(v) { sel = v; } };
 })();

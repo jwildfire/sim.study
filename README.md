@@ -40,6 +40,25 @@ submission.
 - **Regulatory: a road to submission.** A checklist of what a submission needs, showing what is built and
   what is not.
 
+## Scenarios
+
+A scenario is a short guided case. It loads one study, runs the clock to one day and stops, opens one chart, and
+asks a few questions about what the chart shows, with feedback on each answer. Pick one from the Study menu, or
+open the page at `#scenario=<id>`.
+
+- **First look at a liver signal** (`#scenario=hys-law-first-look`): you are the safety reviewer on the pilot
+  study after its fourth monthly review. Six questions on the Hepatic Safety Explorer, about five minutes.
+  On the `dev` branch only: its wording has not had a clinical review yet.
+
+Everything in a scenario is synthetic. It is teaching material about how a chart is read, not medical or
+regulatory advice.
+
+A scenario is one file in `scenarios/`, which hands one object to `SimStudy.scenario()`. Every word the player
+reads about the case is in that file. It names the exact study file it was written for (by its key) and lists
+the facts its text leans on; the page tests those against the chart and does not start the scenario if one fails.
+`scenario.js` runs any such file and knows five actions: select a participant, clear the selection, change the
+chart's settings, ring part of the plot, and wait for the player to select someone.
+
 ## Which study
 
 | | A study.builder study | Made-up trial |
@@ -116,6 +135,9 @@ trial still play.
 | `ui.js` | The clock, the city and the five panels |
 | `built.js` | Plays a study that study.builder built |
 | `sim.js` | The made-up trial |
+| `scenario.js` | Runs a scenario: the clock to its day, the chart, the step panel |
+| `scenarios/` | One file per scenario, with all of its wording |
+| `test/` | The browser checks |
 | `data/` | The pilot study file, as a script, so the page opens it with no fetch |
 | `vendor/` | Copies of study.builder, safety.viz and gsm.viz, byte for byte. `vendor/SOURCE.json` records where each came from and its checksum |
 
@@ -125,7 +147,8 @@ study file, and put it in `data/` in place of the pilot.
 ## Checks
 
 `test/browser.mjs` opens the page in a real browser, plays the pilot study to its fourth monthly review and
-checks that the Hepatic Safety Explorer shows every participant. It needs playwright-core and a Chromium:
+checks that the Hepatic Safety Explorer shows every participant. Then it plays the scenario through from its
+address, with the right answers and one wrong one. It needs playwright-core and a Chromium:
 
 ```
 PLAYWRIGHT_FROM=/path/with/node_modules/ CHROME=/path/to/chromium node test/browser.mjs
