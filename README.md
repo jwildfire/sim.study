@@ -12,7 +12,7 @@ the analysis comes out. It is drawn as a small city, with the sites around a spo
 
 *Orange shows you round: 44 seconds from the first site opening to the results by arm. The stickers of Orange the cat are from Jeremy Wildfire's [R/Pharma 2026 keynote](https://jwildfire.github.io/keynote/). The clip is recorded from the page itself by [`docs/demo/record.mjs`](docs/demo/record.mjs); only the cursor, the orange rings and the captions are drawn over it.*
 
-Status: v0.3.3, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
+Status: v0.3.4, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
 submission.
 
 ## What it does
@@ -121,6 +121,17 @@ trial still play.
 
 To play a different study, build one with study.builder (with `snapshots: 'all'`), save it as a
 study file, and put it in `data/` in place of the pilot.
+
+## Checks
+
+`test/browser.mjs` opens the page in a real browser, plays the pilot study to its fourth monthly review and
+checks that the Hepatic Safety Explorer shows every participant. It needs playwright-core and a Chromium:
+
+```
+PLAYWRIGHT_FROM=/path/with/node_modules/ CHROME=/path/to/chromium node test/browser.mjs
+```
+
+Add `--all` to make the same check on every built study on study.builder's list (needs the network).
 
 ## Licence
 

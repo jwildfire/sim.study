@@ -234,7 +234,18 @@
     try { widget = window.StudyBuilder.mountStudy(host, { study: S.study, theme: "light" }); } catch (e) { host.textContent = "The study view could not be drawn here: " + e.message; }
   }
 
-  function openViz(kind, arg) {
+  // The hepatic chart looks its four tests up by name, and its own defaults are one lab's wording ("Aminotransferase,
+  // alanine (ALT)"). A study names its tests its own way ("Alanine Aminotransferase"), so the names are found in the rows.
+  const HEP = { ALT: /alanine|\bALT\b|\bSGPT\b/i, AST: /aspartate|\bAST\b|\bSGOT\b/i, TB: /^(total )?bilirubin$|\(TB\)|\bTBILI?\b/i, ALP: /alkaline phosphatase|\bALP\b/i };
+  function hepMeasures(rows) {
+    const names = [...new Set(rows.map((r) => r.TEST))].filter(Boolean), found = {};
+    Object.keys(HEP).forEach((k) => { const n = names.find((x) => HEP[k].test(x)); if (n) found[k] = n; });
+    return found;
+  }
+
+  // Opens a chart over the city and returns it (null for a gsm.viz chart, or when it could not be drawn).
+  function openViz(kind, arg, settings) {
+    let made = null;
     const body = overlay("", "");
     const head = (t, s) => { $("vizTitle").textContent = t; $("vizSub").textContent = s; };
     try {
@@ -247,10 +258,14 @@
         const v = VIZ.find((x) => x[0] === kind), rows = S.rows("adam", v[1]);
         head(v[2], "safety.viz 1.12.0 · " + v[1] + " as the study stood on " + S.gsm.date + " · " + rows.length + " rows" + (S.unblinded ? "" : " · arms blinded"));
         const el = document.createElement("div"); body.appendChild(el);
-        window.SafetyViz[kind](el, {}).init(rows);
+        const hep = kind === "hepExplorer" ? hepMeasures(rows) : null, missing = hep ? [["ALT", "alanine aminotransferase (ALT)"], ["TB", "total bilirubin"]].filter((x) => !hep[x[0]]).map((x) => x[1]) : [];
+        // The hepatic chart plots ALT against bilirubin. A study whose lab list lacks either gets a plain line, not an empty chart.
+        if (missing.length) { el.className = "note"; el.id = "vizNone"; el.textContent = "This study has no " + missing.join(" or ") + " results, so the hepatic chart has nothing to plot. Its lab tests come from its protocol's schedule."; }
+        else { made = window.SafetyViz[kind](el, Object.assign(hep ? { measure_values: hep } : {}, settings || {})); made.init(rows); }
       }
     } catch (e) { const p = document.createElement("p"); p.textContent = "This chart could not be drawn here: " + e.message; body.appendChild(p); }
     render();
+    return made;
   }
 
   // ---------- panels ----------
