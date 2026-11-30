@@ -12,7 +12,7 @@ the analysis comes out. It is drawn as a small city, with the sites around a spo
 
 *Orange shows you round: 44 seconds from the first site opening to the results by arm. The stickers of Orange the cat are from Jeremy Wildfire's [R/Pharma 2026 keynote](https://jwildfire.github.io/keynote/). The clip is recorded from the page itself by [`docs/demo/record.mjs`](docs/demo/record.mjs); only the cursor, the orange rings and the captions are drawn over it.*
 
-Status: v0.3.3, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
+Status: v0.3.4, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
 submission.
 
 ## What it does
@@ -39,6 +39,25 @@ submission.
   by arm.
 - **Regulatory: a road to submission.** A checklist of what a submission needs, showing what is built and
   what is not.
+
+## Scenarios
+
+A scenario is a short guided case. It loads one study, runs the clock to one day and stops, opens one chart, and
+asks a few questions about what the chart shows, with feedback on each answer. Pick one from the Study menu, or
+open the page at `#scenario=<id>`.
+
+- **First look at a liver signal** (`#scenario=hys-law-first-look`): you are the safety reviewer on the pilot
+  study after its fourth monthly review. Six questions on the Hepatic Safety Explorer, about five minutes.
+  On the `dev` branch only: its wording has not had a clinical review yet.
+
+Everything in a scenario is synthetic. It is teaching material about how a chart is read, not medical or
+regulatory advice.
+
+A scenario is one file in `scenarios/`, which hands one object to `SimStudy.scenario()`. Every word the player
+reads about the case is in that file. It names the exact study file it was written for (by its key) and lists
+the facts its text leans on; the page tests those against the chart and does not start the scenario if one fails.
+`scenario.js` runs any such file and knows five actions: select a participant, clear the selection, change the
+chart's settings, ring part of the plot, and wait for the player to select someone.
 
 ## Which study
 
@@ -116,11 +135,26 @@ trial still play.
 | `ui.js` | The clock, the city and the five panels |
 | `built.js` | Plays a study that study.builder built |
 | `sim.js` | The made-up trial |
+| `scenario.js` | Runs a scenario: the clock to its day, the chart, the step panel |
+| `scenarios/` | One file per scenario, with all of its wording |
+| `test/` | The browser checks |
 | `data/` | The pilot study file, as a script, so the page opens it with no fetch |
 | `vendor/` | Copies of study.builder, safety.viz and gsm.viz, byte for byte. `vendor/SOURCE.json` records where each came from and its checksum |
 
 To play a different study, build one with study.builder (with `snapshots: 'all'`), save it as a
 study file, and put it in `data/` in place of the pilot.
+
+## Checks
+
+`test/browser.mjs` opens the page in a real browser, plays the pilot study to its fourth monthly review and
+checks that the Hepatic Safety Explorer shows every participant. Then it plays the scenario through from its
+address, with the right answers and one wrong one. It needs playwright-core and a Chromium:
+
+```
+PLAYWRIGHT_FROM=/path/with/node_modules/ CHROME=/path/to/chromium node test/browser.mjs
+```
+
+Add `--all` to make the same check on every built study on study.builder's list (needs the network).
 
 ## Licence
 
