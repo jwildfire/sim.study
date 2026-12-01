@@ -12,7 +12,7 @@ the analysis comes out. It is drawn as a small city, with the sites around a spo
 
 *Orange shows you round: 44 seconds from the first site opening to the results by arm. The stickers of Orange the cat are from Jeremy Wildfire's [R/Pharma 2026 keynote](https://jwildfire.github.io/keynote/). The clip is recorded from the page itself by [`docs/demo/record.mjs`](docs/demo/record.mjs); only the cursor, the orange rings and the captions are drawn over it.*
 
-Status: v0.4.1, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
+Status: v0.5.0, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
 submission.
 
 ## What it does
@@ -49,6 +49,12 @@ open the page at `#scenario=<id>`.
 - **First look at a liver signal** (`#scenario=hys-law-first-look`): you are the safety reviewer on the pilot
   study after its fourth monthly review. Six questions on the Hepatic Safety Explorer, about five minutes.
   Its wording is a draft: it has not had a clinical review yet, and the page says so.
+- **First read of the adverse event table** (`#scenario=ae-explorer-first-read`): the same study a month later,
+  blinded. Six questions on the Adverse Event Explorer: what a number counts, participants or events, serious
+  events, and what a blinded table cannot say. Draft wording, not yet reviewed.
+- **A site that reports too few adverse events** (`#scenario=site-under-reporting`): you are the central monitor
+  after the fifth monthly risk review. Six questions on gsm.viz's chart of the adverse event rate by site: what
+  a low flag means, how big the gap is, whether it has lasted, and what to do. Draft wording, not yet reviewed.
 
 Everything in a scenario is synthetic. It is teaching material about how a chart is read, not medical or
 regulatory advice.
@@ -56,8 +62,13 @@ regulatory advice.
 A scenario is one file in `scenarios/`, which hands one object to `SimStudy.scenario()`. Every word the player
 reads about the case is in that file. It names the exact study file it was written for (by its key) and lists
 the facts its text leans on; the page tests those against the chart and does not start the scenario if one fails.
-`scenario.js` runs any such file and knows five actions: select a participant, clear the selection, change the
-chart's settings, ring part of the plot, and wait for the player to select someone.
+`scenario.js` runs any such file and knows a short list of actions: select a participant, clear the selection,
+change the chart's settings, call one of its methods, ring part of a plot or a row of a table, and wait for the
+player to do something on the chart. [docs/writing-a-scenario.md](docs/writing-a-scenario.md) says how to write one.
+
+The Adverse Event Explorer counts its participants from the rows it is given. The ADaM adverse event table has
+only events, so the page hands the chart one empty row for each enrolled participant with no event, which is the
+chart's own way of being told. Its percentages are then of everyone enrolled, on the Safety tab too.
 
 ## Which study
 
@@ -147,8 +158,8 @@ study file, and put it in `data/` in place of the pilot.
 ## Checks
 
 `test/browser.mjs` opens the page in a real browser, plays the pilot study to its fourth monthly review and
-checks that the Hepatic Safety Explorer shows every participant. Then it plays the scenario through from its
-address, with the right answers and one wrong one. It needs playwright-core and a Chromium:
+checks that the Hepatic Safety Explorer shows every participant. Then it plays each scenario through from its
+address, with the right answers and one wrong one, doing on the chart what a step waits for. It needs playwright-core and a Chromium:
 
 ```
 PLAYWRIGHT_FROM=/path/with/node_modules/ CHROME=/path/to/chromium node test/browser.mjs

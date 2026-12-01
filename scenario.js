@@ -1,7 +1,8 @@
 /* Sim Study: scenarios. A scenario is a short guided case: one study, stopped on one day, one chart, and a few
    questions about what the chart shows. Each scenario is a file in scenarios/ that hands one object to
    SimStudy.scenario(). Every word the player reads about the case is in that file; this engine holds only the
-   buttons' labels. It knows a short list of actions (select, clear, set, ring, wait) and nothing about medicine. */
+   buttons' labels. It knows a short list of actions (select, clear, set, call, ring, wait) and nothing about medicine.
+   docs/writing-a-scenario.md says how to write one. */
 (function () {
   "use strict";
   const FORMAT = "sim.study/scenario/1";
@@ -9,7 +10,7 @@
   let page = null, run = null;
 
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
-  const read = (from, path) => String(path).split(".").reduce((at, k) => (at === null || at === undefined ? undefined : k === "length" && Array.isArray(at) ? at.length : at[k]), from);
+  const read = (from, path) => String(path).split(".").reduce((at, k) => (at === null || at === undefined ? undefined : k === "length" && Array.isArray(at) ? at.length : at instanceof Set ? at.has(k) : at instanceof Map ? at.get(k) : at[k]), from);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   function scenario(def) {
@@ -23,8 +24,21 @@
   function drawRings() {
     if (!run) return;
     document.querySelectorAll(".scn-ring").forEach((n) => n.remove());
+    if (!run.rings.length) return;
+    // A ring round a row of a table: the row (or the element) whose own text starts with the words given.
+    const body = document.getElementById("vizBody");
+    run.rings.filter((r) => r.text).forEach((r) => {
+      if (!body || body.offsetParent === null) return;
+      let hit = null;
+      body.querySelectorAll("td, th, button, span, div, label").forEach((n) => { if (!hit && n.children.length < 3 && n.textContent.replace(/^[+−\-\s]+/, "").trim().indexOf(r.text) === 0) hit = n; });
+      const row = hit && (hit.closest("tr") || hit); if (!row) return;
+      if (getComputedStyle(body).position === "static") body.style.position = "relative";
+      const a = row.getBoundingClientRect(), b = body.getBoundingClientRect(), ring = el("div", "scn-ring");
+      ring.style.cssText = "left:" + (a.left - b.left + body.scrollLeft - 3) + "px;top:" + (a.top - b.top + body.scrollTop - 2) + "px;width:" + (a.width + 6) + "px;height:" + (a.height + 4) + "px";
+      body.appendChild(ring);
+    });
     const sc = run.chart && run.chart.scatterChart, canvas = sc && sc.canvas;
-    if (!canvas || !canvas.isConnected || !run.rings.length || canvas.offsetParent === null) return;
+    if (!canvas || !canvas.isConnected || canvas.offsetParent === null) return;
     const host = canvas.parentNode, area = sc.chartArea, X = sc.scales.x, Y = sc.scales.y;
     if (getComputedStyle(host).position === "static") host.style.position = "relative";
     const ox = canvas.offsetLeft, oy = canvas.offsetTop;
@@ -49,6 +63,7 @@
         if (a.select) c.selectParticipant(a.select);
         else if (a.clear) { if (c.closeDrillDown) c.closeDrillDown(); if (c.clearSelection) c.clearSelection(); }
         else if (a.set) c.setSettings(a.set);
+        else if (a.call) c[a.call[0]].apply(c, a.call.slice(1));
         else if (a.ring) run.rings = [].concat(a.ring);
         else if (a.unring) run.rings = [];
       } catch (e) { /* the chart could not do it: the step still reads on its own */ }
@@ -108,14 +123,20 @@
     const step = def.steps[i], body = frame(def, "Step " + (i + 1) + " of " + def.steps.length + " · " + step.title);
     body.dataset.step = step.id;
     act(step.do);
+    // A step may lean on numbers the chart only has once the step has changed it: they are tested here.
+    const bad = (step.checks || []).map(failed).filter(Boolean);
+    if (bad.length) { page.closeChart(); stop(def, "The study's numbers are not the ones this scenario was written for (" + bad[0] + "), so it stops here."); return; }
     paras(body, step.say);
     const next = el("button", "primary", i + 1 < def.steps.length ? "Next ▸" : "Finish ▸"); next.id = "scnNext"; next.addEventListener("click", () => show(def, i + 1));
-    if (step.wait && step.wait.selected) {
+    if (step.wait) {
       const help = el("p", "scn-wait"), me = el("button", "", "Show me"), said = el("span", "soft"); me.id = "scnShow";
       help.appendChild(me); help.appendChild(document.createTextNode(" ")); help.appendChild(said); body.appendChild(help);
       const rest = el("div", ""); body.appendChild(rest);
-      const done = () => { run.onSelect = null; help.remove(); ask(def, step, rest, next); };
-      run.onSelect = (ids) => { if (ids.indexOf(step.wait.selected) >= 0) done(); else if (ids.length) said.textContent = step.wait.other || ""; };
+      const mine = run, done = () => { run.onSelect = null; clearInterval(look); help.remove(); ask(def, step, rest, next); };
+      // Either the player opens one participant, or the chart comes to say what the step waits for (`read` and `is`).
+      let look = null;
+      if (step.wait.selected) run.onSelect = (ids) => { if (ids.indexOf(step.wait.selected) >= 0) done(); else if (ids.length) said.textContent = step.wait.other || ""; };
+      else look = setInterval(() => { if (run !== mine || run.at !== i) clearInterval(look); else if (read(run.chart, step.wait.read) === step.wait.is) done(); }, 250);
       me.addEventListener("click", () => { act(step.show_me || [{ select: step.wait.selected }]); });
     } else ask(def, step, body, next);
   }
@@ -153,7 +174,7 @@
     if (!reached()) { stop(def, "The study never reaches " + def.stop.date + ", the day this scenario is set on."); return false; }
     go.disabled = false; go.textContent = "Start ▸";
     go.addEventListener("click", () => {
-      run.chart = page.chart(def.chart.kind, def.chart.settings);
+      run.chart = page.chart(def.chart.kind, def.chart.settings, def.chart.metric);
       if (!run.chart) { stop(def, "The chart this scenario uses could not be drawn here."); return; }
       if (def.chart.fold_controls) { const t = document.querySelector("#vizBody .sv-sidebar-toggle"); if (t && t.getAttribute("aria-expanded") !== "false") t.click(); }
       const bad = (def.checks || []).map(failed).filter(Boolean);

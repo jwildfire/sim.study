@@ -256,7 +256,7 @@
     return found;
   }
 
-  // Opens a chart over the city and returns it (null for a gsm.viz chart, or when it could not be drawn).
+  // Opens a chart over the city and returns it (null when it could not be drawn). For gsm.viz's chart of a metric, what is returned is the review's numbers for that metric.
   function openViz(kind, arg, settings) {
     let made = null;
     const body = overlay("", "");
@@ -266,10 +266,20 @@
         const csv = window.SimStudy.csv, snap = S.gsm.snap, m = S.gsm.metrics.find((x) => x.MetricID === arg);
         head(m.Metric + " by site", "gsm.viz 2.4.1 · gsm's risk review " + S.gsm.number + " of " + S.gsm.date + " · scores from gsm.kri, run by workr");
         const wrap = document.createElement("div"); wrap.style.cssText = "height:min(520px,70vh);position:relative"; const cv = document.createElement("canvas"); wrap.appendChild(cv); body.appendChild(wrap);
-        window.gsmViz.default.scatterPlot(cv, S.gsm.results.filter((r) => r.MetricID === arg), m, csv(snap.table("reporting", "Bounds").text).filter((r) => r.MetricID === arg), csv(snap.table("reporting", "Groups").text));
+        const mine = S.gsm.results.filter((r) => r.MetricID === arg);
+        const drawn = window.gsmViz.default.scatterPlot(cv, mine, m, csv(snap.table("reporting", "Bounds").text).filter((r) => r.MetricID === arg), csv(snap.table("reporting", "Groups").text));
+        // What a scenario may read of the review: each site's numbers as gsm gave them, and how many reviews in a row have flagged it.
+        const num = (v) => (v === "" || v === null || v === undefined ? null : +v), sum = (k) => mine.reduce((t, r) => t + (+r[k] || 0), 0);
+        const inRow = (site) => { let n = 0; for (let i = S.reviews.length - 1; i >= 0 && (S.reviews[i].flags || []).some((f) => f[0] === arg && f[1] === site); i--) n++; return n; };
+        made = { kind: "kri", metric: m.Metric, review: S.gsm.number, scatterChart: drawn && drawn.scales ? drawn : null, numerator: sum("Numerator"), denominator: sum("Denominator"),
+          low: mine.filter((r) => +r.Flag < 0).length, high: mine.filter((r) => +r.Flag > 0).length, scored: mine.filter((r) => num(r.Flag) !== null).length,
+          points: mine.map((r) => ({ id: r.GroupID, x: +r.Denominator, y: +r.Numerator, flag: num(r.Flag), score: num(r.Score) === null ? null : Math.round(+r.Score * 100) / 100, in_a_row: inRow(r.GroupID) })) };
       } else {
         const v = VIZ.find((x) => x[0] === kind), rows = S.rows("adam", v[1]);
         head(v[2], "safety.viz 1.14.0 · " + v[1] + " as the study stood on " + S.gsm.date + " · " + rows.length + " rows" + (S.unblinded ? "" : " · arms blinded"));
+        // The Adverse Event Explorer counts its participants from the rows it is given, and reads a row with no event as a
+        // participant who had none. ADAE has only events, so each participant in ADSL without one is handed over as such a row.
+        if (kind === "aeExplorer" && rows.length) { const had = new Set(rows.map((r) => r.USUBJID)), blank = Object.fromEntries(Object.keys(rows[0]).map((k) => [k, ""])); S.rows("adam", "ADSL").forEach((p) => { if (!had.has(p.USUBJID)) rows.push(Object.assign({}, blank, { USUBJID: p.USUBJID, ARM: p.ARM })); }); }
         const el = document.createElement("div"); body.appendChild(el);
         const hep = kind === "hepExplorer" ? hepMeasures(rows) : null, missing = hep ? [["ALT", "alanine aminotransferase (ALT)"], ["TB", "total bilirubin"]].filter((x) => !hep[x[0]]).map((x) => x[1]) : [];
         // The hepatic chart plots ALT against bilirubin. A study whose lab list lacks either gets a plain line, not an empty chart.
@@ -556,7 +566,7 @@
   // What a scenario may do to the page: open its study, move the clock, open and close a chart, and hold Play.
   if (SCN) SCN.attach({
     open: async (id) => { if (id !== PILOT || !canBuild) return null; await start("built", null, null, null, true); return mode === "built" ? S : null; },
-    tick, render, chart: (kind, settings) => openViz(kind, null, settings), closeChart: closeViz,
+    tick, render, chart: (kind, settings, arg) => openViz(kind, arg || null, settings), closeChart: closeViz,
     lock: (on) => { held = !!on; if (on) playing = false; render(); }
   });
   const wanted = hash("scenario", "");
