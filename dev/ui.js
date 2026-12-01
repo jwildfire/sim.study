@@ -269,7 +269,7 @@
         window.gsmViz.default.scatterPlot(cv, S.gsm.results.filter((r) => r.MetricID === arg), m, csv(snap.table("reporting", "Bounds").text).filter((r) => r.MetricID === arg), csv(snap.table("reporting", "Groups").text));
       } else {
         const v = VIZ.find((x) => x[0] === kind), rows = S.rows("adam", v[1]);
-        head(v[2], "safety.viz 1.12.0 · " + v[1] + " as the study stood on " + S.gsm.date + " · " + rows.length + " rows" + (S.unblinded ? "" : " · arms blinded"));
+        head(v[2], "safety.viz 1.14.0 · " + v[1] + " as the study stood on " + S.gsm.date + " · " + rows.length + " rows" + (S.unblinded ? "" : " · arms blinded"));
         const el = document.createElement("div"); body.appendChild(el);
         const hep = kind === "hepExplorer" ? hepMeasures(rows) : null, missing = hep ? [["ALT", "alanine aminotransferase (ALT)"], ["TB", "total bilirubin"]].filter((x) => !hep[x[0]]).map((x) => x[1]) : [];
         // The hepatic chart plots ALT against bilirubin. A study whose lab list lacks either gets a plain line, not an empty chart.
@@ -425,7 +425,7 @@
     h += "<h3>Milestones</h3>" + (S.milestones.length ? "<table>" + S.milestones.map((m) => "<tr><td>" + esc(m.name) + "</td><td>" + date(m.day, true) + "</td><td>day " + m.day + "</td></tr>").join("") + "</table>" : "<p class='soft'>None yet.</p>");
     if (built()) {
       const why = { "gsm.datasim": "simulated every raw row", "gsm.mapping": "mapped raw for monitoring", "gsm.core": "gsm's shared functions", "gsm.reporting": "shaped results for charts", workr: "ran every workflow", R: "in the browser, by webR" };
-      const rows = [["study.builder", window.StudyBuilder.version, "built the study and every layer"]].concat(Object.keys(S.packages).map((k) => [k, S.packages[k], why[k] || ""]), [["safety.viz", "1.12.0", "safety charts"], ["gsm.viz", "2.4.1", "site risk charts"]]);
+      const rows = [["study.builder", window.StudyBuilder.version, "built the study and every layer"]].concat(Object.keys(S.packages).map((k) => [k, S.packages[k], why[k] || ""]), [["safety.viz", "1.14.0", "safety charts"], ["gsm.viz", "2.4.1", "site risk charts"]]);
       h += "<h3>Building blocks in this run</h3><table>" + rows.map((r) => "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + "</td><td style='text-align:left;white-space:normal'>" + esc(r[2]) + "</td></tr>").join("") + "</table>";
       h += "<p class='soft' style='word-break:break-all'>Study key " + esc(S.key) + "</p><div class='note'>Every row is synthetic. The rows marked ✗ are real gaps: nothing here is a submission yet.</div>";
     } else h += "<div class='note'>Made-up trial. Every number is invented in this page from seed " + S.seed + ", and the datasets, tables and report are ticked off on a timer, not built. Switch to the pilot study to see real building blocks at work.</div>";
