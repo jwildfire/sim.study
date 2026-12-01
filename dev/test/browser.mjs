@@ -78,52 +78,65 @@ try {
   {
     const SHOTS = process.env.SHOTS || '';
     const shot = async (pg, name) => { if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, name + '.png') }); };
-    const sp = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-    sp.on('pageerror', (e) => errors.push('scenario: ' + e.message));
-    await sp.goto(server.url + '#scenario=hys-law-first-look');
-    await sp.waitForSelector('#scnGo:not([disabled])', { timeout: 60000 });
-    const ready = await sp.evaluate(() => ({ day: window.__sim.S.day, date: window.__sim.S.gsm.date, play: document.getElementById('play').disabled, tabs: getComputedStyle(document.getElementById('tabs')).display, notice: document.querySelector('.scn-notice').textContent, status: (document.querySelector('.scn-status') || {}).textContent || '' }));
-    check(ready.day === 91 && ready.date === '2012-04-30', `scenario: the clock stops on day ${ready.day}, review of ${ready.date}`);
-    check(ready.play && ready.tabs === 'none', 'scenario: Play is held and the step panel has taken the tabs\' place');
-    check(/Synthetic data/.test(ready.notice), 'scenario: the synthetic-data line is at the top of the panel');
-    check(/Draft wording/.test(ready.status), `scenario: the panel says the wording is a draft ("${ready.status}")`);
-    await shot(sp, '0-intro');
-    await sp.click('#scnGo');
-    await sp.waitForSelector('[data-step="read"]');
-    check(await sp.evaluate(() => window.SimStudy.scenarios.state.chart && /45 of 45/.test(document.getElementById('vizBody').textContent)), 'scenario: the chart opened with 45 of 45 participants, so every check in the file passed');
-    const steps = await sp.evaluate(() => window.SimStudy.scenarios.list[0].steps.map((x) => ({ id: x.id, wait: !!x.wait, wrong: x.ask.choices.findIndex((c) => !c.right), right: x.ask.choices.findIndex((c) => c.right) })));
-    let n = 0;
-    for (const step of steps) {
-      await sp.waitForSelector(`[data-step="${step.id}"]`);
-      await sp.waitForTimeout(500);
-      if (step.id === 'corner') check(await sp.evaluate(() => document.querySelectorAll('.scn-ring').length === 1), 'scenario: the top-right corner is ringed');
-      if (step.wait) {
-        check(await sp.evaluate(() => !document.querySelector('.scn-choice')), `scenario: step "${step.id}" asks nothing until the participant is opened`);
-        // A real click on the ringed point, as a player would make it.
-        const at = await sp.evaluate(() => { const r = document.querySelector('.scn-ring.dot').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
-        await sp.mouse.click(at.x, at.y);
-        await sp.waitForSelector('.scn-choice', { timeout: 5000 }).catch(() => {});
-        check(await sp.evaluate(() => !!document.querySelector('.scn-choice')), `scenario: clicking the ringed point opens the case and the question`);
+    // Each scenario in scenarios/, with the day it stops on, what its chart must show once its checks have passed,
+    // and the score a player gets with one wrong answer on the second step.
+    const CASES = [
+      { id: 'hys-law-first-look', day: 91, date: '2012-04-30', chart: /45 of 45/, says: 'the chart opened with 45 of 45 participants' },
+      { id: 'ae-explorer-first-read', day: 122, date: '2012-05-31', chart: /N=57/, says: 'the table counts all 57 participants, those with no event too' },
+      { id: 'quiet-site', day: 122, date: '2012-05-31', chart: null, says: 'the site chart opened on the review' }
+    ];
+    for (const CASE of CASES) {
+      const tag = `scenario ${CASE.id}: `;
+      const sp = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      sp.on('pageerror', (e) => errors.push(tag + e.message));
+      await sp.goto(server.url + '#scenario=' + CASE.id);
+      await sp.waitForSelector('#scnGo:not([disabled])', { timeout: 60000 });
+      const ready = await sp.evaluate(() => ({ day: window.__sim.S.day, date: window.__sim.S.gsm.date, play: document.getElementById('play').disabled, tabs: getComputedStyle(document.getElementById('tabs')).display, notice: document.querySelector('.scn-notice').textContent, status: (document.querySelector('.scn-status') || {}).textContent || '' }));
+      check(ready.day === CASE.day && ready.date === CASE.date, `${tag}the clock stops on day ${ready.day}, review of ${ready.date}`);
+      check(ready.play && ready.tabs === 'none', `${tag}Play is held and the step panel has taken the tabs' place`);
+      check(/Synthetic data/.test(ready.notice), `${tag}the synthetic-data line is at the top of the panel`);
+      check(/Draft wording/.test(ready.status), `${tag}the panel says the wording is a draft ("${ready.status}")`);
+      await shot(sp, CASE.id + '-0-intro');
+      await sp.click('#scnGo');
+      const steps = await sp.evaluate((id) => window.SimStudy.scenarios.list.find((x) => x.id === id).steps.map((x) => ({ id: x.id, wait: x.wait || null, wrong: x.ask.choices.findIndex((c) => !c.right), right: x.ask.choices.findIndex((c) => c.right) })), CASE.id);
+      await sp.waitForSelector(`[data-step="${steps[0].id}"]`);
+      check(await sp.evaluate((re) => window.SimStudy.scenarios.state.chart && (!re || new RegExp(re).test(document.getElementById('vizBody').innerText)), CASE.chart && CASE.chart.source), `${tag}${CASE.says}, so every check in the file passed`);
+      let n = 0;
+      for (const step of steps) {
+        await sp.waitForSelector(`[data-step="${step.id}"]`);
+        await sp.waitForTimeout(500);
+        if (step.id === 'corner') check(await sp.evaluate(() => document.querySelectorAll('.scn-ring').length === 1), `${tag}the top-right corner is ringed`);
+        if (step.id === 'across') check(await sp.evaluate(() => /Non-Important Protocol Deviation Rate/.test(document.getElementById('vizTitle').textContent) && document.querySelectorAll('.scn-ring.dot').length === 2), `${tag}the step put the deviations chart in place, with both sites ringed`);
+        if (step.id === 'low') check(await sp.evaluate(() => document.querySelectorAll('.scn-ring.dot').length === 2), `${tag}the two flagged sites are ringed`);
+        if (step.wait) {
+          check(await sp.evaluate(() => !document.querySelector('.scn-choice')), `${tag}step "${step.id}" asks nothing until the player has done what it says`);
+          // What a player would do: a real click on the ringed point or row, or a choice in the chart's own control.
+          if (step.wait.read === 'state.summarizeBy') await sp.selectOption('#vizBody select', step.wait.is);
+          else if (String(step.wait.read || '').indexOf('state.expanded') === 0) await sp.click('#vizBody .ae-major .ae-toggle');
+          else { const at = await sp.evaluate(() => { const r = document.querySelector('.scn-ring').getBoundingClientRect(); return { x: r.left + Math.min(r.width / 2, 60), y: r.top + r.height / 2 }; }); await sp.mouse.click(at.x, at.y); }
+          await sp.waitForSelector('.scn-choice', { timeout: 5000 }).catch(() => {});
+          check(await sp.evaluate(() => !!document.querySelector('.scn-choice')), `${tag}doing it on the chart brings the question ("${step.id}")`);
+        }
+        // One wrong answer on the second step only, to check the retry and the count of first tries.
+        if (n === 1) { await sp.click(`.scn-choice[data-choice="${step.wrong}"]`); check(await sp.evaluate(() => document.querySelector('.scn-says').classList.contains('wrong') && !document.getElementById('scnNext')), `${tag}a wrong answer gives its feedback and no Next`); }
+        await sp.click(`.scn-choice[data-choice="${step.right}"]`);
+        await shot(sp, CASE.id + '-' + (n + 1) + '-' + step.id);
+        await sp.click('#scnNext');
+        n++;
       }
-      // One wrong answer on the second step only, to check the retry and the count of first tries.
-      if (n === 1) { await sp.click(`.scn-choice[data-choice="${step.wrong}"]`); check(await sp.evaluate(() => document.querySelector('.scn-says').classList.contains('wrong') && !document.getElementById('scnNext')), 'scenario: a wrong answer gives its feedback and no Next'); }
-      await sp.click(`.scn-choice[data-choice="${step.right}"]`);
-      await shot(sp, (n + 1) + '-' + step.id);
-      await sp.click('#scnNext');
-      n++;
+      await sp.waitForSelector('[data-step="summary"]');
+      const score = await sp.evaluate(() => document.getElementById('scnScore').textContent);
+      check(new RegExp((steps.length - 1) + ' of ' + steps.length).test(score), `${tag}played through to the summary ("${score}")`);
+      await shot(sp, CASE.id + '-7-summary');
+      await sp.click('#scnOn');
+      const left = await sp.evaluate(() => ({ on: window.SimStudy.scenarios.on, play: document.getElementById('play').disabled, day: window.__sim.S.day, viz: document.getElementById('viz').hidden, tabs: getComputedStyle(document.getElementById('tabs')).display }));
+      check(left.on === null && !left.play && left.day === CASE.day && left.viz && left.tabs !== 'none', `${tag}"Carry on playing" gives the page back, with the clock where it stopped`);
+      await sp.click('#pick');
+      await sp.waitForSelector(`[data-scenario="${CASE.id}"]`);
+      check(true, `${tag}listed in the Study menu`);
+      await shot(sp, CASE.id + '-8-menu');
+      await sp.close();
     }
-    await sp.waitForSelector('[data-step="summary"]');
-    const score = await sp.evaluate(() => document.getElementById('scnScore').textContent);
-    check(/5 of 6/.test(score), `scenario: played through to the summary ("${score}")`);
-    await shot(sp, '7-summary');
-    await sp.click('#scnOn');
-    const left = await sp.evaluate(() => ({ on: window.SimStudy.scenarios.on, play: document.getElementById('play').disabled, day: window.__sim.S.day, viz: document.getElementById('viz').hidden, tabs: getComputedStyle(document.getElementById('tabs')).display }));
-    check(left.on === null && !left.play && left.day === 91 && left.viz && left.tabs !== 'none', 'scenario: "Carry on playing" gives the page back, with the clock where it stopped');
-    await sp.click('#pick');
-    await sp.waitForSelector('[data-scenario="hys-law-first-look"]');
-    check(true, 'scenario: listed in the Study menu');
-    await shot(sp, '8-menu');
-    await sp.close();
   }
   check(errors.length === 0, errors.length ? 'page errors: ' + errors.join(' | ') : 'no page errors');
 } finally { await browser.close(); server.close(); }
