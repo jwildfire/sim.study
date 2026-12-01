@@ -69,11 +69,11 @@ SimStudy.scenario({
     {
       id: "open", title: "Open a body system",
       do: [{ ring: [{ text: "Gastrointestinal disorders" }] }],
-      say: ["Click the + at the start of the ringed row. The row opens to show the events inside it, by their preferred term."],
+      say: ["Click the + at the start of the ringed row. The row opens to show the events inside it, by their preferred term. Hover a percent to see the count of participants behind it."],
       wait: { read: "state.expanded.Gastrointestinal disorders", is: true },
       show_me: [{ call: ["toggleMajor", "Gastrointestinal disorders"] }],
       ask: {
-        question: "Nausea 12, Diarrhoea 8, Vomiting 6 and three more terms add up to 36 participants. The body system row says 26. Why?",
+        question: "Nausea is 21.1% (12 participants), Diarrhoea 14.0% (8), Vomiting 10.5% (6). With three more terms, the rows add up to 36 participants. The body system row says 45.6%, which is 26. Why?",
         choices: [
           { text: "A participant with two different events is in two term rows, but counts once in the body system row", right: true, feedback: "So the rows of a table like this do not add up, and they are not meant to." },
           { text: "The table has a mistake", feedback: "No. Both counts are right; they count different things." },
