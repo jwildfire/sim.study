@@ -82,10 +82,11 @@ try {
     sp.on('pageerror', (e) => errors.push('scenario: ' + e.message));
     await sp.goto(server.url + '#scenario=hys-law-first-look');
     await sp.waitForSelector('#scnGo:not([disabled])', { timeout: 60000 });
-    const ready = await sp.evaluate(() => ({ day: window.__sim.S.day, date: window.__sim.S.gsm.date, play: document.getElementById('play').disabled, tabs: getComputedStyle(document.getElementById('tabs')).display, notice: document.querySelector('.scn-notice').textContent }));
+    const ready = await sp.evaluate(() => ({ day: window.__sim.S.day, date: window.__sim.S.gsm.date, play: document.getElementById('play').disabled, tabs: getComputedStyle(document.getElementById('tabs')).display, notice: document.querySelector('.scn-notice').textContent, status: (document.querySelector('.scn-status') || {}).textContent || '' }));
     check(ready.day === 91 && ready.date === '2012-04-30', `scenario: the clock stops on day ${ready.day}, review of ${ready.date}`);
     check(ready.play && ready.tabs === 'none', 'scenario: Play is held and the step panel has taken the tabs\' place');
     check(/Synthetic data/.test(ready.notice), 'scenario: the synthetic-data line is at the top of the panel');
+    check(/Draft wording/.test(ready.status), `scenario: the panel says the wording is a draft ("${ready.status}")`);
     await shot(sp, '0-intro');
     await sp.click('#scnGo');
     await sp.waitForSelector('[data-step="read"]');
