@@ -59,6 +59,19 @@ try {
   check(pilot.shown === pilot.people && pilot.shown > 0, `hepatic chart shows ${pilot.shown} of ${pilot.people} participants ("${pilot.line}")`);
   check(pilot.ink > 500, `the chart's canvas is drawn on (${pilot.ink} pixels)`);
 
+  // The card a shared link shows: the tags are in the head, and the picture they name is in the repository at 1200 by 630.
+  {
+    const card = await page.evaluate(async () => {
+      const get = (k) => (document.querySelector(`meta[property="${k}"], meta[name="${k}"]`) || {}).content || '';
+      const image = get('og:image'), img = new Image();
+      img.src = image.split('/').pop();
+      await img.decode().catch(() => {});
+      return { title: get('og:title'), text: get('og:description'), image, kind: get('twitter:card'), w: img.naturalWidth, h: img.naturalHeight };
+    });
+    check(card.title && card.text && card.kind === 'summary_large_image', `link card: a title, a description and the large picture kind ("${card.title}")`);
+    check(/^https:\/\/jwildfire\.github\.io\/sim\.study\//.test(card.image) && card.w === 1200 && card.h === 630, `link card: the picture has a full https address and is ${card.w} by ${card.h}`);
+  }
+
   if (ALL) {
     const ids = await page.evaluate(async () => (await window.StudyBuilder.listStudies('https://jwildfire.github.io/study.builder/studies/index.json')).filter((e) => e.build).map((e) => e.id));
     for (const id of ids) {
