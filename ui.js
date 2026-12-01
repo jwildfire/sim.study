@@ -270,10 +270,14 @@
         const drawn = window.gsmViz.default.scatterPlot(cv, mine, m, csv(snap.table("reporting", "Bounds").text).filter((r) => r.MetricID === arg), csv(snap.table("reporting", "Groups").text));
         // What a scenario may read of the review: each site's numbers as gsm gave them, and how many reviews in a row have flagged it.
         const num = (v) => (v === "" || v === null || v === undefined ? null : +v), sum = (k) => mine.reduce((t, r) => t + (+r[k] || 0), 0);
-        const inRow = (site) => { let n = 0; for (let i = S.reviews.length - 1; i >= 0 && (S.reviews[i].flags || []).some((f) => f[0] === arg && f[1] === site); i--) n++; return n; };
+        const r2 = (v) => Math.round(+v * 100) / 100, flagged = (i, site) => (S.reviews[i].flags || []).find((f) => f[0] === arg && f[1] === site);
+        // The run of reviews, ending with this one, that flagged a site on this metric: its score at each, oldest first.
+        const run = (site) => { const out = []; for (let i = S.reviews.length - 1; i >= 0 && flagged(i, site); i--) out.unshift(r2(flagged(i, site)[3])); return out; };
+        // Every site's count on every metric at this review, so a case can lean on a second metric without opening its chart.
+        const sites = {}; S.gsm.results.forEach((r) => { if (r.GroupLevel === "Site") (sites[r.GroupID] = sites[r.GroupID] || {})[r.MetricID] = { y: +r.Numerator, x: +r.Denominator, flag: num(r.Flag) }; });
         made = { kind: "kri", metric: m.Metric, review: S.gsm.number, scatterChart: drawn && drawn.scales ? drawn : null, numerator: sum("Numerator"), denominator: sum("Denominator"),
           low: mine.filter((r) => +r.Flag < 0).length, high: mine.filter((r) => +r.Flag > 0).length, scored: mine.filter((r) => num(r.Flag) !== null).length,
-          points: mine.map((r) => ({ id: r.GroupID, x: +r.Denominator, y: +r.Numerator, flag: num(r.Flag), score: num(r.Score) === null ? null : Math.round(+r.Score * 100) / 100, in_a_row: inRow(r.GroupID) })) };
+          points: mine.map((r) => ({ id: r.GroupID, x: +r.Denominator, y: +r.Numerator, flag: num(r.Flag), score: num(r.Score) === null ? null : r2(r.Score), in_a_row: run(r.GroupID).length, scores: run(r.GroupID) })), sites };
       } else {
         const v = VIZ.find((x) => x[0] === kind), rows = S.rows("adam", v[1]);
         head(v[2], "safety.viz 1.14.0 · " + v[1] + " as the study stood on " + S.gsm.date + " · " + rows.length + " rows" + (S.unblinded ? "" : " · arms blinded"));

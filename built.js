@@ -134,7 +134,7 @@
       });
       const red = S.sites.filter((s) => s.flag === 2).length, amber = S.sites.filter((s) => s.flag === 1).length;
       // `flags` keeps which site was flagged on which metric, so a later review can say how long a flag has stood.
-      S.reviews.push({ number: h.number, date: h.date, day: h.day, red, amber, flags: results.filter((r) => r.GroupLevel === "Site" && +r.Flag).map((r) => [r.MetricID, r.GroupID, +r.Flag]) });
+      S.reviews.push({ number: h.number, date: h.date, day: h.day, red, amber, flags: results.filter((r) => r.GroupLevel === "Site" && +r.Flag).map((r) => [r.MetricID, r.GroupID, +r.Flag, +r.Score]) });
       deliv("reviews").count++;
       say("Risk review " + h.number + " (gsm, " + metrics.length + " metrics): " + red + " red, " + amber + " amber of " + S.sites.filter((s) => s.kri).length + " sites.", "rbqm");
     }

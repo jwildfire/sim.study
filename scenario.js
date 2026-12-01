@@ -1,7 +1,7 @@
 /* Sim Study: scenarios. A scenario is a short guided case: one study, stopped on one day, one chart, and a few
    questions about what the chart shows. Each scenario is a file in scenarios/ that hands one object to
    SimStudy.scenario(). Every word the player reads about the case is in that file; this engine holds only the
-   buttons' labels. It knows a short list of actions (select, clear, set, call, ring, wait) and nothing about medicine.
+   buttons' labels. It knows a short list of actions (select, clear, set, call, open, ring, wait) and nothing about medicine.
    docs/writing-a-scenario.md says how to write one. */
 (function () {
   "use strict";
@@ -58,6 +58,8 @@
   }
   function act(actions) {
     (actions || []).forEach((a) => {
+      // A step may put another chart in the first one's place: `open` takes what the scenario's own `chart` takes.
+      if (a.open) { run.rings = []; run.chart = page.chart(a.open.kind, a.open.settings, a.open.metric) || run.chart; return; }
       const c = run.chart; if (!c) return;
       try {
         if (a.select) c.selectParticipant(a.select);

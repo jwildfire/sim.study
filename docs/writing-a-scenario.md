@@ -11,7 +11,7 @@ exist are the best templates:
 |---|---|---|
 | `scenarios/hys-law-first-look.js` | Hepatic Safety Explorer | Rings on a plot, and a step that waits for the player to open a participant |
 | `scenarios/ae-explorer-first-read.js` | Adverse Event Explorer | Rings on table rows, steps that change the chart, steps that wait for the player to change it |
-| `scenarios/site-under-reporting.js` | gsm.viz's chart of one site metric | A risk review as the subject, with each site's flag and how long it has stood |
+| `scenarios/quiet-site.js` | gsm.viz's chart of a site metric | A risk review as the subject, a step that puts a second chart in place, and each site's flag and how long it has stood |
 
 ## Rules
 
@@ -81,6 +81,7 @@ Actions, for `do` and `show_me`:
 | `{ clear: true }` | Closes any participant and clears the selection |
 | `{ set: { ... } }` | Changes the chart's settings |
 | `{ call: ["method", ...] }` | Calls one of the chart's own methods |
+| `{ open: { kind: "kri", metric: "Analysis_kri0003" } }` | Puts another chart in the first one's place; takes what `chart` takes |
 | `{ ring: [ ... ] }` | Rings parts of the chart; replaces the rings there were |
 | `{ unring: true }` | Removes the rings |
 
@@ -107,7 +108,8 @@ To find what a chart can be asked, open the page, play to your day, and look in 
 const chart = window.__sim.openViz("aeExplorer");   // or ("kri", "Analysis_kri0001")
 chart.table; chart.counts; chart.state;              // the Adverse Event Explorer
 chart.points; chart.quadrants;                       // the Hepatic Safety Explorer
-chart.points; chart.low; chart.numerator;            // a site metric: each site's x, y, flag, score, in_a_row
+chart.points; chart.low; chart.numerator;            // a site metric: each site's x, y, flag, score, in_a_row, scores
+chart.sites.SITE9432.Analysis_kri0003;               // any site's count on any other metric at the same review
 ```
 
 ## Writing the questions

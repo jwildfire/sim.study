@@ -52,9 +52,9 @@ open the page at `#scenario=<id>`.
 - **First read of the adverse event table** (`#scenario=ae-explorer-first-read`): the same study a month later,
   blinded. Six questions on the Adverse Event Explorer: what a number counts, participants or events, serious
   events, and what a blinded table cannot say. Draft wording, not yet reviewed.
-- **A site that reports too few adverse events** (`#scenario=site-under-reporting`): you are the central monitor
-  after the fifth monthly risk review. Six questions on gsm.viz's chart of the adverse event rate by site: what
-  a low flag means, how big the gap is, whether it has lasted, and what to do. Draft wording, not yet reviewed.
+- **A quiet site** (`#scenario=quiet-site`): you are the central monitor after the fifth monthly risk review.
+  Six questions on gsm.viz's charts of two site metrics: what a low flag on the adverse event rate means, how big
+  the gap is, what a second quiet metric adds, and what to do. Draft wording, not yet reviewed.
 
 Everything in a scenario is synthetic. It is teaching material about how a chart is read, not medical or
 regulatory advice.
@@ -63,7 +63,7 @@ A scenario is one file in `scenarios/`, which hands one object to `SimStudy.scen
 reads about the case is in that file. It names the exact study file it was written for (by its key) and lists
 the facts its text leans on; the page tests those against the chart and does not start the scenario if one fails.
 `scenario.js` runs any such file and knows a short list of actions: select a participant, clear the selection,
-change the chart's settings, call one of its methods, ring part of a plot or a row of a table, and wait for the
+change the chart's settings, call one of its methods, put another chart in its place, ring part of a plot or a row of a table, and wait for the
 player to do something on the chart. [docs/writing-a-scenario.md](docs/writing-a-scenario.md) says how to write one.
 
 The Adverse Event Explorer counts its participants from the rows it is given. The ADaM adverse event table has
