@@ -1,3 +1,17 @@
+# sim.study v0.7.2 (Upcoming)
+
+**See it move:** the [preview](https://jwildfire.github.io/sim.study/dev/) is this release as it stands, live.
+
+Nothing changes on the page yet. The browser test that guards it no longer depends on another site being up.
+
+## What's new
+
+- **The required check runs with no request to study.builder's site.** "Browser checks" now depends on this repository alone and also runs on every push to dev and main. A second check, not required, still opens every built study on study.builder's live list.
+
+## Tests and provenance
+
+`test/browser.mjs --offline` and `--all` both run on GitHub on every pull request and on pushes to dev and main.
+
 # sim.study v0.7.1
 
 **See it move:** [Sim Study with the Training tab open](https://jwildfire.github.io/sim.study/#training), live.
