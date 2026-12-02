@@ -39,7 +39,7 @@ SimStudy.course({
         { title: "Adverse event reporting rate", scenario: "quiet-site", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-ae-rate.html" },
         { title: "Serious adverse event reporting rate", scenario: "rare-event-low-flag", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-sae-rate.html" },
         { title: "Non-important protocol deviation rate", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-non-ipd-rate.html" },
-        { title: "Important protocol deviation rate", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-ipd-rate.html" },
+        { title: "Important protocol deviation rate", scenario: "big-site-deviations", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-ipd-rate.html" },
         { title: "Grade 3+ lab abnormality rate", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-lab-rate.html" },
         { title: "Study discontinuation", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-study-discontinuation.html" },
         { title: "Treatment discontinuation", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-treatment-discontinuation.html" },
