@@ -2,12 +2,13 @@
 
 **See it move:** the [preview](https://jwildfire.github.io/sim.study/dev/#training) is this release as it stands, live, with the Training tab open.
 
-Training is a tab in the side panel, beside the departments, and no longer a button in the top bar. The cases, the progress kept in the browser and the links to the guide are the same, and the address `#training` still opens it.
+Training is a tab in the side panel, beside the departments, and no longer a button in the top bar. The cases, the progress kept in the browser and the links to the guide are the same, and the address `#training` still opens it. In the Study menu, a study's cases now show beside it.
 
 ## What's new
 
 - **Training opens as a tab in the side panel.** It sits after Regulatory and shows what the Training page showed: the cases in the order they are taught, which are finished, and a link to the guide for each topic. The top bar no longer has a Training button.
-- **The tab says which study its cases run on.** Every case is written for the CDISC pilot protocol study. On any other study the tab says that starting a case closes that study and opens the pilot one.
+- **The Training tab shows only on a study that has cases.** Every case is written for one study, today the CDISC pilot protocol study. On any other study there is no Training tab.
+- **The Study menu shows a study's cases beside it.** A study with cases says how many. Point at its row, press the right arrow key on it, or press its "cases" mark, and the cases open to the side; the list of scenarios at the bottom of the menu is gone.
 
 ## Also in this release
 
@@ -16,4 +17,4 @@ Training is a tab in the side panel, beside the departments, and no longer a but
 
 ## Tests and provenance
 
-The browser test (`test/browser.mjs --all`, 81 checks) passes on this Mac's Chrome; no test runs on GitHub yet. The wording of every case and of the Training tab is still an agent's draft and has not been reviewed.
+The browser test (`test/browser.mjs --all`, 86 checks) now runs on GitHub on every pull request, as the check "Browser checks"; no branch rule requires it yet. The wording of every case and of the Training tab is still an agent's draft and has not been reviewed.

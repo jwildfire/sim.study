@@ -43,7 +43,7 @@ submission.
 ## Scenarios
 
 A scenario is a short guided case. It loads one study, runs the clock to one day and stops, opens one chart, and
-asks a few questions about what the chart shows, with feedback on each answer. Pick one from the Study menu, or
+asks a few questions about what the chart shows, with feedback on each answer. Pick one from the Study menu, where a study's cases show beside it, or
 open the page at `#scenario=<id>`.
 
 - **First look at a liver signal** (`#scenario=hys-law-first-look`): you are the safety reviewer on the pilot

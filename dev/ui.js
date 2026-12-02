@@ -167,6 +167,11 @@
   const PILOT = "preset:cdisc-pilot-protocol";
   const COPIED = { id: PILOT, kind: "settings", build: {}, name: "CDISC pilot protocol study", line: "Phase 2 · 120 participants · 12 sites · 7 months", mark: "Copied here" };
   const MADE_UP = { id: "sim:made-up", kind: "game", name: "Made-up trial", line: "Phase 3 · invented in this page · you can send monitors", mark: "Game" };
+  // The study on the page, by its id in the list, and the cases written for it. A case names one study, so Training
+  // and the cases beside a study in the list show only where there are some.
+  const nowId = () => (mode === "arcade" ? MADE_UP.id : (S && S.cfg && S.cfg.listed) || PILOT);
+  const casesOn = (id) => (SCN ? SCN.list.filter((def) => def.study && def.study.id === id) : []);
+  const trainHere = () => !!(SCN && SCN.course && casesOn(nowId()).length);
   // The list drops down from the Study button in the bar. The clock keeps its state while it is open.
   function closeChooser() { const m = $("pickMenu"); m.hidden = true; m.textContent = ""; $("pick").setAttribute("aria-expanded", "false"); }
   async function openChooser() {
@@ -185,7 +190,7 @@
     if (!listed.some((one) => one.id === PILOT)) listed = [COPIED].concat(listed);
     const waiting = listed.filter((one) => !one.build && one.id !== PILOT).length;
     if (waiting) note.textContent = waiting + " not built yet. They play here once study.builder has built them.";
-    const now = mode === "arcade" ? MADE_UP.id : (S && S.cfg && S.cfg.listed) || PILOT;
+    const now = nowId();
     // study.builder gives the list, each study's facts line and its mark; the rows are drawn here, in this page's style.
     const SBL = window.StudyBuilder, pick = async (entry) => {
       if (entry.id === MADE_UP.id) { closeChooser(); return start("arcade"); }
@@ -198,26 +203,47 @@
     };
     host.setAttribute("role", "listbox"); host.setAttribute("aria-label", "Studies to play");
     const isReady = (entry) => !!entry.build || entry.id === PILOT || entry.id === MADE_UP.id, all = listed.concat([MADE_UP]);
-    all.filter(isReady).concat(all.filter((entry) => !isReady(entry))).forEach((entry) => {
-      const ready = isReady(entry), row = document.createElement("button");
-      row.type = "button"; row.className = "prow" + (entry.id === now ? " on" : "") + (ready ? "" : " wait"); row.setAttribute("role", "option"); row.setAttribute("aria-selected", String(entry.id === now));
-      const name = document.createElement("b"); name.textContent = entry.name;
-      const facts = document.createElement("span"); facts.textContent = entry.line || SBL.factsLine(entry) || "";
-      const mark = document.createElement("i"); mark.textContent = entry.id === MADE_UP.id ? "Game" : ready ? "Ready" : "Not built";
-      row.title = entry.name; row.append(name, mark, facts); row.addEventListener("click", () => pick(entry)); host.appendChild(row);
-    });
-    // Scenarios: guided cases, each on one study stopped on one day.
-    if (SCN && SCN.list.length) {
-      const head = document.createElement("p"); head.className = "pick-head"; head.textContent = "Scenarios"; menu.insertBefore(head, note);
-      const group = document.createElement("div"); group.className = "pick-host"; group.setAttribute("role", "group"); group.setAttribute("aria-label", "Scenarios"); menu.insertBefore(group, note);
-      SCN.list.forEach((def) => {
-        const row = document.createElement("button"); row.type = "button"; row.className = "prow" + (SCN.on === def.id ? " on" : ""); row.dataset.scenario = def.id;
+    // The cases written for a study open beside its row: when the pointer is on the row, when the keyboard is, or
+    // when its "cases" mark is pressed. One list is open at a time, and it stays until another study is pointed at.
+    const side = document.createElement("div"); side.id = "pickSide"; side.className = "bevel"; side.hidden = true; side.setAttribute("role", "group");
+    const showSide = (row, entry, cases) => {
+      if (side.dataset.study === entry.id && !side.hidden) return;
+      side.textContent = ""; side.dataset.study = entry.id; side.setAttribute("aria-label", "Cases on " + entry.name);
+      const head = document.createElement("p"); head.className = "pick-head"; head.textContent = "Guided cases on this study"; side.appendChild(head);
+      const group = document.createElement("div"); group.className = "pick-host"; side.appendChild(group);
+      cases.forEach((def) => {
+        const one = document.createElement("button"); one.type = "button"; one.className = "prow" + (SCN.on === def.id ? " on" : ""); one.dataset.scenario = def.id;
         const name = document.createElement("b"); name.textContent = def.title;
         const facts = document.createElement("span"); facts.textContent = def.line || "";
         const mark = document.createElement("i"); mark.textContent = def.minutes + " min";
-        row.title = def.title; row.append(name, mark, facts); row.addEventListener("click", () => { closeChooser(); SCN.start(def.id); }); group.appendChild(row);
+        one.title = def.title; one.append(name, mark, facts); one.addEventListener("click", () => { closeChooser(); SCN.start(def.id); }); group.appendChild(one);
       });
-    }
+      row.after(side); side.hidden = false;
+      // To the right of the list where there is room, else to its left, else under the row.
+      const m = menu.getBoundingClientRect(), r = row.getBoundingClientRect(), w = Math.min(330, window.innerWidth - 16); side.style.width = w + "px";
+      let left = m.right + 2, top = r.top;
+      if (left + w > window.innerWidth - 8) { left = m.left - w - 2; if (left < 8) { left = Math.max(8, window.innerWidth - w - 8); top = r.bottom + 2; } }
+      side.style.left = Math.round(left) + "px"; side.style.top = Math.round(Math.max(8, Math.min(top, window.innerHeight - side.offsetHeight - 8))) + "px";
+    };
+    const hideSide = () => { side.hidden = true; side.dataset.study = ""; };
+    host.addEventListener("scroll", hideSide); menu.addEventListener("scroll", hideSide);
+    all.filter(isReady).concat(all.filter((entry) => !isReady(entry))).forEach((entry) => {
+      const ready = isReady(entry), cases = ready ? casesOn(entry.id) : [], row = document.createElement("button");
+      row.type = "button"; row.className = "prow" + (entry.id === now ? " on" : "") + (ready ? "" : " wait"); row.dataset.study = entry.id; row.setAttribute("role", "option"); row.setAttribute("aria-selected", String(entry.id === now));
+      const name = document.createElement("b"); name.textContent = entry.name;
+      const facts = document.createElement("span"); facts.textContent = entry.line || SBL.factsLine(entry) || "";
+      const mark = document.createElement("i"); mark.textContent = entry.id === MADE_UP.id ? "Game" : ready ? "Ready" : "Not built";
+      row.title = entry.name; row.append(name, mark, facts);
+      if (cases.length) {
+        const more = document.createElement("u"); more.className = "pcases"; more.textContent = cases.length + (cases.length === 1 ? " case ▸" : " cases ▸"); row.append(more); row.setAttribute("aria-haspopup", "true");
+        row.addEventListener("mouseenter", () => showSide(row, entry, cases));
+        row.addEventListener("focus", () => { if (row.matches(":focus-visible")) showSide(row, entry, cases); });
+        row.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") { showSide(row, entry, cases); const one = side.querySelector("button"); if (one) one.focus(); e.preventDefault(); } });
+        row.addEventListener("click", (e) => { if (e.target === more) { showSide(row, entry, cases); e.stopImmediatePropagation(); } });
+      } else { row.addEventListener("mouseenter", hideSide); row.addEventListener("focus", hideSide); }
+      row.addEventListener("click", () => pick(entry)); host.appendChild(row);
+    });
+    side.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") { const row = side.previousElementSibling; hideSide(); if (row) row.focus(); e.preventDefault(); } });
     const first = host.querySelector(".on") || host.firstChild; if (first) first.focus();
   }
   document.addEventListener("click", (e) => { const m = $("pickMenu"); if (!m.hidden && !m.contains(e.target) && !$("pick").contains(e.target)) closeChooser(); });
@@ -243,30 +269,26 @@
   // and a link from each topic to where it is written up. Every word is the course file's (scenarios/course.js), but
   // the line that says which study a case opens.
   function openCourse() {
-    if (!(SCN && SCN.course)) return;
+    if (!trainHere()) return;
     if (SCN.on) SCN.end();
     closeViz(); tab = "train"; $("panel").scrollTop = 0; render();
   }
   function pTrain() {
     const C = SCN && SCN.course; if (!C) return "";
     const done = SCN.progress(), out = (text, href) => (/^https:\/\//.test(href || "") ? "<a href='" + esc(href) + "' target='_blank' rel='noopener'>" + esc(text) + "</a>" : esc(text));
-    const cases = [...new Set(C.sections.flatMap((s) => s.items).map((i) => i.scenario).filter((id) => SCN.list.some((x) => x.id === id)))];
+    const mine = casesOn(nowId()), cases = [...new Set(C.sections.flatMap((s) => s.items).map((i) => i.scenario).filter((id) => mine.some((x) => x.id === id)))];
     let h = "<div class='course'><h2>" + esc(C.title || "Training") + "</h2>" + (C.line ? "<p class='soft'>" + esc(C.line) + "</p>" : "");
     if (C.notice) h += "<p class='scn-notice'>" + esc(C.notice) + "</p>";
     if (C.status) h += "<p class='scn-status'>" + esc(C.status) + "</p>";
-    // Every case names the study it was written for, and starting one opens that study in place of the one on the page.
-    if (cases.length && cases.every((id) => SCN.list.find((x) => x.id === id).study.id === PILOT)) {
-      const here = mode === "arcade" ? "the made-up trial" : S.cfg.id, onIt = mode === "built" && (!S.cfg.listed || S.cfg.listed === PILOT);
-      h += onIt ? "<p id='courseStudy' class='soft'>Every case runs on the " + esc(COPIED.name) + ", the one open now. Starting a case sets its clock back to the first day.</p>"
-        : "<div id='courseStudy' class='note'>Every case runs on the " + esc(COPIED.name) + ". Starting one closes " + esc(here) + " and opens that study.</div>";
-    }
+    // The tab shows only on a study that has cases, and only that study's cases can be started from it.
+    h += "<p id='courseStudy' class='soft'>These cases are written for this study, " + esc(S.cfg.id) + ". Starting one sets its clock back to the first day.</p>";
     [].concat(C.say || []).forEach((t) => { h += "<p>" + esc(t) + "</p>"; });
     if (C.source) h += "<p>" + esc(C.source.before || "") + out(C.source.text, C.source.href) + esc(C.source.after || "") + "</p>";
     h += "<p id='courseTally' class='course-tally'>" + cases.filter((id) => done[id]).length + " of " + cases.length + " cases finished in this browser.</p>";
     C.sections.forEach((sec) => {
       h += "<h3>" + esc(sec.title) + "</h3>" + (sec.say ? "<p class='soft'>" + esc(sec.say) + "</p>" : "") + "<ul class='course-list'>";
       sec.items.forEach((item) => {
-        const def = item.scenario && SCN.list.find((x) => x.id === item.scenario), d = def && done[def.id];
+        const def = item.scenario && mine.find((x) => x.id === item.scenario), d = def && done[def.id];
         h += "<li class='" + (def ? (d ? "done" : "todo") : "none") + "'><b>" + esc(item.title || (def && def.title) || "") + "</b>";
         if (def) {
           h += "<span class='course-mark'>" + (d ? "Finished · " + esc(d.first) + " of " + esc(d.of) + " on the first try" : "Not started · " + esc(def.minutes) + " min") + "</span>";
@@ -545,6 +567,7 @@
     $("pick").textContent = "Study: " + (built() ? S.cfg.id : "made-up trial") + " ▾";
     document.querySelectorAll(".arcade").forEach((el) => { el.hidden = built(); });
     TABS.forEach(([k, , b]) => { const el = $("tab-" + k); if (el) el.classList.toggle("lit", campusOn(b)); });
+    const tt = $("tab-train"); if (tt) { tt.hidden = !trainHere(); if (tt.hidden && tab === "train") tab = "over"; }
     document.querySelectorAll("[data-tab]").forEach((b) => { b.classList.toggle("on", b.dataset.tab === tab); b.setAttribute("aria-selected", b.dataset.tab === tab); });
     const p = $("panel"), top = p.scrollTop;
     const html = PANELS[tab]();
