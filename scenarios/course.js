@@ -37,7 +37,7 @@ SimStudy.course({
       say: "One row for each indicator the guide covers.",
       items: [
         { title: "Adverse event reporting rate", scenario: "quiet-site", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-ae-rate.html" },
-        { title: "Serious adverse event reporting rate", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-sae-rate.html" },
+        { title: "Serious adverse event reporting rate", scenario: "rare-event-low-flag", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-sae-rate.html" },
         { title: "Non-important protocol deviation rate", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-non-ipd-rate.html" },
         { title: "Important protocol deviation rate", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-ipd-rate.html" },
         { title: "Grade 3+ lab abnormality rate", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-lab-rate.html" },
