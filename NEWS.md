@@ -10,6 +10,7 @@ Nothing changes on the page yet. The browser test that guards it no longer depen
 - **"A low flag on a rare event".** A site flagged low on serious adverse events where the study's rate gives about half an event; a month later it has five and no flag. The habit it teaches: work out the expected count first.
 - **"A big site drifts over the line".** The largest site turns amber on important protocol deviations at 2.1, against a limit of 2, after climbing for six reviews. What a big site's size does to its flag, and what to check next.
 - **"Too few to score".** On grade 3+ lab abnormalities most sites have a point and no score. One site goes from no score to amber in a month, on counts of samples, not of people.
+- **"Fewer people in every box", on Results Over Time.** Lab medians that seem to climb visit by visit stand on boxes of 20, 9 and 1 results; two months later, with more people in them, the climb is gone.
 - **The required check runs with no request to study.builder's site.** "Browser checks" now depends on this repository alone and also runs on every push to dev and main. A second check, not required, still opens every built study on study.builder's live list.
 
 ## Also in this release
