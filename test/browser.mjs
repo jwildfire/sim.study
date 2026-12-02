@@ -103,7 +103,7 @@ try {
         draft: /Draft wording/.test(document.getElementById('panel').textContent), known: [...document.querySelectorAll('.course-list button[data-scenario]')].every((b) => window.SimStudy.scenarios.list.some((x) => x.id === b.dataset.scenario)) };
     });
     check(c.title === 'Training' && c.on === 'true' && c.viz && /^0 of 4 /.test(c.tally) && c.draft, `training: the tab opens in the side panel, over no chart, marked draft ("${c.tally}")`);
-    check(/CDISC pilot protocol study, the one open now/.test(c.study), `training: on the pilot study the tab says its cases run on the study that is open`);
+    check(/written for this study, PILOT-PROTOCOL/.test(c.study), `training: the tab says its cases are written for the study that is open`);
     // The tab is not redrawn while nothing on it changes, so a link under the pointer stays put while the clock runs.
     const kept = await tp.evaluate(async () => { const a = document.querySelector('#panel .course-guide a'); for (let i = 0; i < 5; i++) window.__sim.tick(); window.__sim.render(); return a.isConnected; });
     check(kept, 'training: the tab is left as it is while the clock runs');
@@ -117,15 +117,30 @@ try {
     check(await tp.evaluate(() => getComputedStyle(document.getElementById('tab-train')).display === 'none' || getComputedStyle(document.getElementById('tabs')).display === 'none'), 'training: the tab is away while a case holds the panel');
     await tp.click('#scnLeave');
     check(await tp.evaluate(() => window.SimStudy.scenarios.on === null && document.getElementById('tab-train').getAttribute('aria-selected') === 'true' && !!document.querySelector('#panel #courseTally')), 'training: "Leave the scenario" comes back to the Training tab');
-    // On another study the tab says a case will close it and open the pilot study, and Start does that.
+    // A study with no cases has no Training tab: the tab goes when the made-up trial opens, and the panel falls back to HQ.
     await tp.evaluate(() => window.__sim.start('arcade', 301));
-    await tp.click('#tab-train');
-    const other = await tp.evaluate(() => ({ text: document.getElementById('courseStudy').textContent, note: document.getElementById('courseStudy').className }));
-    check(other.note === 'note' && /closes the made-up trial and opens that study/.test(other.text), `training: on another study the tab says so ("${other.text}")`);
-    if (process.env.SHOTS) await tp.screenshot({ path: path.join(process.env.SHOTS, 'course-2-other-study.png') });
-    await tp.click('.course-list button[data-scenario="quiet-site"]');
+    const other = await tp.evaluate(() => { window.__sim.tab = 'train'; window.__sim.render(); const t = document.getElementById('tab-train'); return { shown: getComputedStyle(t).display !== 'none', tally: !!document.getElementById('courseTally'), on: (document.querySelector('#tabs [aria-selected="true"]') || {}).id }; });
+    check(!other.shown && !other.tally && other.on === 'tab-over', 'training: on a study with no cases there is no Training tab');
+    // The Study menu: no list of cases at the bottom. A study that has cases says how many, and shows them to its side
+    // when the pointer is on its row. Starting one from there opens that study.
+    await tp.click('#pick');
+    await tp.waitForSelector('.prow[data-study="preset:cdisc-pilot-protocol"]');
+    const menu = await tp.evaluate(() => ({ bottom: [...document.querySelectorAll('#pickMenu .pick-head')].filter((n) => !n.closest('#pickSide')).length, loose: document.querySelectorAll('#pickMenu [data-scenario]').length, mark: (document.querySelector('.prow[data-study="preset:cdisc-pilot-protocol"] .pcases') || {}).textContent, marks: document.querySelectorAll('#pickMenu .pcases').length }));
+    check(menu.bottom === 0 && menu.loose === 0 && /^4 cases/.test(menu.mark) && menu.marks === 1, `study menu: no cases listed until a study is pointed at, and the pilot study's row says "${menu.mark}"`);
+    await tp.hover('.prow[data-study="preset:cdisc-pilot-protocol"]');
+    await tp.waitForSelector('#pickSide:not([hidden]) [data-scenario]');
+    const side = await tp.evaluate(() => { const s = document.getElementById('pickSide').getBoundingClientRect(), m = document.getElementById('pickMenu').getBoundingClientRect(), r = document.querySelector('.prow[data-study="preset:cdisc-pilot-protocol"]').getBoundingClientRect(); return { n: document.querySelectorAll('#pickSide [data-scenario]').length, beside: s.left >= m.right && Math.abs(s.top - r.top) < 40, inView: s.right <= innerWidth && s.bottom <= innerHeight && s.width > 200 }; });
+    check(side.n === 4 && side.beside && side.inView, `study menu: pointing at the pilot study shows its ${side.n} cases to the side of its row`);
+    if (process.env.SHOTS) await tp.screenshot({ path: path.join(process.env.SHOTS, 'menu-cases-beside.png') });
+    await tp.hover('.prow[data-study="sim:made-up"]');
+    check(await tp.evaluate(() => document.getElementById('pickSide').hidden), 'study menu: pointing at a study with no cases takes the list away');
+    await tp.focus('.prow[data-study="preset:cdisc-pilot-protocol"]'); await tp.keyboard.press('ArrowRight');
+    check(await tp.evaluate(() => !document.getElementById('pickSide').hidden && !!document.activeElement.dataset.scenario), 'study menu: the right arrow key on the row opens the cases and moves into them');
+    await tp.click('#pickSide [data-scenario="quiet-site"]');
     await tp.waitForSelector('#scnGo:not([disabled])', { timeout: 60000 });
-    check(await tp.evaluate(() => window.__sim.S.cfg.id) === 'PILOT-PROTOCOL', 'training: starting a case from another study opens the pilot study');
+    check(await tp.evaluate(() => window.__sim.S.cfg.id === 'PILOT-PROTOCOL' && document.getElementById('pickMenu').hidden && window.SimStudy.scenarios.on === 'quiet-site'), 'study menu: starting a case from another study opens the pilot study');
+    await tp.click('#scnLeave');
+    check(await tp.evaluate(() => getComputedStyle(document.getElementById('tab-train')).display !== 'none' && !!document.querySelector('#panel #courseTally')), 'training: back on the pilot study the Training tab is there again');
     await tp.close();
     const hp = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await hp.goto(server.url + '#training');
@@ -211,8 +226,10 @@ try {
       const left = await sp.evaluate(() => ({ on: window.SimStudy.scenarios.on, play: document.getElementById('play').disabled, day: window.__sim.S.day, viz: document.getElementById('viz').hidden, tabs: getComputedStyle(document.getElementById('tabs')).display }));
       check(left.on === null && !left.play && left.day === (CASE.ends || CASE.day) && left.viz && left.tabs !== 'none', `${tag}"Carry on playing" gives the page back, with the clock where it stopped`);
       await sp.click('#pick');
-      await sp.waitForSelector(`[data-scenario="${CASE.id}"]`);
-      check(true, `${tag}listed in the Study menu`);
+      await sp.waitForSelector('.prow[data-study="preset:cdisc-pilot-protocol"]');
+      await sp.hover('.prow[data-study="preset:cdisc-pilot-protocol"]');
+      await sp.waitForSelector(`#pickSide [data-scenario="${CASE.id}"]`);
+      check(true, `${tag}listed beside its study in the Study menu`);
       await shot(sp, CASE.id + '-8-menu');
       await sp.close();
     }
