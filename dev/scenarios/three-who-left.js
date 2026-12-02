@@ -8,7 +8,7 @@
    chart cannot show. Teaching material; not advice.
 
    The numbers are those of the pilot study file with the key below, at gsm's review of 31 July 2012, the seventh
-   and last review of the study. `checks` lists the facts the text leans on; the engine tests them against the
+   monthly review. `checks` lists the facts the text leans on; the engine tests them against the
    review before step 1, and a step's own `checks` when that step has opened another chart. It does not go on if
    one fails.
 
@@ -34,7 +34,7 @@ SimStudy.scenario({
   // Shown under the notice until the wording has been reviewed; remove this line then.
   status: "Draft wording. It has not been reviewed yet.",
   story: [
-    "You are the central monitor on the pilot study. It is the day after the seventh monthly risk review, the last one in this study.",
+    "You are the central monitor on the pilot study. It is the day after the seventh monthly risk review.",
     "One site has turned amber on how many of its participants have left the study. Work out what the flag rests on, what the chart cannot tell you, and where to look next."
   ],
   study: { id: "preset:cdisc-pilot-protocol", key: "sha256:9e41ba70f50756281cc1d75663231303257bf61c7dcb1eed6bfc0297c5923cd1" },
@@ -190,7 +190,7 @@ SimStudy.scenario({
         choices: [
           { text: "In the three participants' records: the reason each one left and when, and whether any reason repeats", right: true, feedback: "That is where the reasons are, and the look is small: three records. It is worth it even on small numbers. A participant who leaves gives the study no more visit data, and reasons that repeat are worth catching early." },
           { text: "On this chart: hover the site for more detail", feedback: "The chart holds counts only: who enrolled and who left. It has no reasons to show." },
-          { text: "At next month's chart, to see whether the score holds", feedback: "This is the study's last review, and a later chart would still hold only counts. The reasons are in the participants' records." },
+          { text: "At next month's chart, to see whether the score holds", feedback: "A later chart would still hold only counts. The reasons are in the participants' records." },
           { text: "Nowhere yet: three is too few to look into", feedback: "Three is too few to conclude anything, not too few to look. Each participant who leaves gives the study no more visit data." }
         ]
       }

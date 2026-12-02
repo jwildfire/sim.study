@@ -194,7 +194,7 @@ SimStudy.scenario({
     },
     {
       id: "count", title: "A count mixes the two",
-      do: [{ ring: [{ text: "Diarrhoea" }, { text: "Dyspnoea" }, { text: "Fall" }, { text: "Anxiety" }] }],
+      do: [{ call: ["showParticipantDetail", "S26891"] }, { ring: [{ text: "Diarrhoea" }, { text: "Dyspnoea" }, { text: "Fall" }, { text: "Anxiety" }] }],
       checks: [
         { read: "selectedParticipant", is: "S26891" },
         { read: "currentTableData.length", is: 14 },

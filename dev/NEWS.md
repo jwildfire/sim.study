@@ -2,13 +2,13 @@
 
 **See it move:** [Sim Study with the Training tab open](https://jwildfire.github.io/sim.study/#training), live: eleven cases to start.
 
-Seven more guided cases on the pilot study make eleven in all. Each stops the study on one review, opens one chart and asks about six questions; every number a case states is checked against the study before it runs.
+Seven more guided cases on the pilot study make eleven in all. Each stops the study on a review, opens a chart and asks six or seven questions; some move the clock on to a later review. The numbers a case states are checked against the study before it runs, or worked from ones that are.
 
 ## What's new
 
 - **A first monitoring case, "How to read a risk chart".** Six questions on one chart: what a point, the two axes, the curves and a flag each mean, on a site at almost twice the study's screen failure rate that is still not flagged.
 - **Four cases, each on one site metric.** "A low flag on a rare event" (serious adverse events): work out the expected count first. "An early excess crosses the line" (important deviations): a cumulative score can cross a line after the excess has stopped. "Too few to score" (grade 3+ lab abnormalities): what "not scored" means, and samples against people. "Three who left" (study discontinuation): a flag on three participants.
-- **"Fewer people in every box", on Results Over Time.** Lab medians that seem to climb visit by visit stand on boxes of 20, 9 and 1 results; two months later, with more people in them, the climb is gone.
+- **"Fewer people in every box", on Results Over Time.** Lab medians that seem to climb visit by visit stand on boxes of 20, 9 and 1 results; two months later, with more people in them, the jump and the swing are gone and a small rise remains.
 - **"Before day 1", on the Adverse Event Timelines.** A third of the events on the chart began before day 1, before any study treatment. Find day 1 before weighing an event, and do not read "after day 1" as "caused by treatment".
 
 ## Also in this release
