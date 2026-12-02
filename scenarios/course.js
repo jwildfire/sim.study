@@ -29,7 +29,6 @@ SimStudy.course({
       items: [
         { title: "Kinds of analysis: risk indicators, statistical monitoring and tolerance limits", guide: "https://gilead-public.github.io/gsm.guide/pages/analysis-types.html" },
         { title: "The monitoring plan and what gets documented", guide: "https://gilead-public.github.io/gsm.guide/pages/cmp-documentation.html" },
-        { title: "The review cycle, month by month", scenario: "review-cycle", guide: "https://gilead-public.github.io/gsm.guide/pages/review-cycle.html" },
         { title: "Reading a risk indicator chart", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-review.html" }
       ]
     },
@@ -54,6 +53,11 @@ SimStudy.course({
     {
       title: "Quality tolerance limits",
       items: [{ title: "Limits set for the whole study", guide: "https://gilead-public.github.io/gsm.guide/pages/qtls.html" }]
+    },
+    {
+      title: "The monthly round",
+      say: "One site followed over several reviews. Best taken after the cases above.",
+      items: [{ title: "The review cycle, month by month", scenario: "review-cycle", guide: "https://gilead-public.github.io/gsm.guide/pages/review-cycle.html" }]
     }
   ]
 });

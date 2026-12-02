@@ -8,6 +8,10 @@ Nothing changes on the page yet. The browser test that guards it no longer depen
 
 - **The required check runs with no request to study.builder's site.** "Browser checks" now depends on this repository alone and also runs on every push to dev and main. A second check, not required, still opens every built study on study.builder's live list.
 
+## Also in this release
+
+- **The three-review case comes last in the course.** "Three reviews at one site" now follows the cases that stop on one review.
+
 ## Tests and provenance
 
 `test/browser.mjs --offline` and `--all` both run on GitHub on every pull request and on pushes to dev and main.
