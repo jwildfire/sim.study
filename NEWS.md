@@ -17,4 +17,4 @@ Training is a tab in the side panel, beside the departments, and no longer a but
 
 ## Tests and provenance
 
-The browser test (`test/browser.mjs --all`, 86 checks) passes on this Mac's Chrome; no test runs on GitHub yet. The wording of every case and of the Training tab is still an agent's draft and has not been reviewed.
+The browser test (`test/browser.mjs --all`, 86 checks) now runs on GitHub on every pull request, as the check "Browser checks"; no branch rule requires it yet. The wording of every case and of the Training tab is still an agent's draft and has not been reviewed.
