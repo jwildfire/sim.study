@@ -6,6 +6,7 @@ Nothing changes on the page yet. The browser test that guards it no longer depen
 
 ## What's new
 
+- **A first monitoring case, "How to read a risk chart".** Six questions on one chart: what a point, the two axes, the curves and a flag each mean, on a site at almost twice the study's screen failure rate that is still not flagged.
 - **The required check runs with no request to study.builder's site.** "Browser checks" now depends on this repository alone and also runs on every push to dev and main. A second check, not required, still opens every built study on study.builder's live list.
 
 ## Also in this release
