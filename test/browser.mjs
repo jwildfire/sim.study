@@ -204,7 +204,8 @@ try {
       { id: 'hys-law-first-look', day: 91, date: '2012-04-30', chart: /45 of 45/, says: 'the chart opened with 45 of 45 participants' },
       { id: 'ae-explorer-first-read', day: 122, date: '2012-05-31', chart: /N=57/, says: 'the table counts all 57 participants, those with no event too' },
       { id: 'quiet-site', day: 122, date: '2012-05-31', chart: null, says: 'the site chart opened on the review' },
-      { id: 'review-cycle', day: 122, date: '2012-05-31', chart: null, says: 'the trend chart opened on the review', ends: 183 }
+      { id: 'review-cycle', day: 122, date: '2012-05-31', chart: null, says: 'the trend chart opened on the review', ends: 183 },
+      { id: 'read-the-chart', day: 91, date: '2012-04-30', chart: null, says: 'the site chart opened on the review' }
     ];
     for (const CASE of CASES) {
       const tag = `scenario ${CASE.id}: `;
