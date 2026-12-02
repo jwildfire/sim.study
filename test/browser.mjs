@@ -101,8 +101,8 @@ try {
         none: rows.filter((r) => /No case yet/.test(r.textContent)).length, links: links.length, guide: links.every((a) => /^https:\/\/gilead-public\.github\.io\/gsm\.guide\/pages\/[a-z0-9-]+\.html$/.test(a.href) && a.target === '_blank' && /noopener/.test(a.rel)),
         draft: /Draft wording/.test(document.getElementById('vizBody').textContent), known: [...document.querySelectorAll('.course-list button[data-scenario]')].every((b) => window.SimStudy.scenarios.list.some((x) => x.id === b.dataset.scenario)) };
     });
-    check(c.title === 'Training' && /^0 of 3 /.test(c.tally) && c.draft, `training: the page opens from the bar, marked draft ("${c.tally}")`);
-    check(c.cases === 3 && c.known && c.rows === c.cases + c.none, `training: ${c.rows} topics, ${c.cases} with a case to start and ${c.none} that say "No case yet"`);
+    check(c.title === 'Training' && /^0 of 4 /.test(c.tally) && c.draft, `training: the page opens from the bar, marked draft ("${c.tally}")`);
+    check(c.cases === 4 && c.known && c.rows === c.cases + c.none, `training: ${c.rows} topics, ${c.cases} with a case to start and ${c.none} that say "No case yet"`);
     check(c.links === 17 && c.guide, `training: ${c.links} links, each to a page of the guide, each in a new tab`);
     if (process.env.SHOTS) await tp.screenshot({ path: path.join(process.env.SHOTS, 'course-0.png') });
     await tp.click('.course-list button[data-scenario="hys-law-first-look"]');
@@ -123,7 +123,8 @@ try {
     const CASES = [
       { id: 'hys-law-first-look', day: 91, date: '2012-04-30', chart: /45 of 45/, says: 'the chart opened with 45 of 45 participants' },
       { id: 'ae-explorer-first-read', day: 122, date: '2012-05-31', chart: /N=57/, says: 'the table counts all 57 participants, those with no event too' },
-      { id: 'quiet-site', day: 122, date: '2012-05-31', chart: null, says: 'the site chart opened on the review' }
+      { id: 'quiet-site', day: 122, date: '2012-05-31', chart: null, says: 'the site chart opened on the review' },
+      { id: 'review-cycle', day: 122, date: '2012-05-31', chart: null, says: 'the trend chart opened on the review', ends: 183 }
     ];
     for (const CASE of CASES) {
       const tag = `scenario ${CASE.id}: `;
@@ -145,6 +146,11 @@ try {
       for (const step of steps) {
         await sp.waitForSelector(`[data-step="${step.id}"]`);
         await sp.waitForTimeout(500);
+        if (CASE.id === 'review-cycle' && (step.id === 'june' || step.id === 'july' || step.id === 'cleared')) {
+          const at = await sp.evaluate(() => ({ date: window.__sim.S.gsm.date, title: document.getElementById('vizTitle').textContent, canvas: !!document.querySelector('#vizBody canvas') }));
+          const want = { june: ['2012-06-30', /Adverse Event Rate over time · site 9432/], july: ['2012-07-31', /Adverse Event Rate over time · site 9432/], cleared: ['2012-07-31', /Non-Important Protocol Deviation Rate over time · site 9432/] }[step.id];
+          check(at.date === want[0] && want[1].test(at.title) && at.canvas, `${tag}step "${step.id}" is on the review of ${at.date}, with "${at.title}" drawn`);
+        }
         if (step.id === 'corner') check(await sp.evaluate(() => document.querySelectorAll('.scn-ring').length === 1), `${tag}the top-right corner is ringed`);
         if (step.id === 'across') check(await sp.evaluate(() => /Non-Important Protocol Deviation Rate/.test(document.getElementById('vizTitle').textContent) && document.querySelectorAll('.scn-ring.dot').length === 2), `${tag}the step put the deviations chart in place, with both sites ringed`);
         if (CASE.id === 'quiet-site' && (step.id === 'read' || step.id === 'low')) check(await sp.evaluate(() => { const a = document.querySelector('#scen .scn-guide a'); return !!a && /^https:\/\/gilead-public\.github\.io\/gsm\.guide\/pages\/kri-/.test(a.href) && a.target === '_blank'; }), `${tag}step "${step.id}" links to its page of the guide, in a new tab`);
@@ -175,7 +181,7 @@ try {
         await sp.click('#scnCourse');
         await sp.waitForSelector('#courseTally');
         const back = await sp.evaluate(() => ({ on: window.SimStudy.scenarios.on, tally: document.getElementById('courseTally').textContent, row: (document.querySelector('.course-list li.done') || {}).textContent || '' }));
-        check(back.on === null && /^1 of 3 /.test(back.tally) && /Adverse event reporting rate/.test(back.row) && /Finished · 5 of 6/.test(back.row), `${tag}"Back to training" leaves the case and shows it finished ("${back.tally}")`);
+        check(back.on === null && /^1 of 4 /.test(back.tally) && /Adverse event reporting rate/.test(back.row) && /Finished · 5 of 6/.test(back.row), `${tag}"Back to training" leaves the case and shows it finished ("${back.tally}")`);
         await shot(sp, 'course-1-after');
         await sp.click('.course-list li.done button');
         await sp.waitForSelector('#scnGo:not([disabled])', { timeout: 60000 });
@@ -185,7 +191,7 @@ try {
       }
       await sp.click('#scnOn');
       const left = await sp.evaluate(() => ({ on: window.SimStudy.scenarios.on, play: document.getElementById('play').disabled, day: window.__sim.S.day, viz: document.getElementById('viz').hidden, tabs: getComputedStyle(document.getElementById('tabs')).display }));
-      check(left.on === null && !left.play && left.day === CASE.day && left.viz && left.tabs !== 'none', `${tag}"Carry on playing" gives the page back, with the clock where it stopped`);
+      check(left.on === null && !left.play && left.day === (CASE.ends || CASE.day) && left.viz && left.tabs !== 'none', `${tag}"Carry on playing" gives the page back, with the clock where it stopped`);
       await sp.click('#pick');
       await sp.waitForSelector(`[data-scenario="${CASE.id}"]`);
       check(true, `${tag}listed in the Study menu`);
