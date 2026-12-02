@@ -1,7 +1,7 @@
 /* Sim Study: scenarios. A scenario is a short guided case: one study, stopped on one day, one chart, and a few
    questions about what the chart shows. Each scenario is a file in scenarios/ that hands one object to
    SimStudy.scenario(). Every word the player reads about the case is in that file; this engine holds only the
-   buttons' labels. It knows a short list of actions (select, clear, set, call, open, ring, wait) and nothing about medicine.
+   buttons' labels. It knows a short list of actions (select, clear, set, call, open, ring, wait, and moving the clock on to a later review) and nothing about medicine.
    A course (scenarios/course.js) puts the cases in order and links each topic to where it is written up.
    docs/writing-a-scenario.md says how to write one. */
 (function () {
@@ -142,10 +142,14 @@
   function show(def, i) {
     run.at = i; run.onSelect = null;
     if (i >= def.steps.length) return summary(def);
-    const step = def.steps[i], body = frame(def, "Step " + (i + 1) + " of " + def.steps.length + " · " + step.title);
+    const step = def.steps[i];
+    // A step may move the clock on to a later review before it opens: the chart is closed, the study runs, and the step's own `do` opens what it needs.
+    if (step.advance && run.S && run.S.gsm && run.S.gsm.date !== step.advance.date) return advance(def, i, step.advance);
+    const body = frame(def, "Step " + (i + 1) + " of " + def.steps.length + " · " + step.title);
     body.dataset.step = step.id;
     act(step.do);
     // A step may lean on numbers the chart only has once the step has changed it: they are tested here.
+    if (!run.chart) { stop(def, "The chart this step uses could not be drawn here."); return; }
     const bad = (step.checks || []).map(failed).filter(Boolean);
     if (bad.length) { page.closeChart(); stop(def, "The study's numbers are not the ones this scenario was written for (" + bad[0] + "), so it stops here."); return; }
     paras(body, step.say);
@@ -162,6 +166,20 @@
       else look = setInterval(() => { if (run !== mine || run.at !== i) clearInterval(look); else if (read(run.chart, step.wait.read) === step.wait.is) done(); }, 250);
       me.addEventListener("click", () => { act(step.show_me || [{ select: step.wait.selected }]); });
     } else ask(def, step, body, next);
+  }
+
+  async function advance(def, i, to) {
+    const mine = run, S = run.S, body = frame(def, "The clock runs on");
+    body.dataset.step = "advance";
+    body.appendChild(el("p", "", "The study runs to the review of " + to.date + "."));
+    run.rings = []; run.chart = null; page.closeChart();
+    const reached = () => S.gsm && S.gsm.date === to.date;
+    let n = 0, after = 0;
+    while (run === mine && !S.done && n++ < 4000 && !(reached() && after >= (to.after_days || 0))) { if (reached()) after++; page.tick(); if (n % 3 === 0) await wait(to.quick ? 0 : 30); }
+    if (run !== mine) return;
+    page.render();
+    if (!reached()) { stop(def, "The study never reaches " + to.date + ", the day this step is set on."); return; }
+    show(def, i);
   }
 
   function summary(def) {
@@ -189,6 +207,7 @@
     const S = await page.open(def.study.id);
     if (run !== mine) return false;
     if (!S) { stop(def, "The study this scenario uses could not be opened here."); return false; }
+    mine.S = S;
     if (def.study.key && S.key !== def.study.key) { stop(def, "This scenario was written for one exact copy of the study, and this page holds a different one. Its numbers would not match the chart, so it does not start."); return false; }
     // The clock runs fast to the stop day, so the player sees the study fill.
     const reached = () => S.gsm && S.gsm.date === def.stop.date;
