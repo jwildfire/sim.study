@@ -29,7 +29,7 @@ SimStudy.course({
       items: [
         { title: "Kinds of analysis: risk indicators, statistical monitoring and tolerance limits", guide: "https://gilead-public.github.io/gsm.guide/pages/analysis-types.html" },
         { title: "The monitoring plan and what gets documented", guide: "https://gilead-public.github.io/gsm.guide/pages/cmp-documentation.html" },
-        { title: "Reading a risk indicator chart", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-review.html" }
+        { title: "Reading a risk indicator chart", scenario: "read-the-chart", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-review.html" }
       ]
     },
     {
