@@ -98,7 +98,7 @@ try {
     await tp.waitForSelector('#panel #courseTally');
     const c = await tp.evaluate(() => {
       const rows = [...document.querySelectorAll('.course-list li')], links = [...document.querySelectorAll('#panel .course-guide a')];
-      return { title: document.querySelector('#panel h2').textContent, on: document.getElementById('tab-train').getAttribute('aria-selected'), viz: document.getElementById('viz').hidden, words: document.querySelector('#panel .course').innerText.trim().split(/\s+/).length, about: !!document.getElementById('courseAbout'), next: document.querySelectorAll('.course-list button.primary').length, tally: document.getElementById('courseTally').textContent, rows: rows.length, cases: document.querySelectorAll('.course-list button[data-scenario]').length,
+      return { title: document.querySelector('#panel h2').textContent, on: document.getElementById('tab-train').getAttribute('aria-selected'), viz: document.getElementById('viz').hidden, words: document.querySelector('#panel .course').innerText.trim().split(/\s+/).length, about: !!document.getElementById('courseAbout'), next: document.querySelectorAll('.course-list button.primary').length, nums: [...document.querySelectorAll('.course-list .course-n')].map((n) => n.textContent).join(','), order: [...document.querySelectorAll('.course-list button[data-scenario]')].map((b) => b.dataset.scenario).join(','), taught: [...new Set(window.SimStudy.scenarios.course.sections.flatMap((s) => s.items).map((i) => i.scenario).filter(Boolean))].join(','), firstNext: (document.querySelector('.course-list button.primary') || { dataset: {} }).dataset.scenario, foot: /not endorsed by its authors/.test((document.querySelector('.course-foot') || {}).textContent || ''), tally: document.getElementById('courseTally').textContent, rows: rows.length, cases: document.querySelectorAll('.course-list button[data-scenario]').length,
         none: rows.filter((r) => /No case yet/.test(r.textContent)).length, links: links.length, guide: links.every((a) => /^https:\/\/gilead-public\.github\.io\/gsm\.guide\/pages\/[a-z0-9-]+\.html$/.test(a.href) && a.target === '_blank' && /noopener/.test(a.rel)),
         draft: /Draft wording/.test(document.getElementById('panel').textContent), known: [...document.querySelectorAll('.course-list button[data-scenario]')].every((b) => window.SimStudy.scenarios.list.some((x) => x.id === b.dataset.scenario)) };
     });
@@ -107,7 +107,8 @@ try {
     // The tab is not redrawn while nothing on it changes, so a link under the pointer stays put while the clock runs.
     const kept = await tp.evaluate(async () => { const a = document.querySelector('#panel .course-guide a'); for (let i = 0; i < 5; i++) window.__sim.tick(); window.__sim.render(); return a.isConnected; });
     check(kept, 'training: the tab is left as it is while the clock runs');
-    check(c.cases === 4 && c.known && c.links === 2 && c.guide, `training: ${c.cases} cases to start, ${c.links} of them with a link to the guide`);
+    check(c.cases === 4 && c.known && c.links === 2 && c.guide && c.foot, `training: ${c.cases} cases to start, ${c.links} of them with a link to the guide, and the line that Sim Study is not part of the guide`);
+    check(c.nums === '1,2,3,4' && c.order === c.taught && c.firstNext === c.order.split(',')[0], `training: the cases are numbered ${c.nums} in the course's order, and the first is the one marked next`);
     // The topics with no case are behind a button, and so is the text about how a case works.
     await tp.click('#panel [data-train="all"]');
     const all = await tp.evaluate(() => { const rows = [...document.querySelectorAll('.course-list li')], links = [...document.querySelectorAll('#panel .course-guide a')];
@@ -146,14 +147,42 @@ try {
     if (process.env.SHOTS) await tp.screenshot({ path: path.join(process.env.SHOTS, 'menu-cases-beside.png') });
     await tp.hover('.prow[data-study="sim:made-up"]');
     check(await tp.evaluate(() => document.getElementById('pickSide').hidden), 'study menu: pointing at a study with no cases takes the list away');
+    // Pressing the row's "cases" mark opens the list too, and does not pick the study: the way in where there is no hover.
+    await tp.click('.prow[data-study="preset:cdisc-pilot-protocol"] .pcases');
+    check(await tp.evaluate(() => !document.getElementById('pickSide').hidden && !document.getElementById('pickMenu').hidden && window.__sim.S.cfg.id === 'ORG-301'), 'study menu: pressing the "cases" mark opens the cases and leaves the study as it is');
+    await tp.hover('.prow[data-study="sim:made-up"]');
     await tp.focus('.prow[data-study="preset:cdisc-pilot-protocol"]'); await tp.keyboard.press('ArrowRight');
     check(await tp.evaluate(() => !document.getElementById('pickSide').hidden && !!document.activeElement.dataset.scenario), 'study menu: the right arrow key on the row opens the cases and moves into them');
+    await tp.keyboard.press('ArrowLeft');
+    check(await tp.evaluate(() => document.getElementById('pickSide').hidden && document.activeElement.dataset.study === 'preset:cdisc-pilot-protocol'), 'study menu: the left arrow key closes the cases and goes back to the study\'s row');
+    await tp.keyboard.press('Tab');
+    check(await tp.evaluate(() => document.getElementById('pickSide').hidden && !!document.activeElement.dataset.study && document.activeElement.dataset.study !== 'preset:cdisc-pilot-protocol'), 'study menu: with the cases closed, Tab goes on to the next study');
+    await tp.focus('.prow[data-study="preset:cdisc-pilot-protocol"]'); await tp.keyboard.press('ArrowRight');
     await tp.click('#pickSide [data-scenario="quiet-site"]');
     await tp.waitForSelector('#scnGo:not([disabled])', { timeout: 60000 });
     check(await tp.evaluate(() => window.__sim.S.cfg.id === 'PILOT-PROTOCOL' && document.getElementById('pickMenu').hidden && window.SimStudy.scenarios.on === 'quiet-site'), 'study menu: starting a case from another study opens the pilot study');
     await tp.click('#scnLeave');
     check(await tp.evaluate(() => getComputedStyle(document.getElementById('tab-train')).display !== 'none' && !!document.querySelector('#panel #courseTally')), 'training: back on the pilot study the Training tab is there again');
     await tp.close();
+    // A narrow window has no room beside the menu: the cases open under the study's row, and the pointer can get to them.
+    {
+      const np = await browser.newPage({ viewport: { width: 760, height: 800 } });
+      np.on('pageerror', (e) => errors.push('narrow: ' + e.message));
+      await np.goto(server.url + '#about=off');
+      await np.waitForFunction(() => window.__sim && window.__sim.S && window.__sim.S.cfg);
+      await np.click('#pick');
+      await np.waitForSelector('.prow[data-study="preset:cdisc-pilot-protocol"]');
+      const r = await np.evaluate(() => { const b = document.querySelector('.prow[data-study="preset:cdisc-pilot-protocol"]').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+      await np.mouse.move(r.x, r.y);
+      await np.waitForSelector('#pickSide:not([hidden]) [data-scenario]');
+      const s = await np.evaluate(() => { const a = document.getElementById('pickSide').getBoundingClientRect(), b = document.querySelector('.prow[data-study="preset:cdisc-pilot-protocol"]').getBoundingClientRect(); return { under: a.top >= b.top + b.height / 2 && a.top <= b.bottom, inView: a.left >= 0 && a.right <= innerWidth, x: a.left + a.width / 2, y: a.top + a.height / 2 }; });
+      await np.mouse.move(r.x, s.y, { steps: 25 });
+      await np.mouse.move(s.x, s.y, { steps: 10 });
+      const still = await np.evaluate(([x, y]) => { const side = document.getElementById('pickSide'); return !side.hidden && side.contains(document.elementFromPoint(x, y)); }, [s.x, s.y]);
+      check(s.under && s.inView && still, 'study menu: in a narrow window the cases open under the row, and stay while the pointer moves down into them');
+      if (process.env.SHOTS) await np.screenshot({ path: path.join(process.env.SHOTS, 'menu-cases-narrow.png') });
+      await np.close();
+    }
     const hp = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await hp.goto(server.url + '#training');
     check(await hp.waitForSelector('#panel #courseTally', { timeout: 60000 }).then(() => true).catch(() => false) && await hp.evaluate(() => document.getElementById('tab-train').getAttribute('aria-selected') === 'true'), 'training: the address #training opens the tab');

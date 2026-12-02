@@ -203,8 +203,9 @@
     };
     host.setAttribute("role", "listbox"); host.setAttribute("aria-label", "Studies to play");
     const isReady = (entry) => !!entry.build || entry.id === PILOT || entry.id === MADE_UP.id, all = listed.concat([MADE_UP]);
-    // The cases written for a study open beside its row: when the pointer is on the row, when the keyboard is, or
+    // The cases written for a study open beside its row: when the pointer is on the row, on the right arrow key, or
     // when its "cases" mark is pressed. One list is open at a time, and it stays until another study is pointed at.
+    // Keyboard focus alone does not open it, so Tab goes from study to study and the left arrow key can close it.
     const side = document.createElement("div"); side.id = "pickSide"; side.className = "bevel"; side.hidden = true; side.setAttribute("role", "group");
     const showSide = (row, entry, cases) => {
       if (side.dataset.study === entry.id && !side.hidden) return;
@@ -222,7 +223,8 @@
       // To the right of the list where there is room, else to its left, else under the row.
       const m = menu.getBoundingClientRect(), r = row.getBoundingClientRect(), w = Math.min(330, window.innerWidth - 16); side.style.width = w + "px";
       let left = m.right + 2, top = r.top;
-      if (left + w > window.innerWidth - 8) { left = m.left - w - 2; if (left < 8) { left = Math.max(8, window.innerWidth - w - 8); top = r.bottom + 2; } }
+      // Under the row it laps the row by two pixels: with a gap, the pointer would cross the next study on its way down and close the list.
+      if (left + w > window.innerWidth - 8) { left = m.left - w - 2; if (left < 8) { left = Math.max(8, Math.min(r.left + 12, window.innerWidth - w - 8)); top = r.bottom - 2; } }
       side.style.left = Math.round(left) + "px"; side.style.top = Math.round(Math.max(8, Math.min(top, window.innerHeight - side.offsetHeight - 8))) + "px";
     };
     const hideSide = () => { side.hidden = true; side.dataset.study = ""; };
@@ -235,9 +237,8 @@
       const mark = document.createElement("i"); mark.textContent = entry.id === MADE_UP.id ? "Game" : ready ? "Ready" : "Not built";
       row.title = entry.name; row.append(name, mark, facts);
       if (cases.length) {
-        const more = document.createElement("u"); more.className = "pcases"; more.textContent = cases.length + (cases.length === 1 ? " case ▸" : " cases ▸"); row.append(more); row.setAttribute("aria-haspopup", "true");
+        const more = document.createElement("u"); more.className = "pcases"; more.textContent = cases.length + (cases.length === 1 ? " case ▸" : " cases ▸"); row.append(more); row.setAttribute("aria-haspopup", "true"); row.setAttribute("aria-keyshortcuts", "ArrowRight"); row.title = entry.name + " · right arrow key for its cases";
         row.addEventListener("mouseenter", () => showSide(row, entry, cases));
-        row.addEventListener("focus", () => { if (row.matches(":focus-visible")) showSide(row, entry, cases); });
         row.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") { showSide(row, entry, cases); const one = side.querySelector("button"); if (one) one.focus(); e.preventDefault(); } });
         row.addEventListener("click", (e) => { if (e.target === more) { showSide(row, entry, cases); e.stopImmediatePropagation(); } });
       } else { row.addEventListener("mouseenter", hideSide); row.addEventListener("focus", hideSide); }
