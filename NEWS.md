@@ -1,6 +1,6 @@
-# sim.study v0.7.1 (Upcoming)
+# sim.study v0.7.1
 
-**See it move:** the [preview](https://jwildfire.github.io/sim.study/dev/#training) is this release as it stands, live, with the Training tab open.
+**See it move:** [Sim Study with the Training tab open](https://jwildfire.github.io/sim.study/#training), live.
 
 Training is a tab in the side panel, beside the departments, and no longer a button in the top bar. It opens on the cases alone, and the address `#training` still opens it. In the Study menu, a study's cases now show beside it.
 
