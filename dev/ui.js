@@ -310,6 +310,18 @@
         made = { kind: "kri", metric: m.Metric, review: S.gsm.number, scatterChart: drawn && drawn.scales ? drawn : null, numerator: sum("Numerator"), denominator: sum("Denominator"),
           low: mine.filter((r) => +r.Flag < 0).length, high: mine.filter((r) => +r.Flag > 0).length, scored: mine.filter((r) => num(r.Flag) !== null).length,
           points: mine.map((r) => ({ id: r.GroupID, x: +r.Denominator, y: +r.Numerator, flag: num(r.Flag), score: num(r.Score) === null ? null : r2(r.Score), in_a_row: run(r.GroupID).length, scores: run(r.GroupID) })), sites };
+      } else if (kind === "trend") {
+        // One metric at every review so far, with one site picked out: gsm.viz's time series. `settings.site` is the site's id.
+        const csv = window.SimStudy.csv, m = S.gsm.metrics.find((x) => x.MetricID === arg), site = (settings && settings.site) || null, at = S.sites.find((s) => s.id === site);
+        head(m.Metric + " over time" + (at ? " · site " + at.no : ""), "gsm.viz 2.4.1 · gsm's risk reviews 1 to " + S.gsm.number + ", through " + S.gsm.date + " · the boxes are all sites" + (at ? ", the line is site " + at.no : ""));
+        const wrap = document.createElement("div"); wrap.style.cssText = "height:min(520px,70vh);position:relative"; const cv = document.createElement("canvas"); wrap.appendChild(cv); body.appendChild(wrap);
+        let rows = []; S.reviews.forEach((r) => { const snap = S.study.at(r.date); if (snap) rows = rows.concat(csv(snap.table("reporting", "Results").text).filter((x) => x.MetricID === arg && x.GroupLevel === "Site")); });
+        const drawn = window.gsmViz.default.timeSeries(cv, rows, Object.assign({}, m, { selectedGroupIDs: site ? [site] : [], y: "Score" }), null, null, csv(S.gsm.snap.table("reporting", "Groups").text));
+        const num = (v) => (v === "" || v === null || v === undefined ? null : +v), r2 = (v) => Math.round(+v * 100) / 100;
+        // What a scenario may read: the picked site's numbers at each review that has them, oldest first, and how many reviews in a row, ending with the last, flagged it.
+        const mine = rows.filter((x) => x.GroupID === site).map((x) => ({ date: x.SnapshotDate, y: +x.Numerator, x: +x.Denominator, score: num(x.Score) === null ? null : r2(x.Score), flag: num(x.Flag) })).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+        let streak = 0; for (let i = mine.length - 1; i >= 0 && mine[i].flag; i--) streak++;
+        made = { kind: "trend", metric: m.Metric, site, review: S.gsm.number, through: S.gsm.date, timeSeries: drawn || null, reviews: mine, last: mine[mine.length - 1] || null, flagged: mine.filter((x) => x.flag).length, in_a_row: streak };
       } else {
         const v = VIZ.find((x) => x[0] === kind), rows = S.rows("adam", v[1]);
         head(v[2], "safety.viz 1.14.0 · " + v[1] + " as the study stood on " + S.gsm.date + " · " + rows.length + " rows" + (S.unblinded ? "" : " · arms blinded"));

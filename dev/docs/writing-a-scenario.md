@@ -50,7 +50,11 @@ SimStudy.scenario({
 - `study.id`: only the pilot study can be opened today.
 - `stop.date`: the date of one of gsm's monthly reviews. The clock runs to it, so the player watches the study fill.
 - `chart.kind`: a safety.viz chart (`hepExplorer`, `aeExplorer`, `aeTimelines`, `resultsOverTime`, `histogram`
-  and the others on the Safety tab), or `kri` with `metric` set to a gsm metric's id, such as `Analysis_kri0001`.
+  and the others on the Safety tab), or `kri` with `metric` set to a gsm metric's id, such as `Analysis_kri0001`,
+  or `trend` with `metric` and `settings: { site: "SITE9432" }`: that metric at every review so far, with one site's
+  line picked out.
+- A step with `advance` closes the chart and runs the study to that review. Its `do` must then `open` a chart, since
+  the one before showed an earlier month. The simulator does not act on anything the player chose: say so in the story.
 - `chart.fold_controls`: `true` folds the chart's own controls away at the start.
 
 ## A step
@@ -58,6 +62,7 @@ SimStudy.scenario({
 ```js
 {
   id: "open", title: "Open a body system",
+  advance: { date: "2012-06-30", after_days: 1 },             // optional: run the clock on to a later review first
   do: [{ ring: [{ text: "Gastrointestinal disorders" }] }],   // done when the step opens
   checks: [ { read: "state.filters.AESER", is: null } ],      // tested after `do`
   say: ["One or two short sentences."],
@@ -109,6 +114,7 @@ To find what a chart can be asked, open the page, play to your day, and look in 
 const chart = window.__sim.openViz("aeExplorer");   // or ("kri", "Analysis_kri0001")
 chart.table; chart.counts; chart.state;              // the Adverse Event Explorer
 chart.points; chart.quadrants;                       // the Hepatic Safety Explorer
+// ("trend", "Analysis_kri0001", { site: "SITE9432" }) gives chart.reviews, chart.last, chart.in_a_row, chart.flagged
 chart.points; chart.low; chart.numerator;            // a site metric: each site's x, y, flag, score, in_a_row, scores
 chart.sites.SITE9432.Analysis_kri0003;               // any site's count on any other metric at the same review
 ```
