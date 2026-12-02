@@ -4,6 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sim Study</title>
+<!-- The card a link to this page shows where it is shared. card.png is 1200 by 630, a picture of the adverse event
+     case at its first step (synthetic data). The address is the dev copy's, which is published before main's. -->
+<meta name="description" content="A clinical trial you can watch run, in the browser. Play a study week by week, then work through guided cases on reading safety and site-risk charts. Synthetic data, teaching material.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sim Study">
+<meta property="og:title" content="Sim Study: a clinical trial you can watch run">
+<meta property="og:description" content="Play a study week by week, then work through guided cases on reading safety and site-risk charts. Synthetic data, teaching material.">
+<meta property="og:image" content="https://jwildfire.github.io/sim.study/dev/card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sim Study with a guided case open: an adverse event table on the left, and a question about it with four answers on the right.">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root { --face:#c3c7cb; --hi:#fff; --lo:#7b7f86; --dk:#2a2d33; --ink:#15171a; --navy:#1f3a6e; --paper:#f6f3ea;
           --good:#3f8f3a; --warn:#d69a1c; --bad:#c23b32; --mono:ui-monospace,"IBM Plex Mono",Menlo,Consolas,monospace; }
@@ -166,12 +179,14 @@
 <script src="vendor/study.builder/study.builder.js?v=0.6.1"></script>
 <script src="vendor/safety.viz/safety.viz.js?v=1.14.0"></script>
 <script src="vendor/gsm.viz/index.js?v=2.4.1"></script>
-<script src="data/cdisc-pilot-protocol.study.js?v=0.4.1"></script>
+<script src="data/cdisc-pilot-protocol.study.js?v=0.5.0"></script>
 <!-- These scripts change together: the version on each makes a browser fetch them together. -->
-<script src="sim.js?v=0.4.1"></script>
-<script src="built.js?v=0.4.1"></script>
-<script src="scenario.js?v=0.4.1"></script>
-<script src="scenarios/hys-law-first-look.js?v=0.4.1"></script>
-<script src="ui.js?v=0.4.1"></script>
+<script src="sim.js?v=0.5.0"></script>
+<script src="built.js?v=0.5.0"></script>
+<script src="scenario.js?v=0.5.0"></script>
+<script src="scenarios/hys-law-first-look.js?v=0.5.0"></script>
+<script src="scenarios/ae-explorer-first-read.js?v=0.5.0"></script>
+<script src="scenarios/quiet-site.js?v=0.5.0"></script>
+<script src="ui.js?v=0.5.0"></script>
 </body>
 </html>
