@@ -2,12 +2,13 @@
    questions about what the chart shows. Each scenario is a file in scenarios/ that hands one object to
    SimStudy.scenario(). Every word the player reads about the case is in that file; this engine holds only the
    buttons' labels. It knows a short list of actions (select, clear, set, call, open, ring, wait) and nothing about medicine.
+   A course (scenarios/course.js) puts the cases in order and links each topic to where it is written up.
    docs/writing-a-scenario.md says how to write one. */
 (function () {
   "use strict";
   const FORMAT = "sim.study/scenario/1";
   const list = [];
-  let page = null, run = null;
+  let page = null, run = null, courseDef = null;
 
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const read = (from, path) => String(path).split(".").reduce((at, k) => (at === null || at === undefined ? undefined : k === "length" && Array.isArray(at) ? at.length : at instanceof Set ? at.has(k) : at instanceof Map ? at.get(k) : at[k]), from);
@@ -16,6 +17,25 @@
   function scenario(def) {
     if (!def || def.format !== FORMAT || !def.id || !Array.isArray(def.steps)) throw new Error("Not a " + FORMAT + " scenario.");
     if (!list.some((x) => x.id === def.id)) list.push(def);
+  }
+
+  // The course: the order the cases are taught in, and where each topic is written up. One file hands it over.
+  function course(def) {
+    if (!def || def.format !== "sim.study/course/1" || !Array.isArray(def.sections)) throw new Error("Not a sim.study/course/1 course.");
+    courseDef = def;
+  }
+  // Which cases this browser has finished, and how many questions were right on the first try. Kept in the
+  // browser only; where there is no storage, nothing is kept and nothing breaks.
+  const DONE = "simstudy.scenarios.done";
+  function progress() { try { return JSON.parse(localStorage.getItem(DONE) || "{}") || {}; } catch (e) { return {}; } }
+  function mark(id, first, of) { try { const all = progress(); all[id] = { first, of }; localStorage.setItem(DONE, JSON.stringify(all)); } catch (e) { /* no storage here */ } }
+  // A link out to where a step's subject is written up: { text, href }, or a list of them.
+  function guide(into, links) {
+    [].concat(links || []).forEach((l) => {
+      if (!l || !/^https:\/\//.test(l.href || "")) return;
+      const p = el("p", "scn-guide"), a = el("a", "", l.text || l.href); a.href = l.href; a.target = "_blank"; a.rel = "noopener";
+      p.appendChild(document.createTextNode("Read more: ")); p.appendChild(a); p.appendChild(el("span", "sr", " (opens in a new tab)")); into.appendChild(p);
+    });
   }
 
   // ---------- the chart, through the few calls a scenario may make ----------
@@ -129,6 +149,7 @@
     const bad = (step.checks || []).map(failed).filter(Boolean);
     if (bad.length) { page.closeChart(); stop(def, "The study's numbers are not the ones this scenario was written for (" + bad[0] + "), so it stops here."); return; }
     paras(body, step.say);
+    guide(body, step.guide);
     const next = el("button", "primary", i + 1 < def.steps.length ? "Next ▸" : "Finish ▸"); next.id = "scnNext"; next.addEventListener("click", () => show(def, i + 1));
     if (step.wait) {
       const help = el("p", "scn-wait"), me = el("button", "", "Show me"), said = el("span", "soft"); me.id = "scnShow";
@@ -151,7 +172,9 @@
     if (sum.points) { const ul = el("ul", "scn-points"); sum.points.forEach((t) => ul.appendChild(el("li", "", t))); body.appendChild(ul); }
     const score = el("p", "scn-score", "You got " + run.first + " of " + def.steps.filter((s) => s.ask).length + " on the first try."); score.id = "scnScore"; body.appendChild(score);
     (sum.links || []).forEach((l) => { const p = el("p", ""), a = el("a", "", l.text); a.href = l.href; a.target = "_blank"; a.rel = "noopener"; p.appendChild(a); body.appendChild(p); });
+    mark(def.id, run.first, def.steps.filter((s) => s.ask).length);
     const on = el("button", "primary", "Carry on playing"); on.id = "scnOn"; on.addEventListener("click", end); body.appendChild(on);
+    if (courseDef && page.course) { const back = el("button", "", "Back to training"); back.id = "scnCourse"; back.addEventListener("click", () => { end(); page.course(); }); body.appendChild(document.createTextNode(" ")); body.appendChild(back); }
     if (def.notice) body.appendChild(el("p", "scn-notice", def.notice));
   }
 
@@ -200,5 +223,6 @@
 
   window.SimStudy = window.SimStudy || {};
   window.SimStudy.scenario = scenario;
-  window.SimStudy.scenarios = { list, start, end, attach: (p) => { page = p; }, get on() { return run ? run.def.id : null; }, get state() { return run ? { id: run.def.id, at: run.at, first: run.first, rings: run.rings.length, chart: !!run.chart } : null; } };
+  window.SimStudy.course = course;
+  window.SimStudy.scenarios = { list, start, end, progress, get course() { return courseDef; }, attach: (p) => { page = p; }, get on() { return run ? run.def.id : null; }, get state() { return run ? { id: run.def.id, at: run.at, first: run.first, rings: run.rings.length, chart: !!run.chart } : null; } };
 })();

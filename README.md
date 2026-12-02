@@ -12,7 +12,7 @@ the analysis comes out. It is drawn as a small city, with the sites around a spo
 
 *Orange shows you round: 44 seconds from the first site opening to the results by arm. The stickers of Orange the cat are from Jeremy Wildfire's [R/Pharma 2026 keynote](https://jwildfire.github.io/keynote/). The clip is recorded from the page itself by [`docs/demo/record.mjs`](docs/demo/record.mjs); only the cursor, the orange rings and the captions are drawn over it.*
 
-Status: v0.5.0, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
+Status: v0.6.0, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
 submission.
 
 ## What it does
@@ -55,6 +55,12 @@ open the page at `#scenario=<id>`.
 - **A quiet site** (`#scenario=quiet-site`): you are the central monitor after the fifth monthly risk review.
   Six questions on gsm.viz's charts of two site metrics: what a low flag on the adverse event rate means, how big
   the gap is, what a second quiet metric adds, and what to do. Draft wording, not yet reviewed.
+
+**Training.** The Training button in the bar (or the address `#training`) lists the cases in the order they are
+taught, marks the ones finished in this browser, and links each monitoring topic to its page of the
+[{gsm} Guide](https://gilead-public.github.io/gsm.guide/), Gilead's job aid for central monitors. A topic with no
+case yet says so and gives the link alone. Steps of "A quiet site" carry the same links. Sim Study links to the guide
+and copies none of its text or pictures; it is not part of the guide and is not endorsed by its authors.
 
 Everything in a scenario is synthetic. It is teaching material about how a chart is read, not medical or
 regulatory advice.

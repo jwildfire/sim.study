@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sim Study</title>
 <!-- The card a link to this page shows where it is shared. card.png is 1200 by 630, a picture of the adverse event
-     case at its first step (synthetic data). The address is the dev copy's, which is published before main's. -->
+     case at its first step (synthetic data). The address is the released copy's. -->
 <meta name="description" content="A clinical trial you can watch run, in the browser. Play a study week by week, then work through guided cases on reading safety and site-risk charts. Synthetic data, teaching material.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sim Study">
 <meta property="og:title" content="Sim Study: a clinical trial you can watch run">
 <meta property="og:description" content="Play a study week by week, then work through guided cases on reading safety and site-risk charts. Synthetic data, teaching material.">
-<meta property="og:image" content="https://jwildfire.github.io/sim.study/dev/card.png">
+<meta property="og:image" content="https://jwildfire.github.io/sim.study/card.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -129,6 +129,13 @@
   .scn-says.right { border-color:#2f8f3a; background:#eef8ef; } .scn-says.wrong { border-color:#b4372c; background:#fbefee; }
   .scn-points { margin:6px 0 10px; padding-left:20px; } .scn-points li { margin:3px 0; }
   .scn-score { font-weight:700; }
+  .scn-guide { font-size:12.5px; margin-top:8px !important; } .scn-guide a { color:var(--navy); }
+  #vizBody.course { max-width:780px; } #vizBody.course .course-tally { font-weight:700; }
+  .course-list { list-style:none; margin:.3rem 0 1rem; padding:0; border-top:1px solid #d9d4c5; }
+  .course-list li { display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; padding:7px 4px; border-bottom:1px solid #d9d4c5; }
+  .course-list li b { flex:1 1 15rem; min-width:0; } .course-list li.done b::before { content:"✓ "; color:var(--good); }
+  .course-list .course-mark { font-size:11.5px; color:#555; } .course-list li.done .course-mark { color:#14501b; }
+  .course-list li.none b { font-weight:400; } .course-list .soft { flex-basis:100%; font-size:11.5px; }
   .scn-foot { margin-top:22px !important; padding-top:8px; border-top:1px solid #d9d4c5; }
   .scn-ring { position:absolute; box-sizing:border-box; border:3px solid #d1490f; border-radius:6px; background:rgba(209,73,15,.07); pointer-events:none; z-index:3; animation:scn-pulse 1.6s ease-in-out infinite; }
   .scn-ring.dot { border-radius:50%; background:none; }
@@ -142,6 +149,7 @@
 <header id="bar" class="bevel ss">
   <h1 title="Sim Study">SIM STUDY</h1>
   <button id="info" aria-label="What is simstudy?" title="What is simstudy?">ⓘ</button>
+  <button id="train" title="Guided cases, in order, with links to the guide" hidden>Training</button>
   <button id="pick" aria-haspopup="true" aria-expanded="false" aria-controls="pickMenu" title="Choose a study from study.builder's portfolio, or the made-up trial">Study ▾</button>
   <button id="speedBtn" aria-expanded="false" aria-controls="timeMore" title="Speed and single steps">1 wk/s ▾</button>
   <span id="timeMore" hidden>
@@ -179,14 +187,15 @@
 <script src="vendor/study.builder/study.builder.js?v=0.6.1"></script>
 <script src="vendor/safety.viz/safety.viz.js?v=1.14.0"></script>
 <script src="vendor/gsm.viz/index.js?v=2.4.1"></script>
-<script src="data/cdisc-pilot-protocol.study.js?v=0.5.0"></script>
+<script src="data/cdisc-pilot-protocol.study.js?v=0.6.0"></script>
 <!-- These scripts change together: the version on each makes a browser fetch them together. -->
-<script src="sim.js?v=0.5.0"></script>
-<script src="built.js?v=0.5.0"></script>
-<script src="scenario.js?v=0.5.0"></script>
-<script src="scenarios/hys-law-first-look.js?v=0.5.0"></script>
-<script src="scenarios/ae-explorer-first-read.js?v=0.5.0"></script>
-<script src="scenarios/quiet-site.js?v=0.5.0"></script>
-<script src="ui.js?v=0.5.0"></script>
+<script src="sim.js?v=0.6.0"></script>
+<script src="built.js?v=0.6.0"></script>
+<script src="scenario.js?v=0.6.0"></script>
+<script src="scenarios/hys-law-first-look.js?v=0.6.0"></script>
+<script src="scenarios/ae-explorer-first-read.js?v=0.6.0"></script>
+<script src="scenarios/quiet-site.js?v=0.6.0"></script>
+<script src="scenarios/course.js?v=0.6.0"></script>
+<script src="ui.js?v=0.6.0"></script>
 </body>
 </html>
