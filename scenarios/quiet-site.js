@@ -56,6 +56,7 @@ SimStudy.scenario({
     {
       id: "read", title: "Read the chart",
       say: ["One point per site. Across: the days its participants have spent on the study. Up: the adverse events it has recorded. The curved lines are where a site would sit if it reported at the study's own rate, and the limits around that. A point outside the inner limits is amber; outside the outer ones, red."],
+      guide: { text: "Reading a risk indicator chart, in the {gsm} Guide", href: "https://gilead-public.github.io/gsm.guide/pages/kri-review.html" },
       ask: {
         question: "How many sites are flagged on this metric?",
         choices: [
@@ -70,6 +71,7 @@ SimStudy.scenario({
       id: "low", title: "What a low rate can mean",
       do: [{ ring: [{ participant: "SITE8554" }, { participant: "SITE9432" }] }],
       say: ["The two flagged sites are ringed. Both sit below the line: fewer events than their days on study would predict. A low adverse event rate looks like good news. A monitor reads it as a question."],
+      guide: { text: "Adverse event reporting rate: low outliers, in the {gsm} Guide", href: "https://gilead-public.github.io/gsm.guide/pages/kri-ae-rate.html#for-low-outliers" },
       ask: {
         question: "What can you say about a site from a low flag alone?",
         choices: [
@@ -105,6 +107,7 @@ SimStudy.scenario({
         { point: "SITE8554", read: "y", is: 12 }
       ],
       say: ["This is another metric: minor protocol deviations by site. The same two sites are ringed; site 9432 is the one on the bottom line. It has recorded none in 191 days, where the study's rate would give about 5. It is not flagged, because the limits for deviations are set wider. It is also amber on serious adverse events, with none recorded."],
+      guide: { text: "Non-important protocol deviation rate, in the {gsm} Guide", href: "https://gilead-public.github.io/gsm.guide/pages/kri-non-ipd-rate.html" },
       ask: {
         question: "What does the pattern add?",
         choices: [
@@ -133,6 +136,7 @@ SimStudy.scenario({
       id: "decide", title: "Decide",
       do: [{ ring: [{ participant: "SITE9432" }] }],
       say: ["Site 9432 is ringed. It is amber, not red, on small numbers."],
+      guide: { text: "Investigating a signal, in the {gsm} Guide", href: "https://gilead-public.github.io/gsm.guide/pages/kri-ae-rate.html#investigate-signals" },
       ask: {
         question: "What do you do today?",
         choices: [

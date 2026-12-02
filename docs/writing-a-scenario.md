@@ -61,6 +61,7 @@ SimStudy.scenario({
   do: [{ ring: [{ text: "Gastrointestinal disorders" }] }],   // done when the step opens
   checks: [ { read: "state.filters.AESER", is: null } ],      // tested after `do`
   say: ["One or two short sentences."],
+  guide: { text: "Where this is written up", href: "https://..." },   // optional: a "Read more" link under the text
   wait: { read: "state.expanded.Gastrointestinal disorders", is: true },  // optional: hold the question
   show_me: [{ call: ["toggleMajor", "Gastrointestinal disorders"] }],     // what "Show me" does
   ask: {
@@ -128,3 +129,14 @@ chart.sites.SITE9432.Analysis_kri0003;               // any site's count on any 
 3. Run `node test/browser.mjs`. It plays every scenario through from its address.
 4. Play it yourself once, with wrong answers.
 5. Add a line for it in the README.
+
+
+## The training page
+
+`scenarios/course.js` hands one object to `SimStudy.course()`: the sections of the Training page, in order. An item
+is `{ scenario: "my-case" }`, or `{ title: "A topic", guide: "https://..." }` for a topic with no case yet, or both.
+Add your case there, or it is listed in the Study menu only.
+
+- A step's `guide` and an item's `guide` are links out. Link to the page; do not copy its words or pictures unless
+  its licence allows it and you say so.
+- What a player has finished is kept in their browser only (`localStorage`), with how many they got on the first try.
