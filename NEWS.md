@@ -1,8 +1,8 @@
-# sim.study v0.7.2 (Upcoming)
+# sim.study v0.7.2
 
-**See it move:** the [preview](https://jwildfire.github.io/sim.study/dev/) is this release as it stands, live.
+**See it move:** [Sim Study with the Training tab open](https://jwildfire.github.io/sim.study/#training), live: eleven cases to start.
 
-Nothing changes on the page yet. The browser test that guards it no longer depends on another site being up.
+Seven more guided cases on the pilot study make eleven in all. Each stops the study on one review, opens one chart and asks about six questions; every number a case states is checked against the study before it runs.
 
 ## What's new
 
