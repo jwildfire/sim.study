@@ -23,7 +23,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(process.env.PLAYWRIGHT_FROM || ROOT + '/');
 const { chromium } = require('playwright-core');
 const ALL = process.argv.includes('--all');
-// --offline: no request to study.builder's site is let through, so the run depends on this folder alone. The Study
+// --offline: no request is let through but those to the local test server (data: and blob: addresses still work),
+// so the run depends on this folder alone. The Study
 // menu then lists the copied study and the made-up trial, as it does for anyone with no network.
 const OFFLINE = process.argv.includes('--offline');
 if (ALL && OFFLINE) { console.error('--all needs the network; --offline cuts it. Pick one.'); process.exit(2); }
@@ -50,7 +51,7 @@ const hepatic = async () => {
 
 const server = await serve(ROOT);
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
-const newPage = async (options) => { const p = await browser.newPage(options); if (OFFLINE) await p.route(/^https:\/\/jwildfire\.github\.io\/study\.builder\//, (r) => r.abort()); return p; };
+const newPage = async (options) => { const p = await browser.newPage(options); if (OFFLINE) { const own = new URL(server.url).origin; await p.route(() => true, (r) => { const u = r.request().url(); return /^(data|blob):/.test(u) || new URL(u).origin === own ? r.continue() : r.abort(); }); } return p; };
 try {
   const page = await newPage({ viewport: { width: 1200, height: 800 } });
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
@@ -118,8 +119,8 @@ try {
     await tp.click('#panel [data-train="all"]');
     const all = await tp.evaluate(() => { const rows = [...document.querySelectorAll('.course-list li')], links = [...document.querySelectorAll('#panel .course-guide a')];
       return { rows: rows.length, none: rows.filter((r) => /No case yet/.test(r.textContent)).length, heads: document.querySelectorAll('#panel .course h3').length, links: links.length, guide: links.every((a) => /^https:\/\/gilead-public\.github\.io\/gsm\.guide\/pages\/[a-z0-9-]+\.html$/.test(a.href) && a.target === '_blank' && /noopener/.test(a.rel)), focus: (document.activeElement.dataset || {}).train, label: document.querySelector('#panel [data-train="all"]').textContent, foot: /not endorsed by its authors/.test((document.querySelector('.course-foot') || {}).textContent || '') }; });
-    check(all.rows === c.T && all.none === c.T - c.N && all.heads === c.H && /^Show the cases only/.test(all.label) && all.focus === 'all', `training: the button for topics with no case shows ${all.rows} topics under ${all.heads} headings, ${all.none} that say "No case yet"`);
-    check(all.links === c.GA && all.guide && all.foot, `training: ${all.links} links, each to a page of the guide, each in a new tab, and the line that Sim Study is not part of the guide`);
+    check(all.rows === c.T && all.rows >= 21 && all.none === c.T - c.N && all.heads === c.H && all.heads >= 5 && /^Show the cases only/.test(all.label) && all.focus === 'all', `training: the button for topics with no case shows ${all.rows} topics under ${all.heads} headings, ${all.none} that say "No case yet"`);
+    check(all.links === c.GA && all.links >= 17 && all.guide && all.foot, `training: ${all.links} links, each to a page of the guide, each in a new tab, and the line that Sim Study is not part of the guide`);
     if (process.env.SHOTS) await tp.screenshot({ path: path.join(process.env.SHOTS, 'course-0b-all-topics.png') });
     await tp.click('#panel [data-train="all"]');
     await tp.click('#panel [data-train="about"]');

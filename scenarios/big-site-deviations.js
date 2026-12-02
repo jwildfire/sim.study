@@ -250,7 +250,7 @@ SimStudy.scenario({
     say: ["You read a high flag at a large site:"],
     points: [
       "Site 2956 recorded 54 important deviations where about 41 were expected. Its score, 2.1, is just past the amber limit of 2.",
-      "The score rose over six reviews, but each review adds to the same pile. Most of the excess came by the fourth review; in the three months since, the site's new deviations came in at about the same rate as the other sites'.",
+      "The score rose over six reviews, with one small dip, but each review adds to the same pile. Most of the excess came by the fourth review; in the three months since, the site's new deviations came in at about the same rate as the other sites'.",
       "A cumulative score can cross a line after the excess has stopped: here it has not continued in the last three months, but the early excess stays in the pile, and the pile grows more precise.",
       "A big site's count is precise, so a modest excess flags it, where a small site needs a large one.",
       "A site this big is also part of the rate it is compared with: against the other sites alone, about 34 would be expected.",

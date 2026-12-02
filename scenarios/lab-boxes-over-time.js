@@ -17,9 +17,9 @@
    What changed between the two reviews, box by box (results added from 31 May to 31 July, and the median then and
    now): Screening 1 57 -> 81 (+24), 70.5 -> 69.7; Week 4 45 -> 66 (+21), 71.7 -> 70.8; Week 6 39 -> 60 (+21),
    72.9 -> 72.85; Week 8 32 -> 57 (+25), 73.35 -> 71.7; Week 12 20 -> 46 (+26), 79.25 -> 71.95; Week 16 9 -> 33 (+24),
-   56.9 -> 69; Week 20 1 -> 20 (+19), 103 -> 68.4. So the small rise from screening to Weeks 4 to 8, which stood on
-   45, 39 and 32 results, is still there in July; the jump at Week 12 and the swing at Weeks 16 and 20, which stood
-   on 20, 9 and 1, are not. The text says both. Neither says what the test does on treatment.
+   56.9 -> 69; Week 20 1 -> 20 (+19), 103 -> 68.4. So in July the Week 12 jump has shrunk to about 2 above screening,
+   in line with Weeks 4 to 8, and Weeks 16 and 20 sit at screening: the swing, which stood on 9 and 1, is gone. A
+   small rise remains. Neither says what the test does on treatment.
 
    The chart has no way to select a participant, and a ring cannot be drawn on its plot (the engine rings points of
    a scatter chart only), so the steps name the boxes in words and send the player to the chart's own tooltip. */
@@ -98,14 +98,14 @@ SimStudy.scenario({
         choices: [
           { text: "A gentle climb through Week 12, then a swing down and up", right: true, feedback: "That is how it looks. Before reading anything into it, find out what each box is made of." },
           { text: "No change at all", feedback: "From 70.5 to 79.25, then 56.9 and 103: the middle lines do move." },
-          { text: "A steady fall", feedback: "Up to Week 12 each median is a little higher than the one before." },
+          { text: "A steady fall", feedback: "From Week 4 to Week 12 each median is a little higher than the one before, and all are above screening." },
           { text: "Nothing can be read from medians", feedback: "They can be read. The question is how many results each one stands on." }
         ]
       }
     },
     {
       id: "n", title: "How many in each box",
-      do: [{ ring: [{ text: "57 of 57" }] }],
+      do: [{ set: { start_value: "Alkaline Phosphatase (U/L)" } }, { ring: [{ text: "57 of 57" }] }],
       checks: [
         { read: "notes.textContent", is: "57 of 57 participants shown (100.0%)." },
         { read: "boxSpecs.0.stats.n", is: 57 },
@@ -129,8 +129,8 @@ SimStudy.scenario({
     },
     {
       id: "who", title: "Who is in the later boxes",
-      do: [{ unring: true }],
-      say: ["A participant has a Week 16 result only once they have been in the study for 16 weeks, and stayed in it. The study is still enrolling."],
+      do: [{ set: { start_value: "Alkaline Phosphatase (U/L)" } }, { unring: true }],
+      say: ["A participant has a Week 16 result only once they have been in the study for 16 weeks, and stayed in it. Participants join the study at different times."],
       ask: {
         // 48 = 57 at Screening 1 - 9 at Week 16, both pinned in the step before.
         question: "Who are the 9 people in the Week 16 box?",
@@ -144,6 +144,7 @@ SimStudy.scenario({
     },
     {
       id: "small", title: "A median of a few",
+      do: [{ set: { start_value: "Alkaline Phosphatase (U/L)" } }],
       checks: [
         { read: "boxSpecs.6.stats.values.4", is: 56.9 },
         { read: "boxSpecs.6.stats.values.5", is: 65 },
@@ -194,7 +195,7 @@ SimStudy.scenario({
       ask: {
         question: "In May, Week 12 read 79.25 and Week 16 read 56.9. What changed?",
         choices: [
-          { text: "More people reached Weeks 12 to 20, and those boxes now sit close to screening", right: true, feedback: "The jump at Week 12 and the swing at Weeks 16 and 20 stood on 20, 9 and 1 results, and they did not last. The small rise at Weeks 4 to 8 stood on 45, 39 and 32 results in May, and it is still there: 70.8, 72.85 and 71.7 against 69.7 at screening. Neither tells you what the test does on treatment." },
+          { text: "More people reached Weeks 12 to 20: the Week 12 jump shrank and the swing is gone", right: true, feedback: "The jump at Week 12 and the swing at Weeks 16 and 20 stood on 20, 9 and 1 results in May. Week 12 is now about 2 above screening, 71.95 against 69.7, in line with Weeks 4 to 8: 70.8, 72.85 and 71.7. Weeks 16 and 20 now sit at screening, 69 and 68.4, so the swing is gone and a small rise remains. Neither tells you what the test does on treatment." },
           { text: "Alkaline phosphatase came down on the drug", feedback: "This chart cannot say that. The boxes hold different people than in May, and the arms are pooled." },
           { text: "The May results were wrong", feedback: "They were right. There were just few of them." },
           { text: "It proves the drug does nothing to alkaline phosphatase", feedback: "It does not. Pooled boxes of different people could hide a change inside each person, or a difference between arms." }
@@ -203,6 +204,7 @@ SimStudy.scenario({
     },
     {
       id: "habit", title: "The habit to keep",
+      do: [{ set: { start_value: "Alkaline Phosphatase (U/L)" } }],
       checks: [
         { read: "boxSpecs.length", is: 10 },
         { read: "boxSpecs.8.visit", is: "Week 24" },
@@ -230,7 +232,7 @@ SimStudy.scenario({
       "One box is everyone's result at one visit: the middle line the median, the box the middle half.",
       "On 31 May the medians of alkaline phosphatase rose a little from screening to Week 8, jumped at Week 12, then swung at Weeks 16 and 20. The jump and the swing stood on boxes of 20, 9 and 1 results.",
       "The later boxes hold fewer, different people: those who joined early enough to reach that visit, and stayed in the study.",
-      "By 31 July Weeks 12, 16 and 20 held 46, 33 and 20 results, and their medians sat close to screening: the jump and the swing were gone. The small rise at Weeks 4 to 8, on 45, 39 and 32 results in May, was still there. The thin boxes had moved to Weeks 24 and 26.",
+      "By 31 July Weeks 12, 16 and 20 held 46, 33 and 20 results. The Week 12 jump had shrunk to about 2 above screening, in line with Weeks 4 to 8, and Weeks 16 and 20 sat at screening: the swing was gone, and a small rise remained. The thin boxes had moved to Weeks 24 and 26.",
       "Read N before the median. For change over time, ask for each person's change from their own baseline, which this chart does not show.",
       "None of this says whether the drug changes alkaline phosphatase. It is about what this chart can show."
     ]
