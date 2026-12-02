@@ -20,8 +20,8 @@ SimStudy.course({
   sections: [
     {
       title: "Reading safety charts",
-      say: "Two charts a safety reviewer opens first. These are not from the guide.",
-      items: [{ scenario: "hys-law-first-look" }, { scenario: "ae-explorer-first-read" }]
+      say: "Charts a safety reviewer opens first. These are not from the guide.",
+      items: [{ scenario: "hys-law-first-look" }, { scenario: "ae-explorer-first-read" }, { scenario: "lab-boxes-over-time" }, { scenario: "events-before-day-one" }]
     },
     {
       title: "Central monitoring: the ground rules",
@@ -29,8 +29,7 @@ SimStudy.course({
       items: [
         { title: "Kinds of analysis: risk indicators, statistical monitoring and tolerance limits", guide: "https://gilead-public.github.io/gsm.guide/pages/analysis-types.html" },
         { title: "The monitoring plan and what gets documented", guide: "https://gilead-public.github.io/gsm.guide/pages/cmp-documentation.html" },
-        { title: "The review cycle, month by month", scenario: "review-cycle", guide: "https://gilead-public.github.io/gsm.guide/pages/review-cycle.html" },
-        { title: "Reading a risk indicator chart", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-review.html" }
+        { title: "Reading a risk indicator chart", scenario: "read-the-chart", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-review.html" }
       ]
     },
     {
@@ -38,11 +37,11 @@ SimStudy.course({
       say: "One row for each indicator the guide covers.",
       items: [
         { title: "Adverse event reporting rate", scenario: "quiet-site", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-ae-rate.html" },
-        { title: "Serious adverse event reporting rate", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-sae-rate.html" },
+        { title: "Serious adverse event reporting rate", scenario: "rare-event-low-flag", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-sae-rate.html" },
         { title: "Non-important protocol deviation rate", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-non-ipd-rate.html" },
-        { title: "Important protocol deviation rate", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-ipd-rate.html" },
-        { title: "Grade 3+ lab abnormality rate", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-lab-rate.html" },
-        { title: "Study discontinuation", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-study-discontinuation.html" },
+        { title: "Important protocol deviation rate", scenario: "big-site-deviations", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-ipd-rate.html" },
+        { title: "Grade 3+ lab abnormality rate", scenario: "lab-abnormalities-accrue", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-lab-rate.html" },
+        { title: "Study discontinuation", scenario: "three-who-left", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-study-discontinuation.html" },
         { title: "Treatment discontinuation", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-treatment-discontinuation.html" },
         { title: "Query rate", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-query-rate.html" },
         { title: "Delayed query resolution", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-delayed-query.html" },
@@ -54,6 +53,11 @@ SimStudy.course({
     {
       title: "Quality tolerance limits",
       items: [{ title: "Limits set for the whole study", guide: "https://gilead-public.github.io/gsm.guide/pages/qtls.html" }]
+    },
+    {
+      title: "The monthly round",
+      say: "One site followed over several reviews. Best taken after the cases above.",
+      items: [{ title: "The review cycle, month by month", scenario: "review-cycle", guide: "https://gilead-public.github.io/gsm.guide/pages/review-cycle.html" }]
     }
   ]
 });
