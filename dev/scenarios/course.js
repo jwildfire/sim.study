@@ -1,0 +1,59 @@
+/* The course: the guided cases in the order they are taught, and where each topic is written up.
+
+   The second half follows the order of the {gsm} Guide, Gilead's job aid for central monitors
+   (https://github.com/Gilead-Public/gsm.guide). This file links to the guide's pages and copies none of its text or
+   pictures: every word here was written for Sim Study, by an agent, and has NOT been reviewed by anyone who runs
+   risk-based monitoring. A topic with no `scenario` has no case yet; the page says so and gives the link alone.
+
+   An item is { scenario: a case's id } or { title, guide: an https address }, or both. */
+SimStudy.course({
+  format: "sim.study/course/1",
+  title: "Training",
+  line: "Guided cases, in the order they are taught",
+  notice: "Synthetic data. Teaching material, not advice.",
+  status: "Draft wording. It has not been reviewed yet.",
+  say: [
+    "Each case is one study stopped on one day, one chart and about six questions. Start anywhere; the order below is the one we would teach them in.",
+    "What you finish is remembered in this browser only."
+  ],
+  source: { before: "The monitoring topics follow the order of ", text: "the {gsm} Guide", href: "https://gilead-public.github.io/gsm.guide/", after: ", a job aid for central monitors. Its pages open in a new tab. Sim Study is not part of the guide and is not endorsed by its authors." },
+  sections: [
+    {
+      title: "Reading safety charts",
+      say: "Two charts a safety reviewer opens first. These are not from the guide.",
+      items: [{ scenario: "hys-law-first-look" }, { scenario: "ae-explorer-first-read" }]
+    },
+    {
+      title: "Central monitoring: the ground rules",
+      say: "What is measured, what is written down, and the monthly round.",
+      items: [
+        { title: "Kinds of analysis: risk indicators, statistical monitoring and tolerance limits", guide: "https://gilead-public.github.io/gsm.guide/pages/analysis-types.html" },
+        { title: "The monitoring plan and what gets documented", guide: "https://gilead-public.github.io/gsm.guide/pages/cmp-documentation.html" },
+        { title: "The review cycle, month by month", guide: "https://gilead-public.github.io/gsm.guide/pages/review-cycle.html" },
+        { title: "Reading a risk indicator chart", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-review.html" }
+      ]
+    },
+    {
+      title: "Risk indicators, one at a time",
+      say: "One row for each indicator the guide covers.",
+      items: [
+        { title: "Adverse event reporting rate", scenario: "quiet-site", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-ae-rate.html" },
+        { title: "Serious adverse event reporting rate", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-sae-rate.html" },
+        { title: "Non-important protocol deviation rate", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-non-ipd-rate.html" },
+        { title: "Important protocol deviation rate", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-ipd-rate.html" },
+        { title: "Grade 3+ lab abnormality rate", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-lab-rate.html" },
+        { title: "Study discontinuation", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-study-discontinuation.html" },
+        { title: "Treatment discontinuation", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-treatment-discontinuation.html" },
+        { title: "Query rate", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-query-rate.html" },
+        { title: "Delayed query resolution", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-delayed-query.html" },
+        { title: "Delayed data entry", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-delayed-data-entry.html" },
+        { title: "Data change rate", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-data-change-rate.html" },
+        { title: "Screen failure rate", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-screen-failure.html" }
+      ]
+    },
+    {
+      title: "Quality tolerance limits",
+      items: [{ title: "Limits set for the whole study", guide: "https://gilead-public.github.io/gsm.guide/pages/qtls.html" }]
+    }
+  ]
+});

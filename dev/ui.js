@@ -239,6 +239,38 @@
     $("aboutGo").addEventListener("click", () => { closeViz(); playing = true; render(); });
     try { localStorage.setItem(SEEN, "1"); } catch (e) { /* no storage here: the panel opens again next visit */ }
   }
+  // Training: the cases in the order they are taught, which of them this browser has finished, and a link from each
+  // topic to where it is written up. Every word is the course file's (scenarios/course.js).
+  function openCourse() {
+    const C = SCN && SCN.course; if (!C) return;
+    if (SCN.on) SCN.end();
+    const body = overlay(C.title || "Training", C.line || "", "sb about course"), done = SCN.progress();
+    const add = (tag, cls, text, into) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; (into || body).appendChild(n); return n; };
+    const out = (text, href, into) => { const a = add("a", "", text, into); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a; };
+    if (C.notice) add("p", "scn-notice", C.notice);
+    if (C.status) add("p", "scn-status", C.status);
+    [].concat(C.say || []).forEach((t) => add("p", "", t));
+    if (C.source) { const p = add("p", ""); p.appendChild(document.createTextNode(C.source.before || "")); out(C.source.text, C.source.href, p); p.appendChild(document.createTextNode(C.source.after || "")); }
+    const cases = [...new Set(C.sections.flatMap((s) => s.items).map((i) => i.scenario).filter((id) => SCN.list.some((x) => x.id === id)))];
+    const tally = add("p", "course-tally", cases.filter((id) => done[id]).length + " of " + cases.length + " cases finished in this browser."); tally.id = "courseTally";
+    C.sections.forEach((sec) => {
+      add("h3", "", sec.title);
+      if (sec.say) add("p", "soft", sec.say);
+      const ul = add("ul", "course-list");
+      sec.items.forEach((item) => {
+        const def = item.scenario && SCN.list.find((x) => x.id === item.scenario), li = add("li", def ? (done[def.id] ? "done" : "todo") : "none", undefined, ul);
+        add("b", "", item.title || (def && def.title) || "", li);
+        if (def) {
+          const d = done[def.id];
+          add("span", "course-mark", d ? "Finished · " + d.first + " of " + d.of + " on the first try" : "Not started · " + def.minutes + " min", li);
+          const go = add("button", "", d ? "Play again" : "Start ▸", li); go.dataset.scenario = def.id; go.setAttribute("aria-label", (d ? "Play again: " : "Start: ") + def.title);
+          go.addEventListener("click", () => { closeViz(); SCN.start(def.id); });
+          if (item.title && item.title !== def.title) add("span", "soft", "Case: " + def.title, li);
+        } else add("span", "course-mark", "No case yet", li);
+        if (item.guide) { const g = add("span", "course-guide", undefined, li); out(item.guide_text || "Read it in the guide", item.guide, g); }
+      });
+    });
+  }
   function firstVisit() { try { return !localStorage.getItem(SEEN); } catch (e) { return false; } }
 
   function openStudyView() {
@@ -546,6 +578,7 @@
   $("speedBtn").addEventListener("click", () => { const m = $("timeMore"); m.hidden = !m.hidden; $("speedBtn").setAttribute("aria-expanded", String(!m.hidden)); render(); });
   $("pick").addEventListener("click", openChooser);
   $("info").addEventListener("click", openAbout);
+  if (SCN && SCN.course) { $("train").hidden = false; $("train").addEventListener("click", openCourse); }
   $("stepBtn").addEventListener("click", () => { playing = false; tick(); render(); });
   $("auto").addEventListener("change", (e) => { S.auto = e.target.checked; });
   $("fresh").addEventListener("click", () => start("arcade", 1 + Math.floor(Math.random() * 99999)));
@@ -571,13 +604,15 @@
   if (SCN) SCN.attach({
     open: async (id) => { if (id !== PILOT || !canBuild) return null; await start("built", null, null, null, true); return mode === "built" ? S : null; },
     tick, render, chart: (kind, settings, arg) => openViz(kind, arg || null, settings), closeChart: closeViz,
-    lock: (on) => { held = !!on; if (on) playing = false; render(); }
+    lock: (on) => { held = !!on; if (on) playing = false; render(); },
+    course: openCourse
   });
   const wanted = hash("scenario", "");
   start(hash("study", "pilot") === "made-up" ? "arcade" : "built").then(() => {
     requestAnimationFrame(frame);
     if (wanted && SCN && SCN.list.some((x) => x.id === wanted)) SCN.start(wanted);
+    else if (/#training\b/.test(location.hash) && SCN && SCN.course) openCourse();
     else if (firstVisit() && !/about=off/.test(location.hash)) openAbout();
   });
-  window.__sim = { get S() { return S; }, tick, render, openViz, openChooser, openAbout, openStudyView, start, set tab(v) { tab = v; }, set sel(v) { sel = v; } };
+  window.__sim = { get S() { return S; }, tick, render, openViz, openChooser, openAbout, openCourse, openStudyView, start, set tab(v) { tab = v; }, set sel(v) { sel = v; } };
 })();
