@@ -1,7 +1,7 @@
 /* Scenario: A quiet site.
 
    Every word the player reads about the case is in this file. The case was designed by two agents (the choice of
-   site and the lesson follow chief.hq's design of 1 December 2026) and has NOT yet been reviewed by anyone who runs
+   site and the lesson follow a design of 1 December 2026) and has NOT yet been reviewed by anyone who runs
    risk-based monitoring. Everything is synthetic: the study is simulated. Nobody designed this site to under-report.
    The simulator (gsm.datasim) makes some sites differ from the rest at random and keeps no record of which, so no
    one can say whether the quiet here is one of those or plain chance. The case is about how to read the flag and
