@@ -21,7 +21,7 @@ SimStudy.course({
     {
       title: "Reading safety charts",
       say: "Charts a safety reviewer opens first. These are not from the guide.",
-      items: [{ scenario: "hys-law-first-look" }, { scenario: "ae-explorer-first-read" }, { scenario: "lab-boxes-over-time" }]
+      items: [{ scenario: "hys-law-first-look" }, { scenario: "ae-explorer-first-read" }, { scenario: "lab-boxes-over-time" }, { scenario: "events-before-day-one" }]
     },
     {
       title: "Central monitoring: the ground rules",

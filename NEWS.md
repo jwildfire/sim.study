@@ -7,8 +7,9 @@ Nothing changes on the page yet. The browser test that guards it no longer depen
 ## What's new
 
 - **A first monitoring case, "How to read a risk chart".** Six questions on one chart: what a point, the two axes, the curves and a flag each mean, on a site at almost twice the study's screen failure rate that is still not flagged.
-- **Four cases, each on one site metric.** "A low flag on a rare event" (serious adverse events): work out the expected count first. "A big site drifts over the line" (important deviations): a modest excess at a large site. "Too few to score" (grade 3+ lab abnormalities): a point with no score, and samples against people. "Three who left" (study discontinuation): a flag on three participants.
+- **Four cases, each on one site metric.** "A low flag on a rare event" (serious adverse events): work out the expected count first. "An early excess crosses the line" (important deviations): a cumulative score can cross a line after the excess has stopped. "Too few to score" (grade 3+ lab abnormalities): what "not scored" means, and samples against people. "Three who left" (study discontinuation): a flag on three participants.
 - **"Fewer people in every box", on Results Over Time.** Lab medians that seem to climb visit by visit stand on boxes of 20, 9 and 1 results; two months later, with more people in them, the climb is gone.
+- **"Before day 1", on the Adverse Event Timelines.** A third of the events on the chart began before day 1, before any study treatment. Find day 1 before weighing an event, and do not read "after day 1" as "caused by treatment".
 
 ## Also in this release
 
