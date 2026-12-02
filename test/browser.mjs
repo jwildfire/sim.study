@@ -1,6 +1,6 @@
 // browser.mjs: checks of the page in a real browser.
 //
-//   PLAYWRIGHT_FROM=/path/with/node_modules/ CHROME=/path/to/chromium node test/browser.mjs [--all]
+//   PLAYWRIGHT_FROM=/path/with/node_modules/ CHROME=/path/to/chromium node test/browser.mjs [--all | --offline]
 //
 // It serves this folder, opens the page and plays the copied pilot study to its
 // fourth monthly review. Then it opens the Hepatic Safety Explorer and checks
@@ -23,6 +23,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(process.env.PLAYWRIGHT_FROM || ROOT + '/');
 const { chromium } = require('playwright-core');
 const ALL = process.argv.includes('--all');
+// --offline: no request to study.builder's site is let through, so the run depends on this folder alone. The Study
+// menu then lists the copied study and the made-up trial, as it does for anyone with no network.
+const OFFLINE = process.argv.includes('--offline');
+if (ALL && OFFLINE) { console.error('--all needs the network; --offline cuts it. Pick one.'); process.exit(2); }
 
 let failed = 0;
 const check = (ok, what) => { console.log((ok ? '✓ ' : '✗ ') + what); if (!ok) failed++; };
@@ -46,8 +50,9 @@ const hepatic = async () => {
 
 const server = await serve(ROOT);
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+const newPage = async (options) => { const p = await browser.newPage(options); if (OFFLINE) await p.route(/^https:\/\/jwildfire\.github\.io\/study\.builder\//, (r) => r.abort()); return p; };
 try {
-  const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+  const page = await newPage({ viewport: { width: 1200, height: 800 } });
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(server.url + '#about=off');
   await page.waitForFunction(() => window.__sim && window.__sim.S && window.__sim.S.cfg);
@@ -89,7 +94,7 @@ try {
   }
   // ---- the training tab: every case in order, and a link to the guide for every topic ----
   {
-    const tp = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const tp = await newPage({ viewport: { width: 1280, height: 800 } });
     tp.on('pageerror', (e) => errors.push('training: ' + e.message));
     await tp.goto(server.url + '#about=off');
     await tp.waitForFunction(() => window.__sim && window.__sim.S && window.__sim.S.cfg);
@@ -138,6 +143,7 @@ try {
     // when the pointer is on its row. Starting one from there opens that study.
     await tp.click('#pick');
     await tp.waitForSelector('.prow[data-study="preset:cdisc-pilot-protocol"]');
+    if (OFFLINE) check(await tp.evaluate(() => document.querySelectorAll('#pickMenu .pick-host > .prow').length === 2 && /need the network/.test(document.querySelector('#pickMenu .pick-note').textContent)), 'study menu: with no network it lists the copied study and the made-up trial, and says why');
     const menu = await tp.evaluate(() => ({ bottom: [...document.querySelectorAll('#pickMenu .pick-head')].filter((n) => !n.closest('#pickSide')).length, loose: document.querySelectorAll('#pickMenu [data-scenario]').length, mark: (document.querySelector('.prow[data-study="preset:cdisc-pilot-protocol"] .pcases') || {}).textContent, marks: document.querySelectorAll('#pickMenu .pcases').length }));
     check(menu.bottom === 0 && menu.loose === 0 && /^4 cases/.test(menu.mark) && menu.marks === 1, `study menu: no cases listed until a study is pointed at, and the pilot study's row says "${menu.mark}"`);
     await tp.hover('.prow[data-study="preset:cdisc-pilot-protocol"]');
@@ -166,7 +172,7 @@ try {
     await tp.close();
     // A narrow window has no room beside the menu: the cases open under the study's row, and the pointer can get to them.
     {
-      const np = await browser.newPage({ viewport: { width: 760, height: 800 } });
+      const np = await newPage({ viewport: { width: 760, height: 800 } });
       np.on('pageerror', (e) => errors.push('narrow: ' + e.message));
       await np.goto(server.url + '#about=off');
       await np.waitForFunction(() => window.__sim && window.__sim.S && window.__sim.S.cfg);
@@ -183,7 +189,7 @@ try {
       if (process.env.SHOTS) await np.screenshot({ path: path.join(process.env.SHOTS, 'menu-cases-narrow.png') });
       await np.close();
     }
-    const hp = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const hp = await newPage({ viewport: { width: 1280, height: 800 } });
     await hp.goto(server.url + '#training');
     check(await hp.waitForSelector('#panel #courseTally', { timeout: 60000 }).then(() => true).catch(() => false) && await hp.evaluate(() => document.getElementById('tab-train').getAttribute('aria-selected') === 'true'), 'training: the address #training opens the tab');
     await hp.close();
@@ -202,7 +208,7 @@ try {
     ];
     for (const CASE of CASES) {
       const tag = `scenario ${CASE.id}: `;
-      const sp = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      const sp = await newPage({ viewport: { width: 1280, height: 800 } });
       sp.on('pageerror', (e) => errors.push(tag + e.message));
       await sp.goto(server.url + '#scenario=' + CASE.id);
       await sp.waitForSelector('#scnGo:not([disabled])', { timeout: 60000 });

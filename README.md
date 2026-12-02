@@ -174,10 +174,12 @@ address, with the right answers and one wrong one, doing on the chart what a ste
 PLAYWRIGHT_FROM=/path/with/node_modules/ CHROME=/path/to/chromium node test/browser.mjs
 ```
 
-Add `--all` to make the same check on every built study on study.builder's list (needs the network).
+Add `--all` to make the same check on every built study on study.builder's list (needs the network), or
+`--offline` to cut every request to study.builder's site, so the run depends on this folder alone.
 
-GitHub runs it with `--all` on every pull request, as the check "Browser checks". Because it opens study.builder's
-live list, an outage there, or a new study on that list, can fail a pull request here that did nothing wrong.
+GitHub runs it twice on every pull request and on every push to dev and main. "Browser checks" runs it with
+`--offline`, and is the check the branch rule requires. "Browser checks with study.builder's list" runs it with
+`--all`; an outage there, or a new study on that list, can fail it when nothing here changed, so it is not required.
 
 ## Licence
 
