@@ -12,7 +12,7 @@ the analysis comes out. It is drawn as a small city, with the sites around a spo
 
 *Orange shows you round: 44 seconds from the first site opening to the results by arm. The stickers of Orange the cat are from Jeremy Wildfire's [R/Pharma 2026 keynote](https://jwildfire.github.io/keynote/). The clip is recorded from the page itself by [`docs/demo/record.mjs`](docs/demo/record.mjs); only the cursor, the orange rings and the captions are drawn over it.*
 
-Status: v0.7.1, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
+Status: v0.7.2, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
 submission.
 
 ## What it does
@@ -58,6 +58,20 @@ open the page at `#scenario=<id>`.
 - **Three reviews at one site** (`#scenario=review-cycle`): the same site, followed from the fifth monthly review to
   the seventh. The case moves the clock on a month twice and shows the site's score at every review so far, on
   gsm.viz's time series chart. The simulator does not act on what the player decides, and the case says so.
+- **How to read a risk chart** (`#scenario=read-the-chart`): the first monitoring case. One chart, the screen
+  failure rate by site: what a point, the two axes, the curves and a flag each mean.
+- **A low flag on a rare event** (`#scenario=rare-event-low-flag`): a site flagged low on serious adverse events
+  where about half an event was expected. Work out the expected count before reading a low flag.
+- **An early excess crosses the line** (`#scenario=big-site-deviations`): the largest site turns amber on important
+  protocol deviations. A cumulative score can cross a line after the excess behind it has stopped.
+- **Too few to score** (`#scenario=lab-abnormalities-accrue`): on grade 3+ lab abnormalities most sites have a point
+  and no score. What "not scored" means, and samples against people.
+- **Three who left** (`#scenario=three-who-left`): the only site flagged on study discontinuation, on three
+  participants out of ten. What the chart cannot tell, and where the reasons are.
+- **Fewer people in every box** (`#scenario=lab-boxes-over-time`): lab results by visit on Results Over Time. Read
+  the count in each box before its median.
+- **Before day 1** (`#scenario=events-before-day-one`): the Adverse Event Timelines. Find day 1 before weighing an
+  event; an event on or after day 1 is not thereby an effect of the treatment.
 
 **Training.** The Training tab in the side panel (or the address `#training`) lists the cases in the order they are
 taught, marks the ones finished in this browser, and links each monitoring topic to its page of the
