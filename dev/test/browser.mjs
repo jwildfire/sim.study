@@ -98,17 +98,29 @@ try {
     await tp.waitForSelector('#panel #courseTally');
     const c = await tp.evaluate(() => {
       const rows = [...document.querySelectorAll('.course-list li')], links = [...document.querySelectorAll('#panel .course-guide a')];
-      return { title: document.querySelector('#panel h2').textContent, on: document.getElementById('tab-train').getAttribute('aria-selected'), viz: document.getElementById('viz').hidden, study: document.getElementById('courseStudy').textContent, tally: document.getElementById('courseTally').textContent, rows: rows.length, cases: document.querySelectorAll('.course-list button[data-scenario]').length,
+      return { title: document.querySelector('#panel h2').textContent, on: document.getElementById('tab-train').getAttribute('aria-selected'), viz: document.getElementById('viz').hidden, words: document.querySelector('#panel .course').innerText.trim().split(/\s+/).length, about: !!document.getElementById('courseAbout'), next: document.querySelectorAll('.course-list button.primary').length, tally: document.getElementById('courseTally').textContent, rows: rows.length, cases: document.querySelectorAll('.course-list button[data-scenario]').length,
         none: rows.filter((r) => /No case yet/.test(r.textContent)).length, links: links.length, guide: links.every((a) => /^https:\/\/gilead-public\.github\.io\/gsm\.guide\/pages\/[a-z0-9-]+\.html$/.test(a.href) && a.target === '_blank' && /noopener/.test(a.rel)),
         draft: /Draft wording/.test(document.getElementById('panel').textContent), known: [...document.querySelectorAll('.course-list button[data-scenario]')].every((b) => window.SimStudy.scenarios.list.some((x) => x.id === b.dataset.scenario)) };
     });
     check(c.title === 'Training' && c.on === 'true' && c.viz && /^0 of 4 /.test(c.tally) && c.draft, `training: the tab opens in the side panel, over no chart, marked draft ("${c.tally}")`);
-    check(/written for this study, PILOT-PROTOCOL/.test(c.study), `training: the tab says its cases are written for the study that is open`);
+    check(c.rows === 4 && c.none === 0 && !c.about && c.next === 1 && c.words < 160, `training: it opens on the ${c.rows} cases alone, one marked as next, in ${c.words} words`);
     // The tab is not redrawn while nothing on it changes, so a link under the pointer stays put while the clock runs.
     const kept = await tp.evaluate(async () => { const a = document.querySelector('#panel .course-guide a'); for (let i = 0; i < 5; i++) window.__sim.tick(); window.__sim.render(); return a.isConnected; });
     check(kept, 'training: the tab is left as it is while the clock runs');
-    check(c.cases === 4 && c.known && c.rows === c.cases + c.none, `training: ${c.rows} topics, ${c.cases} with a case to start and ${c.none} that say "No case yet"`);
-    check(c.links === 17 && c.guide, `training: ${c.links} links, each to a page of the guide, each in a new tab`);
+    check(c.cases === 4 && c.known && c.links === 2 && c.guide, `training: ${c.cases} cases to start, ${c.links} of them with a link to the guide`);
+    // The topics with no case are behind a button, and so is the text about how a case works.
+    await tp.click('#panel [data-train="all"]');
+    const all = await tp.evaluate(() => { const rows = [...document.querySelectorAll('.course-list li')], links = [...document.querySelectorAll('#panel .course-guide a')];
+      return { rows: rows.length, none: rows.filter((r) => /No case yet/.test(r.textContent)).length, heads: document.querySelectorAll('#panel .course h3').length, links: links.length, guide: links.every((a) => /^https:\/\/gilead-public\.github\.io\/gsm\.guide\/pages\/[a-z0-9-]+\.html$/.test(a.href) && a.target === '_blank' && /noopener/.test(a.rel)), focus: (document.activeElement.dataset || {}).train, label: document.querySelector('#panel [data-train="all"]').textContent, foot: /not endorsed by its authors/.test((document.querySelector('.course-foot') || {}).textContent || '') }; });
+    check(all.rows === 19 && all.none === 15 && all.heads === 4 && all.focus === 'all', `training: "Show 15 topics with no case yet" shows ${all.rows} topics under ${all.heads} headings, ${all.none} that say "No case yet"`);
+    check(all.links === 17 && all.guide && all.foot, `training: ${all.links} links, each to a page of the guide, each in a new tab, and the line that Sim Study is not part of the guide`);
+    if (process.env.SHOTS) await tp.screenshot({ path: path.join(process.env.SHOTS, 'course-0b-all-topics.png') });
+    await tp.click('#panel [data-train="all"]');
+    await tp.click('#panel [data-train="about"]');
+    const about = await tp.evaluate(() => ({ rows: document.querySelectorAll('.course-list li').length, study: (document.getElementById('courseStudy') || {}).textContent || '' }));
+    check(about.rows === 4 && /written for this study, PILOT-PROTOCOL/.test(about.study), 'training: "About these cases" says they are written for the study that is open');
+    if (process.env.SHOTS) await tp.screenshot({ path: path.join(process.env.SHOTS, 'course-0c-about.png') });
+    await tp.click('#panel [data-train="about"]');
     if (process.env.SHOTS) await tp.screenshot({ path: path.join(process.env.SHOTS, 'course-0.png') });
     await tp.click('.course-list button[data-scenario="hys-law-first-look"]');
     await tp.waitForSelector('#scnGo');
@@ -214,7 +226,7 @@ try {
         await sp.click('#scnCourse');
         await sp.waitForSelector('#panel #courseTally');
         const back = await sp.evaluate(() => ({ on: window.SimStudy.scenarios.on, tally: document.getElementById('courseTally').textContent, row: (document.querySelector('.course-list li.done') || {}).textContent || '' }));
-        check(back.on === null && /^1 of 4 /.test(back.tally) && /Adverse event reporting rate/.test(back.row) && /Finished · 5 of 6/.test(back.row), `${tag}"Back to training" leaves the case and shows it finished ("${back.tally}")`);
+        check(back.on === null && /^1 of 4 /.test(back.tally) && /A quiet site/.test(back.row) && /Finished · 5 of 6/.test(back.row), `${tag}"Back to training" leaves the case and shows it finished ("${back.tally}")`);
         await shot(sp, 'course-1-after');
         await sp.click('.course-list li.done button');
         await sp.waitForSelector('#scnGo:not([disabled])', { timeout: 60000 });
