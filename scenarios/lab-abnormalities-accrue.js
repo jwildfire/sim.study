@@ -28,7 +28,8 @@
        87-58 = 29 in 6306-4812 = 1494 (1.94%, "about 1.9%"). July's review shares 594 of its 799 samples with June's.
      May (review 5 - review 4), not in the text: site 806 added 4 in 137; the study 12 in 1286.
    May's own 8 in 423 would have scored inside the limits (about 1.4, by the reader's sum), but the chart gives no
-   score for an unscored site, so the text says only that its rate was a little above the study's, on 8 samples.
+   score for an unscored site, so the text says only that by the end of May all its samples together gave a rate
+   above the study's, on 8 abnormal samples, too few to score.
 
    Sums the text gives as "about" (both numbers in each are pinned):
      review 5: site 806, 8/423 = 1.89%, "about 1.9%"; study, 42/3569 = 1.18%, "about 1.2%".
@@ -127,7 +128,7 @@ SimStudy.scenario({
         question: "Site 806 is not flagged. What does that tell you about it?",
         choices: [
           { text: "Its rate is fine", feedback: "No flag here means no score, not a good score. What you can read is its counts: 8 in 423, about 1.9%, against the study's 42 in 3,569, about 1.2%." },
-          { text: "Nothing either way: it has not been scored", right: true, feedback: "Not scored is neither fine nor a hidden problem: it is too few to say. Read its counts and you see a rate a little above the study's, on 8 samples. One month can move that a lot either way." },
+          { text: "Nothing either way: it has not been scored", right: true, feedback: "Not scored is neither fine nor a hidden problem: it is too few to say. Read its counts: by the end of May, all its samples together gave a rate above the study's, about 1.9% against about 1.2%, on 8 abnormal samples, too few to score. One month can move that a lot either way." },
           { text: "It has a safety problem", feedback: "Far too strong. Eight samples is a handful, and the chart counts samples, not people." },
           { text: "Its rate is below the study's", feedback: "It is above: 8 in 423 is about 1.9%, and the study's 42 in 3,569 is about 1.2%." }
         ]
@@ -155,7 +156,7 @@ SimStudy.scenario({
       ask: {
         question: "Site 806 went from no score to amber in one month. What happened?",
         choices: [
-          { text: "It was high all along, and scoring it showed that", feedback: "Not so. In May its rate was only a little above the study's, on 8 samples. Look at what June added: 15 less 8, in 594 less 423." },
+          { text: "It was high all along, and scoring it showed that", feedback: "Partly. Through May it ran above the study's rate, but on 8 abnormal samples, too few to score. June's 7 in 171 new samples is what carried it past 2." },
           { text: "It passed ten, and June alone added 7 abnormal samples in 171 new ones", right: true, feedback: "Seven in 171 is about 4%. Across the study, June added 16 in 1,243, about 1.3%. That one month is what pushed it past 2. The flag is mostly a question about June's samples." },
           { text: "Something went wrong at the site in June", feedback: "The chart shows counts, not causes. June's samples were high; whether that is a few participants or many, or chance, it cannot say." },
           { text: "The chart's limits were changed this month", feedback: "They were not: the same limits are used at every review." }
@@ -233,7 +234,7 @@ SimStudy.scenario({
     say: ["You read a chart where most sites have no score:"],
     points: [
       "gsm waits until a site has ten abnormal samples before it scores it on this metric. Below that, a point has no score and no flag.",
-      "Not scored is neither fine nor a hidden problem: it is too few to say. Read such a site by its counts. In May, site 806's rate was a little above the study's, on 8 samples.",
+      "Not scored is neither fine nor a hidden problem: it is too few to say. Read such a site by its counts. By the end of May, all of site 806's samples together gave a rate above the study's, about 1.9% against about 1.2%, on 8 abnormal samples: too few to score.",
       "June added 7 abnormal samples in 171 new ones at site 806. That month made the flag: 2.51, amber at once.",
       "July's second amber shares 594 of its 799 samples with June's. Each review counts everything since the start, so look at what each month added.",
       "The chart counts samples, not people. How many participants they come from is the first question, counted from the lab listing; the medical review is the medical monitor's.",
