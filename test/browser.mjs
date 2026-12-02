@@ -209,7 +209,8 @@ try {
       { id: 'rare-event-low-flag', day: 30, date: '2012-02-29', chart: null, says: 'the site chart opened on the review', ends: 61 },
       { id: 'big-site-deviations', day: 183, date: '2012-07-31', chart: null, says: 'the site chart opened on the last review' },
       { id: 'lab-abnormalities-accrue', day: 122, date: '2012-05-31', chart: null, says: 'the site chart opened on the review', ends: 183 },
-      { id: 'lab-boxes-over-time', day: 122, date: '2012-05-31', chart: /57 of 57 participants shown/, says: 'the chart opened on ALT with 57 of 57 participants', ends: 183 }
+      { id: 'lab-boxes-over-time', day: 122, date: '2012-05-31', chart: /57 of 57 participants shown/, says: 'the chart opened on ALT with 57 of 57 participants', ends: 183 },
+      { id: 'three-who-left', day: 183, date: '2012-07-31', chart: null, says: 'the site chart opened on the last review' }
     ];
     for (const CASE of CASES) {
       const tag = `scenario ${CASE.id}: `;
@@ -253,6 +254,11 @@ try {
         if (CASE.id === 'lab-boxes-over-time' && (step.id === 'july' || step.id === 'habit')) {
           const at = await sp.evaluate(() => ({ date: window.__sim.S.gsm.date, title: document.getElementById('vizTitle').textContent, canvas: !!document.querySelector('#vizBody canvas'), measure: (document.querySelector('#vizBody select') || {}).value }));
           check(at.date === '2012-07-31' && at.title === 'Results Over Time' && at.canvas && at.measure === 'Alkaline Phosphatase (U/L)', `${tag}step "${step.id}" is on the review of ${at.date}, with "${at.title}" drawn on ${at.measure}`);
+        }
+        if (CASE.id === 'three-who-left' && (step.id === 'read' || step.id === 'month' || step.id === 'weigh')) {
+          const at = await sp.evaluate(() => ({ date: window.__sim.S.gsm.date, title: document.getElementById('vizTitle').textContent, canvas: !!document.querySelector('#vizBody canvas'), rings: document.querySelectorAll('.scn-ring.dot').length }));
+          const want = { read: [/Study Discontinuation Rate by site/, 0], month: [/Study Discontinuation Rate over time · site 8554/, 0], weigh: [/Study Discontinuation Rate by site/, 1] }[step.id];
+          check(at.date === '2012-07-31' && want[0].test(at.title) && at.canvas && at.rings === want[1], `${tag}step "${step.id}" is on the review of ${at.date}, with "${at.title}" drawn and ${at.rings} site ringed`);
         }
         if (step.id === 'corner') check(await sp.evaluate(() => document.querySelectorAll('.scn-ring').length === 1), `${tag}the top-right corner is ringed`);
         if (step.id === 'across') check(await sp.evaluate(() => /Non-Important Protocol Deviation Rate/.test(document.getElementById('vizTitle').textContent) && document.querySelectorAll('.scn-ring.dot').length === 2), `${tag}the step put the deviations chart in place, with both sites ringed`);

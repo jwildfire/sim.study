@@ -41,7 +41,7 @@ SimStudy.course({
         { title: "Non-important protocol deviation rate", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-non-ipd-rate.html" },
         { title: "Important protocol deviation rate", scenario: "big-site-deviations", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-ipd-rate.html" },
         { title: "Grade 3+ lab abnormality rate", scenario: "lab-abnormalities-accrue", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-lab-rate.html" },
-        { title: "Study discontinuation", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-study-discontinuation.html" },
+        { title: "Study discontinuation", scenario: "three-who-left", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-study-discontinuation.html" },
         { title: "Treatment discontinuation", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-treatment-discontinuation.html" },
         { title: "Query rate", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-query-rate.html" },
         { title: "Delayed query resolution", guide: "https://gilead-public.github.io/gsm.guide/pages/kri-delayed-query.html" },
