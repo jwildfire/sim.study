@@ -137,11 +137,12 @@ chart.sites.SITE9432.Analysis_kri0003;               // any site's count on any 
 5. Add a line for it in the README.
 
 
-## The training page
+## The training tab
 
-`scenarios/course.js` hands one object to `SimStudy.course()`: the sections of the Training page, in order. An item
+`scenarios/course.js` hands one object to `SimStudy.course()`: the sections of the Training tab, in order. An item
 is `{ scenario: "my-case" }`, or `{ title: "A topic", guide: "https://..." }` for a topic with no case yet, or both.
-Add your case there, or it is listed in the Study menu only.
+Add your case there, or it is listed beside its study in the Study menu only. The Training tab shows on a study that
+has cases, and lists that study's cases.
 
 - A step's `guide` and an item's `guide` are links out. Link to the page; do not copy its words or pictures unless
   its licence allows it and you say so.

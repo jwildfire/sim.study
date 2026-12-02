@@ -12,7 +12,7 @@ the analysis comes out. It is drawn as a small city, with the sites around a spo
 
 *Orange shows you round: 44 seconds from the first site opening to the results by arm. The stickers of Orange the cat are from Jeremy Wildfire's [R/Pharma 2026 keynote](https://jwildfire.github.io/keynote/). The clip is recorded from the page itself by [`docs/demo/record.mjs`](docs/demo/record.mjs); only the cursor, the orange rings and the captions are drawn over it.*
 
-Status: v0.7.0, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
+Status: v0.7.1, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
 submission.
 
 ## What it does
@@ -43,7 +43,7 @@ submission.
 ## Scenarios
 
 A scenario is a short guided case. It loads one study, runs the clock to one day and stops, opens one chart, and
-asks a few questions about what the chart shows, with feedback on each answer. Pick one from the Study menu, or
+asks a few questions about what the chart shows, with feedback on each answer. Pick one from the Study menu, where a study's cases show beside it, or
 open the page at `#scenario=<id>`.
 
 - **First look at a liver signal** (`#scenario=hys-law-first-look`): you are the safety reviewer on the pilot
@@ -59,10 +59,10 @@ open the page at `#scenario=<id>`.
   the seventh. The case moves the clock on a month twice and shows the site's score at every review so far, on
   gsm.viz's time series chart. The simulator does not act on what the player decides, and the case says so.
 
-**Training.** The Training button in the bar (or the address `#training`) lists the cases in the order they are
+**Training.** The Training tab in the side panel (or the address `#training`) lists the cases in the order they are
 taught, marks the ones finished in this browser, and links each monitoring topic to its page of the
-[{gsm} Guide](https://gilead-public.github.io/gsm.guide/), Gilead's job aid for central monitors. A topic with no
-case yet says so and gives the link alone. Steps of "A quiet site" carry the same links. Sim Study links to the guide
+[{gsm} Guide](https://gilead-public.github.io/gsm.guide/), Gilead's job aid for central monitors. The topics
+with no case yet are behind a button, each with its link alone. Steps of "A quiet site" carry the same links. Sim Study links to the guide
 and copies none of its text or pictures; it is not part of the guide and is not endorsed by its authors.
 
 Everything in a scenario is synthetic. It is teaching material about how a chart is read, not medical or
@@ -175,6 +175,9 @@ PLAYWRIGHT_FROM=/path/with/node_modules/ CHROME=/path/to/chromium node test/brow
 ```
 
 Add `--all` to make the same check on every built study on study.builder's list (needs the network).
+
+GitHub runs it with `--all` on every pull request, as the check "Browser checks". Because it opens study.builder's
+live list, an outage there, or a new study on that list, can fail a pull request here that did nothing wrong.
 
 ## Licence
 

@@ -10,13 +10,13 @@ SimStudy.course({
   format: "sim.study/course/1",
   title: "Training",
   line: "Guided cases, in the order they are taught",
-  notice: "Synthetic data. Teaching material, not advice.",
-  status: "Draft wording. It has not been reviewed yet.",
+  notice: "Synthetic data. Teaching, not advice.",
+  status: "Draft wording, not reviewed.",
   say: [
-    "Each case is one study stopped on one day, one chart and about six questions. Start anywhere; the order below is the one we would teach them in.",
+    "Each case is one study stopped on one day, one chart and about six questions. Start anywhere; the numbers are the order we would teach them in.",
     "What you finish is remembered in this browser only."
   ],
-  source: { before: "The monitoring topics follow the order of ", text: "the {gsm} Guide", href: "https://gilead-public.github.io/gsm.guide/", after: ", a job aid for central monitors. Its pages open in a new tab. Sim Study is not part of the guide and is not endorsed by its authors." },
+  source: { before: "Guide links open ", text: "the {gsm} Guide", href: "https://gilead-public.github.io/gsm.guide/", after: ", a job aid for central monitors, in a new tab. Sim Study is not part of the guide and is not endorsed by its authors." },
   sections: [
     {
       title: "Reading safety charts",
