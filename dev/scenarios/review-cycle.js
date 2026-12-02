@@ -112,7 +112,7 @@ SimStudy.scenario({
         question: "The site's count has not changed: it is still zero. Why is it flagged only now?",
         choices: [
           { text: "The threshold was changed this month", feedback: "It was not. The limit has been -2 at every review." },
-          { text: "Other sites recorded fewer deviations", feedback: "The study's rate has stayed about the same. What changed is this site's time on study." },
+          { text: "Other sites recorded fewer deviations", feedback: "The study's rate fell a little this month, which makes a zero less surprising, not more. What grew is this site's time on study." },
           { text: "Zero is more surprising over 347 days than over 67", right: true, feedback: "At the study's rate, 67 days would give about 2 deviations and 347 about 7. The longer a site goes with none, the further it sits from what is expected." },
           { text: "It is an error in the chart", feedback: "The sum is deviations over days on study, and both are as recorded." }
         ]
@@ -137,7 +137,7 @@ SimStudy.scenario({
         choices: [
           { text: "One", feedback: "Count the amber dots at the end of the line: May, June and July." },
           { text: "Two", feedback: "June and July, and May before them." },
-          { text: "Three", right: true, feedback: "May, June and July. One amber month can be chance. Three in a row, in the same direction, is a pattern." },
+          { text: "Three", right: true, feedback: "May, June and July. One amber month can be chance. Three in a row is harder to put down to chance, though each review counts the earlier months again, so they are not three separate looks." },
           { text: "Four", feedback: "It has four dots, but the first, at 30 April, was inside the limit." }
         ]
       }
@@ -173,7 +173,7 @@ SimStudy.scenario({
       ask: {
         question: "What do you do today?",
         choices: [
-          { text: "Wait for it to turn red", feedback: "Three months of amber is already an answer to \"is this chance?\". Waiting adds months of thin safety data." },
+          { text: "Wait for it to turn red", feedback: "It has not gone away in three reviews, and waiting adds months of thin safety data." },
           { text: "Close the site", feedback: "Nothing here is a finding. A low rate has innocent explanations too." },
           { text: "Escalate as the plan says: a check of source records for unrecorded events, and a conversation with the site about how it collects them", right: true, feedback: "A signal that persists is taken a step further, and the step is written down. The check settles it either way: retraining if events were missed, a note in the file if the site is simply quiet." },
           { text: "Drop the site's data from the safety tables", feedback: "Data is not dropped on a flag, and that is not the monitor's call." }
