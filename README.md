@@ -61,8 +61,8 @@ open the page at `#scenario=<id>`.
 
 **Training.** The Training tab in the side panel (or the address `#training`) lists the cases in the order they are
 taught, marks the ones finished in this browser, and links each monitoring topic to its page of the
-[{gsm} Guide](https://gilead-public.github.io/gsm.guide/), Gilead's job aid for central monitors. A topic with no
-case yet says so and gives the link alone. Steps of "A quiet site" carry the same links. Sim Study links to the guide
+[{gsm} Guide](https://gilead-public.github.io/gsm.guide/), Gilead's job aid for central monitors. The topics
+with no case yet are behind a button, each with its link alone. Steps of "A quiet site" carry the same links. Sim Study links to the guide
 and copies none of its text or pictures; it is not part of the guide and is not endorsed by its authors.
 
 Everything in a scenario is synthetic. It is teaching material about how a chart is read, not medical or

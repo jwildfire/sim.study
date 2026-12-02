@@ -273,33 +273,39 @@
     if (SCN.on) SCN.end();
     closeViz(); tab = "train"; $("panel").scrollTop = 0; render();
   }
+  // What the tab shows of the course. By default: the cases, numbered in the order they are taught, and little else.
+  // The topics that have no case yet, and the paragraphs about how a case works, are each behind a button.
+  const trainOpen = { all: false, about: false };
   function pTrain() {
     const C = SCN && SCN.course; if (!C) return "";
-    const done = SCN.progress(), out = (text, href) => (/^https:\/\//.test(href || "") ? "<a href='" + esc(href) + "' target='_blank' rel='noopener'>" + esc(text) + "</a>" : esc(text));
-    const mine = casesOn(nowId()), cases = [...new Set(C.sections.flatMap((s) => s.items).map((i) => i.scenario).filter((id) => mine.some((x) => x.id === id)))];
-    let h = "<div class='course'><h2>" + esc(C.title || "Training") + "</h2>" + (C.line ? "<p class='soft'>" + esc(C.line) + "</p>" : "");
-    if (C.notice) h += "<p class='scn-notice'>" + esc(C.notice) + "</p>";
-    if (C.status) h += "<p class='scn-status'>" + esc(C.status) + "</p>";
-    // The tab shows only on a study that has cases, and only that study's cases can be started from it.
-    h += "<p id='courseStudy' class='soft'>These cases are written for this study, " + esc(S.cfg.id) + ". Starting one sets its clock back to the first day.</p>";
-    [].concat(C.say || []).forEach((t) => { h += "<p>" + esc(t) + "</p>"; });
-    if (C.source) h += "<p>" + esc(C.source.before || "") + out(C.source.text, C.source.href) + esc(C.source.after || "") + "</p>";
-    h += "<p id='courseTally' class='course-tally'>" + cases.filter((id) => done[id]).length + " of " + cases.length + " cases finished in this browser.</p>";
-    C.sections.forEach((sec) => {
-      h += "<h3>" + esc(sec.title) + "</h3>" + (sec.say ? "<p class='soft'>" + esc(sec.say) + "</p>" : "") + "<ul class='course-list'>";
-      sec.items.forEach((item) => {
-        const def = item.scenario && mine.find((x) => x.id === item.scenario), d = def && done[def.id];
-        h += "<li class='" + (def ? (d ? "done" : "todo") : "none") + "'><b>" + esc(item.title || (def && def.title) || "") + "</b>";
-        if (def) {
-          h += "<span class='course-mark'>" + (d ? "Finished · " + esc(d.first) + " of " + esc(d.of) + " on the first try" : "Not started · " + esc(def.minutes) + " min") + "</span>";
-          h += "<button data-scenario='" + esc(def.id) + "' aria-label='" + esc((d ? "Play again: " : "Start: ") + def.title) + "'>" + (d ? "Play again" : "Start ▸") + "</button>";
-          if (item.title && item.title !== def.title) h += "<span class='soft'>Case: " + esc(def.title) + "</span>";
-        } else h += "<span class='course-mark'>No case yet</span>";
-        if (item.guide) h += "<span class='course-guide'>" + out(item.guide_text || "Read it in the guide", item.guide) + "</span>";
-        h += "</li>";
-      });
-      h += "</ul>";
-    });
+    const done = SCN.progress(), mine = casesOn(nowId()), items = C.sections.flatMap((s) => s.items);
+    const out = (text, href, label) => (/^https:\/\//.test(href || "") ? "<a href='" + esc(href) + "' target='_blank' rel='noopener'" + (label ? " aria-label='" + esc(label) + "' title='" + esc(label) + "'" : "") + ">" + esc(text) + "</a>" : esc(text));
+    const caseOf = (item) => (item.scenario && mine.find((x) => x.id === item.scenario)) || null;
+    const cases = [...new Set(items.map(caseOf).filter(Boolean).map((def) => def.id))], empty = items.filter((i) => !caseOf(i)).length;
+    const next = cases.find((id) => !done[id]);
+    let h = "<div class='course'><div class='course-top'><h2>" + esc(C.title || "Training") + "</h2><span id='courseTally' class='course-tally' title='Cases finished in this browser'>" + cases.filter((id) => done[id]).length + " of " + cases.length + " done</span></div>";
+    if (C.notice || C.status) h += "<p class='course-flags'>" + esc(C.notice || "") + (C.status ? " <b>" + esc(C.status) + "</b>" : "") + "</p>";
+    const guide = (item, short) => (item.guide ? "<span class='course-guide'>" + out(short ? "Guide ↗" : item.guide_text || "Read it in the guide ↗", item.guide, "The {gsm} Guide: " + (item.title || "this topic") + " (opens in a new tab)") + "</span>" : "");
+    const row = (item) => {
+      const def = caseOf(item);
+      if (!def) return "<li class='none'><span class='course-n' aria-hidden='true'>·</span><span class='course-what'><span class='course-name'><span class='sr'>No case yet: </span>" + esc(item.title || "") + "</span></span><span class='course-meta'>" + guide(item, true) + "</span></li>";
+      const d = done[def.id], n = cases.indexOf(def.id) + 1;
+      return "<li class='" + (d ? "done" : "todo") + "'><span class='course-n'>" + (d ? "✓" : n) + "</span><span class='course-what'><b>" + esc(def.title) + "</b>" +
+        "<span class='course-sub'" + (d || !def.line ? "" : " title='" + esc(def.line) + "'") + ">" + (d ? "Finished · " + esc(d.first) + " of " + esc(d.of) + " on the first try" : esc(def.line || "")) + "</span></span>" +
+        "<span class='course-meta'>" + esc(def.minutes) + " min" + guide(item, true) + "</span>" +
+        "<button data-scenario='" + esc(def.id) + "'" + (def.id === next ? " class='primary'" : "") + " aria-label='" + esc((d ? "Play again: " : "Start: ") + def.title) + "'>" + (d ? "Again" : "Start ▸") + "</button></li>";
+    };
+    if (!trainOpen.all) h += "<ol class='course-list'>" + items.filter(caseOf).map(row).join("") + "</ol>";
+    else C.sections.forEach((sec) => { h += "<h3>" + esc(sec.title) + "</h3><ol class='course-list'>" + sec.items.map(row).join("") + "</ol>"; });
+    h += "<p class='course-more'>" + (empty ? "<button class='lnk' data-train='all' aria-expanded='" + trainOpen.all + "'>" + (trainOpen.all ? "Show the cases only" : "Show " + empty + " topics with no case yet") + "</button>" : "") +
+      "<button class='lnk' data-train='about' aria-expanded='" + trainOpen.about + "'>About these cases " + (trainOpen.about ? "▴" : "▾") + "</button></p>";
+    if (trainOpen.about) {
+      h += "<div id='courseAbout' class='course-about'>";
+      [].concat(C.say || []).forEach((t) => { h += "<p>" + esc(t) + "</p>"; });
+      // The tab shows only on a study that has cases, and only that study's cases can be started from it.
+      h += "<p id='courseStudy'>These cases are written for this study, " + esc(S.cfg.id) + ". Starting one sets its clock back to the first day.</p></div>";
+    }
+    if (C.source && items.some((i) => i.guide)) h += "<p class='course-foot'>" + esc(C.source.before || "") + out(C.source.text, C.source.href) + esc(C.source.after || "") + "</p>";
     return h + "</div>";
   }
   function firstVisit() { try { return !localStorage.getItem(SEEN); } catch (e) { return false; } }
@@ -633,6 +639,8 @@
   document.querySelectorAll("[data-speed]").forEach((b) => b.addEventListener("click", () => { speed = +b.dataset.speed; playing = true; closeViz(); render(); }));
   $("panel").addEventListener("click", (e) => {
     const c = e.target.closest("[data-scenario]"); if (c && SCN) { closeViz(); SCN.start(c.dataset.scenario); return; }
+    const more = e.target.closest("[data-train]");
+    if (more) { const k = more.dataset.train; trainOpen[k] = !trainOpen[k]; if (k === "all") $("panel").scrollTop = 0; render(); const again = $("panel").querySelector("[data-train='" + k + "']"); if (again) again.focus({ preventScroll: k === "all" }); return; }
     const m = e.target.closest("[data-monitor]"), k = e.target.closest("[data-kri]"), v = e.target.closest("[data-viz]"), r = e.target.closest("[data-site]");
     if (e.target.closest("[data-view]")) openStudyView(); else if (m) { S.dispatch(+m.dataset.monitor, "You"); render(); } else if (k) openViz("kri", k.dataset.kri); else if (v) openViz(v.dataset.viz); else if (r) { sel = +r.dataset.site; render(); }
   });
