@@ -59,7 +59,7 @@ open the page at `#scenario=<id>`.
   the seventh. The case moves the clock on a month twice and shows the site's score at every review so far, on
   gsm.viz's time series chart. The simulator does not act on what the player decides, and the case says so.
 
-**Training.** The Training button in the bar (or the address `#training`) lists the cases in the order they are
+**Training.** The Training tab in the side panel (or the address `#training`) lists the cases in the order they are
 taught, marks the ones finished in this browser, and links each monitoring topic to its page of the
 [{gsm} Guide](https://gilead-public.github.io/gsm.guide/), Gilead's job aid for central monitors. A topic with no
 case yet says so and gives the link alone. Steps of "A quiet site" carry the same links. Sim Study links to the guide
