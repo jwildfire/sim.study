@@ -8,7 +8,7 @@
   const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const canBuild = !!(window.StudyBuilder && window.SIM_STUDY_FILE && window.DecompressionStream);
 
-  let held = false, S, mode = "arcade", opened = null, speed = 7, playing = false, acc = 0, sel = null, tab = "over", vans = [], widget = null, lastT = 0, dirty = true, lastRender = 0, newsN = -1;
+  let held = false, S, mode = "arcade", opened = null, speed = 7, playing = false, acc = 0, sel = null, tab = "over", vans = [], widget = null, lastT = 0, dirty = true, lastRender = 0, newsN = -1, trainHtml = null;
   // a tab a department, each named for its building in the city: [tab, name, building]
   const TABS = [["over", "HQ", "hq"], ["today", "Data hub", "hub"], ["clean", "Data cleaning", "dm"], ["week", "Monitoring", "rbqm"], ["safety", "Safety", "safety"], ["csr", "Statistics", "stats"], ["sub", "Regulatory", "reg"]];
   const FORMS = [["DM", "Demographics"], ["VS", "Vital signs"], ["LB", "Laboratory"], ["EX", "Dosing"], ["AE", "Adverse events"], ["DS", "Disposition"], ["DV", "Protocol deviations"]];
@@ -239,37 +239,46 @@
     $("aboutGo").addEventListener("click", () => { closeViz(); playing = true; render(); });
     try { localStorage.setItem(SEEN, "1"); } catch (e) { /* no storage here: the panel opens again next visit */ }
   }
-  // Training: the cases in the order they are taught, which of them this browser has finished, and a link from each
-  // topic to where it is written up. Every word is the course file's (scenarios/course.js).
+  // Training: a tab of the side panel. The cases in the order they are taught, which of them this browser has finished,
+  // and a link from each topic to where it is written up. Every word is the course file's (scenarios/course.js), but
+  // the line that says which study a case opens.
   function openCourse() {
-    const C = SCN && SCN.course; if (!C) return;
+    if (!(SCN && SCN.course)) return;
     if (SCN.on) SCN.end();
-    const body = overlay(C.title || "Training", C.line || "", "sb about course"), done = SCN.progress();
-    const add = (tag, cls, text, into) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; (into || body).appendChild(n); return n; };
-    const out = (text, href, into) => { const a = add("a", "", text, into); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a; };
-    if (C.notice) add("p", "scn-notice", C.notice);
-    if (C.status) add("p", "scn-status", C.status);
-    [].concat(C.say || []).forEach((t) => add("p", "", t));
-    if (C.source) { const p = add("p", ""); p.appendChild(document.createTextNode(C.source.before || "")); out(C.source.text, C.source.href, p); p.appendChild(document.createTextNode(C.source.after || "")); }
+    closeViz(); tab = "train"; $("panel").scrollTop = 0; render();
+  }
+  function pTrain() {
+    const C = SCN && SCN.course; if (!C) return "";
+    const done = SCN.progress(), out = (text, href) => (/^https:\/\//.test(href || "") ? "<a href='" + esc(href) + "' target='_blank' rel='noopener'>" + esc(text) + "</a>" : esc(text));
     const cases = [...new Set(C.sections.flatMap((s) => s.items).map((i) => i.scenario).filter((id) => SCN.list.some((x) => x.id === id)))];
-    const tally = add("p", "course-tally", cases.filter((id) => done[id]).length + " of " + cases.length + " cases finished in this browser."); tally.id = "courseTally";
+    let h = "<div class='course'><h2>" + esc(C.title || "Training") + "</h2>" + (C.line ? "<p class='soft'>" + esc(C.line) + "</p>" : "");
+    if (C.notice) h += "<p class='scn-notice'>" + esc(C.notice) + "</p>";
+    if (C.status) h += "<p class='scn-status'>" + esc(C.status) + "</p>";
+    // Every case names the study it was written for, and starting one opens that study in place of the one on the page.
+    if (cases.length && cases.every((id) => SCN.list.find((x) => x.id === id).study.id === PILOT)) {
+      const here = mode === "arcade" ? "the made-up trial" : S.cfg.id, onIt = mode === "built" && (!S.cfg.listed || S.cfg.listed === PILOT);
+      h += onIt ? "<p id='courseStudy' class='soft'>Every case runs on the " + esc(COPIED.name) + ", the one open now. Starting a case sets its clock back to the first day.</p>"
+        : "<div id='courseStudy' class='note'>Every case runs on the " + esc(COPIED.name) + ". Starting one closes " + esc(here) + " and opens that study.</div>";
+    }
+    [].concat(C.say || []).forEach((t) => { h += "<p>" + esc(t) + "</p>"; });
+    if (C.source) h += "<p>" + esc(C.source.before || "") + out(C.source.text, C.source.href) + esc(C.source.after || "") + "</p>";
+    h += "<p id='courseTally' class='course-tally'>" + cases.filter((id) => done[id]).length + " of " + cases.length + " cases finished in this browser.</p>";
     C.sections.forEach((sec) => {
-      add("h3", "", sec.title);
-      if (sec.say) add("p", "soft", sec.say);
-      const ul = add("ul", "course-list");
+      h += "<h3>" + esc(sec.title) + "</h3>" + (sec.say ? "<p class='soft'>" + esc(sec.say) + "</p>" : "") + "<ul class='course-list'>";
       sec.items.forEach((item) => {
-        const def = item.scenario && SCN.list.find((x) => x.id === item.scenario), li = add("li", def ? (done[def.id] ? "done" : "todo") : "none", undefined, ul);
-        add("b", "", item.title || (def && def.title) || "", li);
+        const def = item.scenario && SCN.list.find((x) => x.id === item.scenario), d = def && done[def.id];
+        h += "<li class='" + (def ? (d ? "done" : "todo") : "none") + "'><b>" + esc(item.title || (def && def.title) || "") + "</b>";
         if (def) {
-          const d = done[def.id];
-          add("span", "course-mark", d ? "Finished · " + d.first + " of " + d.of + " on the first try" : "Not started · " + def.minutes + " min", li);
-          const go = add("button", "", d ? "Play again" : "Start ▸", li); go.dataset.scenario = def.id; go.setAttribute("aria-label", (d ? "Play again: " : "Start: ") + def.title);
-          go.addEventListener("click", () => { closeViz(); SCN.start(def.id); });
-          if (item.title && item.title !== def.title) add("span", "soft", "Case: " + def.title, li);
-        } else add("span", "course-mark", "No case yet", li);
-        if (item.guide) { const g = add("span", "course-guide", undefined, li); out(item.guide_text || "Read it in the guide", item.guide, g); }
+          h += "<span class='course-mark'>" + (d ? "Finished · " + esc(d.first) + " of " + esc(d.of) + " on the first try" : "Not started · " + esc(def.minutes) + " min") + "</span>";
+          h += "<button data-scenario='" + esc(def.id) + "' aria-label='" + esc((d ? "Play again: " : "Start: ") + def.title) + "'>" + (d ? "Play again" : "Start ▸") + "</button>";
+          if (item.title && item.title !== def.title) h += "<span class='soft'>Case: " + esc(def.title) + "</span>";
+        } else h += "<span class='course-mark'>No case yet</span>";
+        if (item.guide) h += "<span class='course-guide'>" + out(item.guide_text || "Read it in the guide", item.guide) + "</span>";
+        h += "</li>";
       });
+      h += "</ul>";
     });
+    return h + "</div>";
   }
   function firstVisit() { try { return !localStorage.getItem(SEEN); } catch (e) { return false; } }
 
@@ -522,7 +531,7 @@
     return h;
   }
 
-  const PANELS = { over: pOver, today: pToday, clean: pClean, week: pWeek, safety: pSafety, sub: pSub, csr: pCsr };
+  const PANELS = { over: pOver, today: pToday, clean: pClean, week: pWeek, safety: pSafety, sub: pSub, csr: pCsr, train: pTrain };
   function render() {
     dirty = false; if (!S) return;
     const d = Math.max(0, S.day);
@@ -538,7 +547,10 @@
     TABS.forEach(([k, , b]) => { const el = $("tab-" + k); if (el) el.classList.toggle("lit", campusOn(b)); });
     document.querySelectorAll("[data-tab]").forEach((b) => { b.classList.toggle("on", b.dataset.tab === tab); b.setAttribute("aria-selected", b.dataset.tab === tab); });
     const p = $("panel"), top = p.scrollTop;
-    charts.length = 0; p.innerHTML = PANELS[tab](); p.scrollTop = top;
+    const html = PANELS[tab]();
+    // The Training tab is left alone while nothing on it has changed, so a link under the pointer stays put while the clock runs.
+    if (tab !== "train" || html !== trainHtml || !p.firstChild) { charts.length = 0; p.innerHTML = html; p.scrollTop = top; }
+    trainHtml = tab === "train" ? html : null;
     charts.forEach(([id, fn]) => { const el = $(id); if (el) fn(el); });
     if (S.news.length !== newsN) { newsN = S.news.length; const ul = $("news"); ul.textContent = "";
       S.news.slice(-80).reverse().forEach((n) => { const li = document.createElement("li"), tm = document.createElement("time"); li.className = n.kind; tm.textContent = date(Math.max(0, n.day), true); li.appendChild(tm); li.appendChild(document.createTextNode(n.text)); ul.appendChild(li); }); }
@@ -584,19 +596,20 @@
     S = made; layout(S.sites.length); sel = null; vans = []; acc = 0; newsN = -1; tab = "over"; dirty = true; render();
   }
 
-  $("tabs").innerHTML = TABS.map(([k, n, b]) => "<button role='tab' id='tab-" + k + "' data-tab='" + k + "'><i style='background:" + CAMPUS.find((x) => x.k === b).col + "'></i>" + n + "</button>").join("");
+  $("tabs").innerHTML = TABS.map(([k, n, b]) => "<button role='tab' id='tab-" + k + "' data-tab='" + k + "'><i style='background:" + CAMPUS.find((x) => x.k === b).col + "'></i>" + n + "</button>").join("") +
+    (SCN && SCN.course ? "<button role='tab' id='tab-train' data-tab='train' title='Guided cases, in order, with links to the guide'>" + esc(SCN.course.title || "Training") + "</button>" : "");
   $("tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) { tab = b.dataset.tab; $("panel").scrollTop = 0; render(); } });
   $("play").addEventListener("click", () => { if (held) return; playing = !playing; if (playing) closeViz(); render(); });
   $("speedBtn").addEventListener("click", () => { const m = $("timeMore"); m.hidden = !m.hidden; $("speedBtn").setAttribute("aria-expanded", String(!m.hidden)); render(); });
   $("pick").addEventListener("click", openChooser);
   $("info").addEventListener("click", openAbout);
-  if (SCN && SCN.course) { $("train").hidden = false; $("train").addEventListener("click", openCourse); }
   $("stepBtn").addEventListener("click", () => { playing = false; tick(); render(); });
   $("auto").addEventListener("change", (e) => { S.auto = e.target.checked; });
   $("fresh").addEventListener("click", () => start("arcade", 1 + Math.floor(Math.random() * 99999)));
   $("vizClose").addEventListener("click", closeViz);
   document.querySelectorAll("[data-speed]").forEach((b) => b.addEventListener("click", () => { speed = +b.dataset.speed; playing = true; closeViz(); render(); }));
   $("panel").addEventListener("click", (e) => {
+    const c = e.target.closest("[data-scenario]"); if (c && SCN) { closeViz(); SCN.start(c.dataset.scenario); return; }
     const m = e.target.closest("[data-monitor]"), k = e.target.closest("[data-kri]"), v = e.target.closest("[data-viz]"), r = e.target.closest("[data-site]");
     if (e.target.closest("[data-view]")) openStudyView(); else if (m) { S.dispatch(+m.dataset.monitor, "You"); render(); } else if (k) openViz("kri", k.dataset.kri); else if (v) openViz(v.dataset.viz); else if (r) { sel = +r.dataset.site; render(); }
   });

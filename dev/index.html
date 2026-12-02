@@ -130,7 +130,7 @@
   .scn-points { margin:6px 0 10px; padding-left:20px; } .scn-points li { margin:3px 0; }
   .scn-score { font-weight:700; }
   .scn-guide { font-size:12.5px; margin-top:8px !important; } .scn-guide a { color:var(--navy); }
-  #vizBody.course { max-width:780px; } #vizBody.course .course-tally { font-weight:700; }
+  #panel .course { font:13.5px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; } #panel .course p { margin:7px 0; } #panel .course a { color:var(--navy); } .course-tally { font-weight:700; }
   .course-list { list-style:none; margin:.3rem 0 1rem; padding:0; border-top:1px solid #d9d4c5; }
   .course-list li { display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; padding:7px 4px; border-bottom:1px solid #d9d4c5; }
   .course-list li b { flex:1 1 15rem; min-width:0; } .course-list li.done b::before { content:"✓ "; color:var(--good); }
@@ -149,7 +149,6 @@
 <header id="bar" class="bevel ss">
   <h1 title="Sim Study">SIM STUDY</h1>
   <button id="info" aria-label="What is simstudy?" title="What is simstudy?">ⓘ</button>
-  <button id="train" title="Guided cases, in order, with links to the guide" hidden>Training</button>
   <button id="pick" aria-haspopup="true" aria-expanded="false" aria-controls="pickMenu" title="Choose a study from study.builder's portfolio, or the made-up trial">Study ▾</button>
   <button id="speedBtn" aria-expanded="false" aria-controls="timeMore" title="Speed and single steps">1 wk/s ▾</button>
   <span id="timeMore" hidden>
@@ -187,16 +186,16 @@
 <script src="vendor/study.builder/study.builder.js?v=0.6.1"></script>
 <script src="vendor/safety.viz/safety.viz.js?v=1.14.0"></script>
 <script src="vendor/gsm.viz/index.js?v=2.4.1"></script>
-<script src="data/cdisc-pilot-protocol.study.js?v=0.7.0"></script>
+<script src="data/cdisc-pilot-protocol.study.js?v=0.7.1"></script>
 <!-- These scripts change together: the version on each makes a browser fetch them together. -->
-<script src="sim.js?v=0.7.0"></script>
-<script src="built.js?v=0.7.0"></script>
-<script src="scenario.js?v=0.7.0"></script>
-<script src="scenarios/hys-law-first-look.js?v=0.7.0"></script>
-<script src="scenarios/ae-explorer-first-read.js?v=0.7.0"></script>
-<script src="scenarios/quiet-site.js?v=0.7.0"></script>
-<script src="scenarios/review-cycle.js?v=0.7.0"></script>
-<script src="scenarios/course.js?v=0.7.0"></script>
-<script src="ui.js?v=0.7.0"></script>
+<script src="sim.js?v=0.7.1"></script>
+<script src="built.js?v=0.7.1"></script>
+<script src="scenario.js?v=0.7.1"></script>
+<script src="scenarios/hys-law-first-look.js?v=0.7.1"></script>
+<script src="scenarios/ae-explorer-first-read.js?v=0.7.1"></script>
+<script src="scenarios/quiet-site.js?v=0.7.1"></script>
+<script src="scenarios/review-cycle.js?v=0.7.1"></script>
+<script src="scenarios/course.js?v=0.7.1"></script>
+<script src="ui.js?v=0.7.1"></script>
 </body>
 </html>

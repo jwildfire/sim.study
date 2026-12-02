@@ -87,31 +87,49 @@ try {
       else check(got.shown === got.people && got.shown > 0, `${got.study}: hepatic chart shows ${got.shown} of ${got.people} participants`);
     }
   }
-  // ---- the training page: every case in order, and a link to the guide for every topic ----
+  // ---- the training tab: every case in order, and a link to the guide for every topic ----
   {
     const tp = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     tp.on('pageerror', (e) => errors.push('training: ' + e.message));
     await tp.goto(server.url + '#about=off');
     await tp.waitForFunction(() => window.__sim && window.__sim.S && window.__sim.S.cfg);
-    await tp.click('#train');
-    await tp.waitForSelector('#courseTally');
+    check(await tp.evaluate(() => !document.getElementById('train') && !/Training/.test(document.getElementById('bar').textContent) && document.querySelector('#tabs #tab-train').textContent === 'Training'), 'training: no Training button in the bar, and a Training tab beside the departments');
+    await tp.click('#tab-train');
+    await tp.waitForSelector('#panel #courseTally');
     const c = await tp.evaluate(() => {
-      const rows = [...document.querySelectorAll('.course-list li')], links = [...document.querySelectorAll('#vizBody .course-guide a')];
-      return { title: document.getElementById('vizTitle').textContent, tally: document.getElementById('courseTally').textContent, rows: rows.length, cases: document.querySelectorAll('.course-list button[data-scenario]').length,
+      const rows = [...document.querySelectorAll('.course-list li')], links = [...document.querySelectorAll('#panel .course-guide a')];
+      return { title: document.querySelector('#panel h2').textContent, on: document.getElementById('tab-train').getAttribute('aria-selected'), viz: document.getElementById('viz').hidden, study: document.getElementById('courseStudy').textContent, tally: document.getElementById('courseTally').textContent, rows: rows.length, cases: document.querySelectorAll('.course-list button[data-scenario]').length,
         none: rows.filter((r) => /No case yet/.test(r.textContent)).length, links: links.length, guide: links.every((a) => /^https:\/\/gilead-public\.github\.io\/gsm\.guide\/pages\/[a-z0-9-]+\.html$/.test(a.href) && a.target === '_blank' && /noopener/.test(a.rel)),
-        draft: /Draft wording/.test(document.getElementById('vizBody').textContent), known: [...document.querySelectorAll('.course-list button[data-scenario]')].every((b) => window.SimStudy.scenarios.list.some((x) => x.id === b.dataset.scenario)) };
+        draft: /Draft wording/.test(document.getElementById('panel').textContent), known: [...document.querySelectorAll('.course-list button[data-scenario]')].every((b) => window.SimStudy.scenarios.list.some((x) => x.id === b.dataset.scenario)) };
     });
-    check(c.title === 'Training' && /^0 of 4 /.test(c.tally) && c.draft, `training: the page opens from the bar, marked draft ("${c.tally}")`);
+    check(c.title === 'Training' && c.on === 'true' && c.viz && /^0 of 4 /.test(c.tally) && c.draft, `training: the tab opens in the side panel, over no chart, marked draft ("${c.tally}")`);
+    check(/CDISC pilot protocol study, the one open now/.test(c.study), `training: on the pilot study the tab says its cases run on the study that is open`);
+    // The tab is not redrawn while nothing on it changes, so a link under the pointer stays put while the clock runs.
+    const kept = await tp.evaluate(async () => { const a = document.querySelector('#panel .course-guide a'); for (let i = 0; i < 5; i++) window.__sim.tick(); window.__sim.render(); return a.isConnected; });
+    check(kept, 'training: the tab is left as it is while the clock runs');
     check(c.cases === 4 && c.known && c.rows === c.cases + c.none, `training: ${c.rows} topics, ${c.cases} with a case to start and ${c.none} that say "No case yet"`);
     check(c.links === 17 && c.guide, `training: ${c.links} links, each to a page of the guide, each in a new tab`);
     if (process.env.SHOTS) await tp.screenshot({ path: path.join(process.env.SHOTS, 'course-0.png') });
     await tp.click('.course-list button[data-scenario="hys-law-first-look"]');
     await tp.waitForSelector('#scnGo');
     check(await tp.evaluate(() => window.SimStudy.scenarios.on) === 'hys-law-first-look', 'training: Start on a row starts that case');
+    // While a case holds the panel the tabs are away, Training with them; leaving the case comes back to the tab.
+    check(await tp.evaluate(() => getComputedStyle(document.getElementById('tab-train')).display === 'none' || getComputedStyle(document.getElementById('tabs')).display === 'none'), 'training: the tab is away while a case holds the panel');
+    await tp.click('#scnLeave');
+    check(await tp.evaluate(() => window.SimStudy.scenarios.on === null && document.getElementById('tab-train').getAttribute('aria-selected') === 'true' && !!document.querySelector('#panel #courseTally')), 'training: "Leave the scenario" comes back to the Training tab');
+    // On another study the tab says a case will close it and open the pilot study, and Start does that.
+    await tp.evaluate(() => window.__sim.start('arcade', 301));
+    await tp.click('#tab-train');
+    const other = await tp.evaluate(() => ({ text: document.getElementById('courseStudy').textContent, note: document.getElementById('courseStudy').className }));
+    check(other.note === 'note' && /closes the made-up trial and opens that study/.test(other.text), `training: on another study the tab says so ("${other.text}")`);
+    if (process.env.SHOTS) await tp.screenshot({ path: path.join(process.env.SHOTS, 'course-2-other-study.png') });
+    await tp.click('.course-list button[data-scenario="quiet-site"]');
+    await tp.waitForSelector('#scnGo:not([disabled])', { timeout: 60000 });
+    check(await tp.evaluate(() => window.__sim.S.cfg.id) === 'PILOT-PROTOCOL', 'training: starting a case from another study opens the pilot study');
     await tp.close();
     const hp = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await hp.goto(server.url + '#training');
-    check(await hp.waitForSelector('#courseTally', { timeout: 60000 }).then(() => true).catch(() => false), 'training: the address #training opens the page');
+    check(await hp.waitForSelector('#panel #courseTally', { timeout: 60000 }).then(() => true).catch(() => false) && await hp.evaluate(() => document.getElementById('tab-train').getAttribute('aria-selected') === 'true'), 'training: the address #training opens the tab');
     await hp.close();
   }
   // ---- the scenario, played through from its address with the right answers ----
@@ -179,13 +197,13 @@ try {
       if (CASE.id === 'quiet-site') {
         check(await sp.evaluate(() => document.querySelectorAll('#scen .scn-guide a[href^="https://gilead-public.github.io/gsm.guide/"]').length) === 0 && await sp.evaluate((id) => { const d = window.SimStudy.scenarios.progress()[id]; return !!d && d.of === 6 && d.first === 5; }, CASE.id), `${tag}finishing it is remembered, with 5 of 6 on the first try`);
         await sp.click('#scnCourse');
-        await sp.waitForSelector('#courseTally');
+        await sp.waitForSelector('#panel #courseTally');
         const back = await sp.evaluate(() => ({ on: window.SimStudy.scenarios.on, tally: document.getElementById('courseTally').textContent, row: (document.querySelector('.course-list li.done') || {}).textContent || '' }));
         check(back.on === null && /^1 of 4 /.test(back.tally) && /Adverse event reporting rate/.test(back.row) && /Finished · 5 of 6/.test(back.row), `${tag}"Back to training" leaves the case and shows it finished ("${back.tally}")`);
         await shot(sp, 'course-1-after');
         await sp.click('.course-list li.done button');
         await sp.waitForSelector('#scnGo:not([disabled])', { timeout: 60000 });
-        check(await sp.evaluate(() => window.SimStudy.scenarios.on) === 'quiet-site', `${tag}"Play again" on the training page starts the case again`);
+        check(await sp.evaluate(() => window.SimStudy.scenarios.on) === 'quiet-site', `${tag}"Play again" on the Training tab starts the case again`);
         await sp.close();
         continue;
       }

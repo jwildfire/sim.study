@@ -106,7 +106,7 @@
     b.appendChild(el("h2", "", def.title));
     if (heading) b.appendChild(el("h3", "", heading));
     const body = el("div", "scn-body"); b.appendChild(body);
-    const foot = el("p", "scn-foot"), leave = el("button", "lnk", "Leave the scenario"); leave.id = "scnLeave"; leave.addEventListener("click", end); foot.appendChild(leave); b.appendChild(foot);
+    const foot = el("p", "scn-foot"), leave = el("button", "lnk", "Leave the scenario"); leave.id = "scnLeave"; leave.addEventListener("click", () => { end(); if (courseDef && page.course) page.course(); }); foot.appendChild(leave); b.appendChild(foot);
     b.scrollTop = 0;
     return body;
   }
