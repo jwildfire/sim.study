@@ -12,7 +12,7 @@ the analysis comes out. It is drawn as a small city, with the sites around a spo
 
 *Orange shows you round: 44 seconds from the first site opening to the results by arm. The stickers of Orange the cat are from Jeremy Wildfire's [R/Pharma 2026 keynote](https://jwildfire.github.io/keynote/). The clip is recorded from the page itself by [`docs/demo/record.mjs`](docs/demo/record.mjs); only the cursor, the orange rings and the captions are drawn over it.*
 
-Status: v0.7.1, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
+Status: v0.7.2, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
 submission.
 
 ## What it does
@@ -58,6 +58,20 @@ open the page at `#scenario=<id>`.
 - **Three reviews at one site** (`#scenario=review-cycle`): the same site, followed from the fifth monthly review to
   the seventh. The case moves the clock on a month twice and shows the site's score at every review so far, on
   gsm.viz's time series chart. The simulator does not act on what the player decides, and the case says so.
+- **How to read a risk chart** (`#scenario=read-the-chart`): the first monitoring case. One chart, the screen
+  failure rate by site: what a point, the two axes, the curves and a flag each mean.
+- **A low flag on a rare event** (`#scenario=rare-event-low-flag`): a site flagged low on serious adverse events
+  where about half an event was expected. Work out the expected count before reading a low flag.
+- **An early excess crosses the line** (`#scenario=big-site-deviations`): the largest site turns amber on important
+  protocol deviations. A cumulative score can cross a line after the excess behind it has stopped.
+- **Too few to score** (`#scenario=lab-abnormalities-accrue`): on grade 3+ lab abnormalities most sites have a point
+  and no score. What "not scored" means, and samples against people.
+- **Three who left** (`#scenario=three-who-left`): the only site flagged on study discontinuation, on three
+  participants out of ten. What the chart cannot tell, and where the reasons are.
+- **Fewer people in every box** (`#scenario=lab-boxes-over-time`): lab results by visit on Results Over Time. Read
+  the count in each box before its median.
+- **Before day 1** (`#scenario=events-before-day-one`): the Adverse Event Timelines. Find day 1 before weighing an
+  event; an event on or after day 1 is not thereby an effect of the treatment.
 
 **Training.** The Training tab in the side panel (or the address `#training`) lists the cases in the order they are
 taught, marks the ones finished in this browser, and links each monitoring topic to its page of the
@@ -174,10 +188,12 @@ address, with the right answers and one wrong one, doing on the chart what a ste
 PLAYWRIGHT_FROM=/path/with/node_modules/ CHROME=/path/to/chromium node test/browser.mjs
 ```
 
-Add `--all` to make the same check on every built study on study.builder's list (needs the network).
+Add `--all` to make the same check on every built study on study.builder's list (needs the network), or
+`--offline` to cut every request to study.builder's site, so the run depends on this folder alone.
 
-GitHub runs it with `--all` on every pull request, as the check "Browser checks". Because it opens study.builder's
-live list, an outage there, or a new study on that list, can fail a pull request here that did nothing wrong.
+GitHub runs it twice on every pull request and on every push to dev and main. "Browser checks" runs it with
+`--offline`, and is the check the branch rule requires. "Browser checks with study.builder's list" runs it with
+`--all`; an outage there, or a new study on that list, can fail it when nothing here changed, so it is not required.
 
 ## Licence
 
