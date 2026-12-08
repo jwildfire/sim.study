@@ -1,6 +1,6 @@
 // browser.mjs: checks of the page in a real browser.
 //
-//   PLAYWRIGHT_FROM=/path/with/node_modules/ CHROME=/path/to/chromium node test/browser.mjs [--all]
+//   PLAYWRIGHT_FROM=/path/with/node_modules/ CHROME=/path/to/chromium node test/browser.mjs [--all | --offline]
 //
 // It serves this folder, opens the page and plays the copied pilot study to its
 // fourth monthly review. Then it opens the Hepatic Safety Explorer and checks
@@ -23,6 +23,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(process.env.PLAYWRIGHT_FROM || ROOT + '/');
 const { chromium } = require('playwright-core');
 const ALL = process.argv.includes('--all');
+// --offline: no request is let through but those to the local test server (data: and blob: addresses still work),
+// so the run depends on this folder alone. The Study
+// menu then lists the copied study and the made-up trial, as it does for anyone with no network.
+const OFFLINE = process.argv.includes('--offline');
+if (ALL && OFFLINE) { console.error('--all needs the network; --offline cuts it. Pick one.'); process.exit(2); }
 
 let failed = 0;
 const check = (ok, what) => { console.log((ok ? '✓ ' : '✗ ') + what); if (!ok) failed++; };
@@ -46,8 +51,9 @@ const hepatic = async () => {
 
 const server = await serve(ROOT);
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+const newPage = async (options) => { const p = await browser.newPage(options); if (OFFLINE) { const own = new URL(server.url).origin; await p.route(() => true, (r) => { const u = r.request().url(); return /^(data|blob):/.test(u) || new URL(u).origin === own ? r.continue() : r.abort(); }); } return p; };
 try {
-  const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+  const page = await newPage({ viewport: { width: 1200, height: 800 } });
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(server.url + '#about=off');
   await page.waitForFunction(() => window.__sim && window.__sim.S && window.__sim.S.cfg);
@@ -89,7 +95,7 @@ try {
   }
   // ---- the training tab: every case in order, and a link to the guide for every topic ----
   {
-    const tp = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const tp = await newPage({ viewport: { width: 1280, height: 800 } });
     tp.on('pageerror', (e) => errors.push('training: ' + e.message));
     await tp.goto(server.url + '#about=off');
     await tp.waitForFunction(() => window.__sim && window.__sim.S && window.__sim.S.cfg);
@@ -98,28 +104,28 @@ try {
     await tp.waitForSelector('#panel #courseTally');
     const c = await tp.evaluate(() => {
       const rows = [...document.querySelectorAll('.course-list li')], links = [...document.querySelectorAll('#panel .course-guide a')];
-      return { title: document.querySelector('#panel h2').textContent, on: document.getElementById('tab-train').getAttribute('aria-selected'), viz: document.getElementById('viz').hidden, words: document.querySelector('#panel .course').innerText.trim().split(/\s+/).length, about: !!document.getElementById('courseAbout'), next: document.querySelectorAll('.course-list button.primary').length, nums: [...document.querySelectorAll('.course-list .course-n')].map((n) => n.textContent).join(','), order: [...document.querySelectorAll('.course-list button[data-scenario]')].map((b) => b.dataset.scenario).join(','), taught: [...new Set(window.SimStudy.scenarios.course.sections.flatMap((s) => s.items).map((i) => i.scenario).filter(Boolean))].join(','), firstNext: (document.querySelector('.course-list button.primary') || { dataset: {} }).dataset.scenario, foot: /not endorsed by its authors/.test((document.querySelector('.course-foot') || {}).textContent || ''), tally: document.getElementById('courseTally').textContent, rows: rows.length, cases: document.querySelectorAll('.course-list button[data-scenario]').length,
+      return { title: document.querySelector('#panel h2').textContent, on: document.getElementById('tab-train').getAttribute('aria-selected'), viz: document.getElementById('viz').hidden, words: document.querySelector('#panel .course').innerText.trim().split(/\s+/).length, about: !!document.getElementById('courseAbout'), next: document.querySelectorAll('.course-list button.primary').length, ...(() => { const C = window.SimStudy.scenarios.course, L = window.SimStudy.scenarios.list, items = C.sections.flatMap((x) => x.items), has = (i) => !!i.scenario && L.some((d) => d.id === i.scenario); return { N: items.filter(has).length, T: items.length, H: C.sections.length, G: items.filter((i) => has(i) && i.guide).length, GA: items.filter((i) => i.guide).length }; })(), nums: [...document.querySelectorAll('.course-list .course-n')].map((n) => n.textContent).join(','), order: [...document.querySelectorAll('.course-list button[data-scenario]')].map((b) => b.dataset.scenario).join(','), taught: [...new Set(window.SimStudy.scenarios.course.sections.flatMap((s) => s.items).map((i) => i.scenario).filter(Boolean))].join(','), firstNext: (document.querySelector('.course-list button.primary') || { dataset: {} }).dataset.scenario, foot: /not endorsed by its authors/.test((document.querySelector('.course-foot') || {}).textContent || ''), tally: document.getElementById('courseTally').textContent, rows: rows.length, cases: document.querySelectorAll('.course-list button[data-scenario]').length,
         none: rows.filter((r) => /No case yet/.test(r.textContent)).length, links: links.length, guide: links.every((a) => /^https:\/\/gilead-public\.github\.io\/gsm\.guide\/pages\/[a-z0-9-]+\.html$/.test(a.href) && a.target === '_blank' && /noopener/.test(a.rel)),
         draft: /Draft wording/.test(document.getElementById('panel').textContent), known: [...document.querySelectorAll('.course-list button[data-scenario]')].every((b) => window.SimStudy.scenarios.list.some((x) => x.id === b.dataset.scenario)) };
     });
-    check(c.title === 'Training' && c.on === 'true' && c.viz && /^0 of 4 /.test(c.tally) && c.draft, `training: the tab opens in the side panel, over no chart, marked draft ("${c.tally}")`);
-    check(c.rows === 4 && c.none === 0 && !c.about && c.next === 1 && c.words < 160, `training: it opens on the ${c.rows} cases alone, one marked as next, in ${c.words} words`);
+    check(c.title === 'Training' && c.on === 'true' && c.viz && c.N >= 4 && c.tally === `0 of ${c.N} done` && c.draft, `training: the tab opens in the side panel, over no chart, marked draft ("${c.tally}")`);
+    check(c.rows === c.N && c.none === 0 && !c.about && c.next === 1 && c.words < 70 + 25 * c.N, `training: it opens on the ${c.rows} cases alone, one marked as next, in ${c.words} words`);
     // The tab is not redrawn while nothing on it changes, so a link under the pointer stays put while the clock runs.
     const kept = await tp.evaluate(async () => { const a = document.querySelector('#panel .course-guide a'); for (let i = 0; i < 5; i++) window.__sim.tick(); window.__sim.render(); return a.isConnected; });
     check(kept, 'training: the tab is left as it is while the clock runs');
-    check(c.cases === 4 && c.known && c.links === 2 && c.guide && c.foot, `training: ${c.cases} cases to start, ${c.links} of them with a link to the guide, and the line that Sim Study is not part of the guide`);
-    check(c.nums === '1,2,3,4' && c.order === c.taught && c.firstNext === c.order.split(',')[0], `training: the cases are numbered ${c.nums} in the course's order, and the first is the one marked next`);
+    check(c.cases === c.N && c.known && c.links === c.G && c.guide && c.foot, `training: ${c.cases} cases to start, ${c.links} of them with a link to the guide, and the line that Sim Study is not part of the guide`);
+    check(c.nums === Array.from({ length: c.N }, (_, i) => i + 1).join(',') && c.order === c.taught && c.firstNext === c.order.split(',')[0], `training: the cases are numbered ${c.nums} in the course's order, and the first is the one marked next`);
     // The topics with no case are behind a button, and so is the text about how a case works.
     await tp.click('#panel [data-train="all"]');
     const all = await tp.evaluate(() => { const rows = [...document.querySelectorAll('.course-list li')], links = [...document.querySelectorAll('#panel .course-guide a')];
       return { rows: rows.length, none: rows.filter((r) => /No case yet/.test(r.textContent)).length, heads: document.querySelectorAll('#panel .course h3').length, links: links.length, guide: links.every((a) => /^https:\/\/gilead-public\.github\.io\/gsm\.guide\/pages\/[a-z0-9-]+\.html$/.test(a.href) && a.target === '_blank' && /noopener/.test(a.rel)), focus: (document.activeElement.dataset || {}).train, label: document.querySelector('#panel [data-train="all"]').textContent, foot: /not endorsed by its authors/.test((document.querySelector('.course-foot') || {}).textContent || '') }; });
-    check(all.rows === 19 && all.none === 15 && all.heads === 4 && all.focus === 'all', `training: "Show 15 topics with no case yet" shows ${all.rows} topics under ${all.heads} headings, ${all.none} that say "No case yet"`);
-    check(all.links === 17 && all.guide && all.foot, `training: ${all.links} links, each to a page of the guide, each in a new tab, and the line that Sim Study is not part of the guide`);
+    check(all.rows === c.T && all.rows >= 21 && all.none === c.T - c.N && all.heads === c.H && all.heads >= 5 && /^Show the cases only/.test(all.label) && all.focus === 'all', `training: the button for topics with no case shows ${all.rows} topics under ${all.heads} headings, ${all.none} that say "No case yet"`);
+    check(all.links === c.GA && all.links >= 17 && all.guide && all.foot, `training: ${all.links} links, each to a page of the guide, each in a new tab, and the line that Sim Study is not part of the guide`);
     if (process.env.SHOTS) await tp.screenshot({ path: path.join(process.env.SHOTS, 'course-0b-all-topics.png') });
     await tp.click('#panel [data-train="all"]');
     await tp.click('#panel [data-train="about"]');
     const about = await tp.evaluate(() => ({ rows: document.querySelectorAll('.course-list li').length, study: (document.getElementById('courseStudy') || {}).textContent || '' }));
-    check(about.rows === 4 && /written for this study, PILOT-PROTOCOL/.test(about.study), 'training: "About these cases" says they are written for the study that is open');
+    check(about.rows === c.N && /written for this study, PILOT-PROTOCOL/.test(about.study), 'training: "About these cases" says they are written for the study that is open');
     if (process.env.SHOTS) await tp.screenshot({ path: path.join(process.env.SHOTS, 'course-0c-about.png') });
     await tp.click('#panel [data-train="about"]');
     if (process.env.SHOTS) await tp.screenshot({ path: path.join(process.env.SHOTS, 'course-0.png') });
@@ -138,12 +144,13 @@ try {
     // when the pointer is on its row. Starting one from there opens that study.
     await tp.click('#pick');
     await tp.waitForSelector('.prow[data-study="preset:cdisc-pilot-protocol"]');
+    if (OFFLINE) check(await tp.evaluate(() => document.querySelectorAll('#pickMenu .pick-host > .prow').length === 2 && /need the network/.test(document.querySelector('#pickMenu .pick-note').textContent)), 'study menu: with no network it lists the copied study and the made-up trial, and says why');
     const menu = await tp.evaluate(() => ({ bottom: [...document.querySelectorAll('#pickMenu .pick-head')].filter((n) => !n.closest('#pickSide')).length, loose: document.querySelectorAll('#pickMenu [data-scenario]').length, mark: (document.querySelector('.prow[data-study="preset:cdisc-pilot-protocol"] .pcases') || {}).textContent, marks: document.querySelectorAll('#pickMenu .pcases').length }));
-    check(menu.bottom === 0 && menu.loose === 0 && /^4 cases/.test(menu.mark) && menu.marks === 1, `study menu: no cases listed until a study is pointed at, and the pilot study's row says "${menu.mark}"`);
+    check(menu.bottom === 0 && menu.loose === 0 && menu.mark === `${c.N} cases ▸` && menu.marks === 1, `study menu: no cases listed until a study is pointed at, and the pilot study's row says "${menu.mark}"`);
     await tp.hover('.prow[data-study="preset:cdisc-pilot-protocol"]');
     await tp.waitForSelector('#pickSide:not([hidden]) [data-scenario]');
     const side = await tp.evaluate(() => { const s = document.getElementById('pickSide').getBoundingClientRect(), m = document.getElementById('pickMenu').getBoundingClientRect(), r = document.querySelector('.prow[data-study="preset:cdisc-pilot-protocol"]').getBoundingClientRect(); return { n: document.querySelectorAll('#pickSide [data-scenario]').length, beside: s.left >= m.right && Math.abs(s.top - r.top) < 40, inView: s.right <= innerWidth && s.bottom <= innerHeight && s.width > 200 }; });
-    check(side.n === 4 && side.beside && side.inView, `study menu: pointing at the pilot study shows its ${side.n} cases to the side of its row`);
+    check(side.n === c.N && side.beside && side.inView, `study menu: pointing at the pilot study shows its ${side.n} cases to the side of its row`);
     if (process.env.SHOTS) await tp.screenshot({ path: path.join(process.env.SHOTS, 'menu-cases-beside.png') });
     await tp.hover('.prow[data-study="sim:made-up"]');
     check(await tp.evaluate(() => document.getElementById('pickSide').hidden), 'study menu: pointing at a study with no cases takes the list away');
@@ -166,7 +173,7 @@ try {
     await tp.close();
     // A narrow window has no room beside the menu: the cases open under the study's row, and the pointer can get to them.
     {
-      const np = await browser.newPage({ viewport: { width: 760, height: 800 } });
+      const np = await newPage({ viewport: { width: 760, height: 800 } });
       np.on('pageerror', (e) => errors.push('narrow: ' + e.message));
       await np.goto(server.url + '#about=off');
       await np.waitForFunction(() => window.__sim && window.__sim.S && window.__sim.S.cfg);
@@ -183,7 +190,7 @@ try {
       if (process.env.SHOTS) await np.screenshot({ path: path.join(process.env.SHOTS, 'menu-cases-narrow.png') });
       await np.close();
     }
-    const hp = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const hp = await newPage({ viewport: { width: 1280, height: 800 } });
     await hp.goto(server.url + '#training');
     check(await hp.waitForSelector('#panel #courseTally', { timeout: 60000 }).then(() => true).catch(() => false) && await hp.evaluate(() => document.getElementById('tab-train').getAttribute('aria-selected') === 'true'), 'training: the address #training opens the tab');
     await hp.close();
@@ -198,11 +205,18 @@ try {
       { id: 'hys-law-first-look', day: 91, date: '2012-04-30', chart: /45 of 45/, says: 'the chart opened with 45 of 45 participants' },
       { id: 'ae-explorer-first-read', day: 122, date: '2012-05-31', chart: /N=57/, says: 'the table counts all 57 participants, those with no event too' },
       { id: 'quiet-site', day: 122, date: '2012-05-31', chart: null, says: 'the site chart opened on the review' },
-      { id: 'review-cycle', day: 122, date: '2012-05-31', chart: null, says: 'the trend chart opened on the review', ends: 183 }
+      { id: 'review-cycle', day: 122, date: '2012-05-31', chart: null, says: 'the trend chart opened on the review', ends: 183 },
+      { id: 'read-the-chart', day: 91, date: '2012-04-30', chart: null, says: 'the site chart opened on the review' },
+      { id: 'rare-event-low-flag', day: 30, date: '2012-02-29', chart: null, says: 'the site chart opened on the review', ends: 61 },
+      { id: 'big-site-deviations', day: 183, date: '2012-07-31', chart: null, says: 'the site chart opened on the last review' },
+      { id: 'lab-abnormalities-accrue', day: 122, date: '2012-05-31', chart: null, says: 'the site chart opened on the review', ends: 183 },
+      { id: 'lab-boxes-over-time', day: 122, date: '2012-05-31', chart: /57 of 57 participants shown/, says: 'the chart opened on ALT with 57 of 57 participants', ends: 183 },
+      { id: 'three-who-left', day: 183, date: '2012-07-31', chart: null, says: 'the site chart opened on the last review' },
+      { id: 'events-before-day-one', day: 122, date: '2012-05-31', chart: /49 of 49/, says: 'the timelines opened with 49 of 49 participants' }
     ];
     for (const CASE of CASES) {
       const tag = `scenario ${CASE.id}: `;
-      const sp = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      const sp = await newPage({ viewport: { width: 1280, height: 800 } });
       sp.on('pageerror', (e) => errors.push(tag + e.message));
       await sp.goto(server.url + '#scenario=' + CASE.id);
       await sp.waitForSelector('#scnGo:not([disabled])', { timeout: 60000 });
@@ -225,6 +239,29 @@ try {
           const want = { june: ['2012-06-30', /Adverse Event Rate over time · site 9432/], july: ['2012-07-31', /Adverse Event Rate over time · site 9432/], cleared: ['2012-07-31', /Non-Important Protocol Deviation Rate over time · site 9432/] }[step.id];
           check(at.date === want[0] && want[1].test(at.title) && at.canvas, `${tag}step "${step.id}" is on the review of ${at.date}, with "${at.title}" drawn`);
         }
+        if (CASE.id === 'rare-event-low-flag' && (step.id === 'march' || step.id === 'lesson')) {
+          const at = await sp.evaluate(() => ({ date: window.__sim.S.gsm.date, title: document.getElementById('vizTitle').textContent, rings: document.querySelectorAll('.scn-ring.dot').length }));
+          check(at.date === '2012-03-31' && /Serious Adverse Event Rate by site/.test(at.title) && (step.id !== 'march' || at.rings === 1), `${tag}step "${step.id}" is on the review of ${at.date}, with "${at.title}" drawn${step.id === 'march' ? ' and site 5716 ringed' : ''}`);
+        }
+        if (CASE.id === 'big-site-deviations' && (step.id === 'trend' || step.id === 'size' || step.id === 'pull')) {
+          const at = await sp.evaluate(() => ({ date: window.__sim.S.gsm.date, title: document.getElementById('vizTitle').textContent, canvas: !!document.querySelector('#vizBody canvas'), rings: document.querySelectorAll('.scn-ring.dot').length }));
+          const want = { trend: [/^Important Protocol Deviation Rate over time · site 2956/, 0], size: [/^Important Protocol Deviation Rate by site/, 2], pull: [/^Important Protocol Deviation Rate by site/, 1] }[step.id];
+          check(at.date === '2012-07-31' && want[0].test(at.title) && at.canvas && at.rings === want[1], `${tag}step "${step.id}" is on the review of ${at.date}, with "${at.title}" drawn and ${at.rings} site(s) ringed`);
+        }
+        if (CASE.id === 'lab-abnormalities-accrue' && (step.id === 'june' || step.id === 'july')) {
+          const at = await sp.evaluate(() => ({ date: window.__sim.S.gsm.date, title: document.getElementById('vizTitle').textContent, canvas: !!document.querySelector('#vizBody canvas'), rings: document.querySelectorAll('.scn-ring.dot').length }));
+          const want = { june: '2012-06-30', july: '2012-07-31' }[step.id];
+          check(at.date === want && /Grade 3\+ Lab Abnormality Rate by site/.test(at.title) && at.canvas && at.rings === 1, `${tag}step "${step.id}" is on the review of ${at.date}, with "${at.title}" drawn and site 806 ringed`);
+        }
+        if (CASE.id === 'lab-boxes-over-time' && (step.id === 'july' || step.id === 'habit')) {
+          const at = await sp.evaluate(() => ({ date: window.__sim.S.gsm.date, title: document.getElementById('vizTitle').textContent, canvas: !!document.querySelector('#vizBody canvas'), measure: (document.querySelector('#vizBody select') || {}).value }));
+          check(at.date === '2012-07-31' && at.title === 'Results Over Time' && at.canvas && at.measure === 'Alkaline Phosphatase (U/L)', `${tag}step "${step.id}" is on the review of ${at.date}, with "${at.title}" drawn on ${at.measure}`);
+        }
+        if (CASE.id === 'three-who-left' && (step.id === 'read' || step.id === 'month' || step.id === 'weigh')) {
+          const at = await sp.evaluate(() => ({ date: window.__sim.S.gsm.date, title: document.getElementById('vizTitle').textContent, canvas: !!document.querySelector('#vizBody canvas'), rings: document.querySelectorAll('.scn-ring.dot').length }));
+          const want = { read: [/Study Discontinuation Rate by site/, 0], month: [/Study Discontinuation Rate over time · site 8554/, 0], weigh: [/Study Discontinuation Rate by site/, 1] }[step.id];
+          check(at.date === '2012-07-31' && want[0].test(at.title) && at.canvas && at.rings === want[1], `${tag}step "${step.id}" is on the review of ${at.date}, with "${at.title}" drawn and ${at.rings} site ringed`);
+        }
         if (step.id === 'corner') check(await sp.evaluate(() => document.querySelectorAll('.scn-ring').length === 1), `${tag}the top-right corner is ringed`);
         if (step.id === 'across') check(await sp.evaluate(() => /Non-Important Protocol Deviation Rate/.test(document.getElementById('vizTitle').textContent) && document.querySelectorAll('.scn-ring.dot').length === 2), `${tag}the step put the deviations chart in place, with both sites ringed`);
         if (CASE.id === 'quiet-site' && (step.id === 'read' || step.id === 'low')) check(await sp.evaluate(() => { const a = document.querySelector('#scen .scn-guide a'); return !!a && /^https:\/\/gilead-public\.github\.io\/gsm\.guide\/pages\/kri-/.test(a.href) && a.target === '_blank'; }), `${tag}step "${step.id}" links to its page of the guide, in a new tab`);
@@ -232,8 +269,18 @@ try {
         if (step.wait) {
           check(await sp.evaluate(() => !document.querySelector('.scn-choice')), `${tag}step "${step.id}" asks nothing until the player has done what it says`);
           // What a player would do: a real click on the ringed point or row, or a choice in the chart's own control.
-          if (step.wait.read === 'state.summarizeBy') await sp.selectOption('#vizBody select', step.wait.is);
+          if (step.wait.read === 'state.summarizeBy' || step.wait.read === 'state.measure') await sp.selectOption('#vizBody select', step.wait.is);
           else if (String(step.wait.read || '').indexOf('state.expanded') === 0) await sp.click('#vizBody .ae-major .ae-toggle');
+          // The Adverse Event Timelines take no ring on the plot: click the participant's label on the y axis.
+          else if (step.wait.selected && !(await sp.evaluate(() => !!document.querySelector('.scn-ring')))) {
+            await sp.evaluate(async (id) => {
+              const cv = document.querySelector('#vizBody canvas'), ch = window.SafetyViz.kit.Chart.getChart(cv), body = document.getElementById('vizBody');
+              const y = () => cv.getBoundingClientRect().top + ch.scales.y.getPixelForValue(ch.scales.y.getLabels().indexOf(id));
+              body.scrollTop += y() - 400; await new Promise((r) => setTimeout(r, 200));
+            }, step.wait.selected);
+            const at = await sp.evaluate((id) => { const cv = document.querySelector('#vizBody canvas'), ch = window.SafetyViz.kit.Chart.getChart(cv), r = cv.getBoundingClientRect(); return { x: r.left + ch.chartArea.left - 25, y: r.top + ch.scales.y.getPixelForValue(ch.scales.y.getLabels().indexOf(id)) }; }, step.wait.selected);
+            await sp.mouse.click(at.x, at.y);
+          }
           else { const at = await sp.evaluate(() => { const r = document.querySelector('.scn-ring').getBoundingClientRect(); return { x: r.left + Math.min(r.width / 2, 60), y: r.top + r.height / 2 }; }); await sp.mouse.click(at.x, at.y); }
           await sp.waitForSelector('.scn-choice', { timeout: 5000 }).catch(() => {});
           check(await sp.evaluate(() => !!document.querySelector('.scn-choice')), `${tag}doing it on the chart brings the question ("${step.id}")`);
@@ -254,8 +301,8 @@ try {
         check(await sp.evaluate(() => document.querySelectorAll('#scen .scn-guide a[href^="https://gilead-public.github.io/gsm.guide/"]').length) === 0 && await sp.evaluate((id) => { const d = window.SimStudy.scenarios.progress()[id]; return !!d && d.of === 6 && d.first === 5; }, CASE.id), `${tag}finishing it is remembered, with 5 of 6 on the first try`);
         await sp.click('#scnCourse');
         await sp.waitForSelector('#panel #courseTally');
-        const back = await sp.evaluate(() => ({ on: window.SimStudy.scenarios.on, tally: document.getElementById('courseTally').textContent, row: (document.querySelector('.course-list li.done') || {}).textContent || '' }));
-        check(back.on === null && /^1 of 4 /.test(back.tally) && /A quiet site/.test(back.row) && /Finished · 5 of 6/.test(back.row), `${tag}"Back to training" leaves the case and shows it finished ("${back.tally}")`);
+        const back = await sp.evaluate(() => ({ on: window.SimStudy.scenarios.on, n: window.SimStudy.scenarios.list.length, tally: document.getElementById('courseTally').textContent, row: (document.querySelector('.course-list li.done') || {}).textContent || '' }));
+        check(back.on === null && back.tally === `1 of ${back.n} done` && /A quiet site/.test(back.row) && /Finished · 5 of 6/.test(back.row), `${tag}"Back to training" leaves the case and shows it finished ("${back.tally}")`);
         await shot(sp, 'course-1-after');
         await sp.click('.course-list li.done button');
         await sp.waitForSelector('#scnGo:not([disabled])', { timeout: 60000 });

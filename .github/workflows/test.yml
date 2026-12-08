@@ -1,11 +1,19 @@
-# Runs the page's browser checks on every pull request: the same test/browser.mjs --all
-# that is run by hand before a change goes to dev. It serves the folder, plays the copied
-# study and every guided case in a real browser, and opens every built study on
-# study.builder's list, which needs the network.
+# Runs the page's browser checks (test/browser.mjs) on every pull request, and on every push to
+# dev and main so the newest commit of each branch has a run of its own.
+#
+# Two jobs:
+#   Browser checks                              the page and every guided case, with requests to
+#                                               study.builder's site cut. It depends on this
+#                                               repository alone, so a branch rule can require it.
+#   Browser checks with study.builder's list    the same, and every built study on study.builder's
+#                                               live list. An outage there, or a new study, can fail
+#                                               it when nothing here changed: it is not to be required.
 name: Test
 
 on:
   pull_request:
+  push:
+    branches: [dev, main]
 
 permissions:
   contents: read
@@ -25,6 +33,25 @@ jobs:
         with:
           node-version: 22
       # The page has no build and no package.json: Playwright is put beside the checkout, not in it.
+      - name: Install Playwright and its Chromium
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw"
+          cd "$RUNNER_TEMP/pw"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright-core@1.61.1
+          npx playwright-core install --with-deps chromium
+      - name: Browser checks, with no request to study.builder's site
+        run: PLAYWRIGHT_FROM="$RUNNER_TEMP/pw/" node test/browser.mjs --offline
+
+  listed:
+    name: Browser checks with study.builder's list
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Install Playwright and its Chromium
         run: |
           mkdir -p "$RUNNER_TEMP/pw"
