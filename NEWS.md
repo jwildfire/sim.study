@@ -1,3 +1,17 @@
+# sim.study (development version)
+
+**Try it:** clone the repository, open Claude Code in it, and type `/sim.study.viz` with what you want to see.
+
+## What's new
+
+- **A Claude Code skill, `/sim.study.viz`.** It explains how sim.data, study.machine and Sim Study fit together, then turns a plain-language prompt into a study.machine view of the simulated study, in a playground folder in your clone that git ignores. It checks the view's source and serves it at 127.0.0.1, on your computer only, on a small host page with a day slider, play and pause, a follow picker and the last click.
+- **Propose it to study.machine, if you like.** On request it writes the files a study.machine pull request needs (the view, a test, the lines for the registry, front page, README and provenance) and a checklist that lists every file. You open the pull request; the skill runs no git and sends nothing.
+- **What it does not promise.** Its source check is a lint, not a sandbox, and the page's content security policy does not stop a page from navigating away or opening a WebRTC connection. Read a view's code before you serve it or run study.machine's tests on it: they run it in Node with your rights.
+
+## Tests and provenance
+
+`node test/viz-skill.mjs` checks the skill with no network: its instructions and allowed tools, what its helper may read, write and run, every way around the source rules a review found, its local server, and the files it prepares. It is not yet a step in GitHub's checks. The skill's source rules follow study.machine's `test/hygiene.test.js` and go further; its scanner, `scripts/source.js`, is study.machine's `test/helpers/source.js`, unchanged but for a note, under the same license.
+
 # sim.study v0.8.0
 
 **See it move:** [the pilot study as a Christmas tree](https://jwildfire.github.io/sim.study/#tree-view), live: press Play and watch it fill.
