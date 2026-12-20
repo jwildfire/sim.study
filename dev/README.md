@@ -227,13 +227,44 @@ own files: `python3 -m http.server` or any static server will do.
 | `sim.js` | The made-up trial |
 | `scenario.js` | Runs a scenario: the clock to its day, the chart, the step panel |
 | `scenarios/` | One file per scenario, with all of its wording |
-| `test/` | The browser checks, and the check of every copied file |
+| `test/` | The browser checks, the check of every copied file, and the checks of the `/sim.study.viz` skill (`viz-skill.mjs`) |
 | `tools/vendor-list.mjs` | Writes the study.machine and sim.data entries in `vendor/SOURCE.json` from the copies and their source |
 | `data/` | The pilot study file, as a script, so the page opens it with no fetch |
 | `vendor/` | Copies of study.builder, safety.viz, gsm.viz, study.machine and sim.data's study, byte for byte. `vendor/SOURCE.json` records where each came from, its size and its checksum |
+| `.claude/skills/sim.study.viz/` | The `/sim.study.viz` skill (experimental): make a study.machine view of the simulated study on your own computer |
 
 To play a different study, build one with study.builder (with `snapshots: 'all'`), save it as a
 study file, and put it in `data/` in place of the pilot.
+
+## Make your own view: /sim.study.viz (experimental)
+
+Experimental: the skill is new, and how it works may change between releases.
+
+This repository carries a Claude Code skill. Clone it, open Claude Code in the clone, and type
+`/sim.study.viz` with what you want to see, for example
+`/sim.study.viz a swimmer plot of participants colored by arm, with adverse events as dots`.
+
+- It says how the pieces fit: sim.data simulates a trial's raw tables; study.machine turns a
+  simulated study into views that replay it day by day; study.builder builds a study's tables in
+  the browser; Sim Study's main page plays study.builder's studies, and its Views menu draws the
+  study on the page in one of study.machine's views, in the city's place, with pinned copies of
+  each in `vendor/`.
+- It makes `study-machine-playground/` in your clone (git ignores it), writes the view there to
+  study.machine's view contract, checks its source, and serves it at `127.0.0.1`, on your
+  computer only. Nothing is sent anywhere, and the data is simulated.
+- Its host page has a Study menu: sim.data's example study, or the CDISC pilot study from `data/`,
+  opened as the main page opens it (study.builder, then study.machine's study.builder adapter), so
+  a new view is tried on the study the main page plays too. A Site menu calls the view's `select`,
+  as the main page does when you pick a site.
+- If you ask, it prepares the files to propose your view to study.machine, with a checklist that
+  follows study.machine's `CONTRIBUTING.md`. You open that pull request yourself: the skill runs
+  no git.
+- Its source check is a lint, not a sandbox, and the page's content security policy does not stop
+  a page from navigating away or opening a WebRTC connection. Read a view's code before you serve
+  it, and before you run study.machine's tests on it: they run it in Node with your rights.
+
+`node test/viz-skill.mjs` checks the skill, with no network: its instructions, what its helper may
+read, write and run, its source rules, its local server, and the files it prepares.
 
 ## Checks
 
