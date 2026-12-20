@@ -1,3 +1,33 @@
+# sim.study v0.8.0
+
+**See it move:** [the Christmas tree view](https://jwildfire.github.io/sim.study/#tree-view), live, or any of the six views below.
+
+study.machine's six views now open inside Sim Study, each at its own address. Sim Study calls study.machine and copies it unchanged; it does not draw the views itself.
+
+## What's new
+
+- **Six views, six links.** [Classic city](https://jwildfire.github.io/sim.study/#classic-view), [Under the city](https://jwildfire.github.io/sim.study/#under-city-view), [Subway map](https://jwildfire.github.io/sim.study/#subway-view), [Flow chart](https://jwildfire.github.io/sim.study/#flow-view), [Factory](https://jwildfire.github.io/sim.study/#factory-view) and [Christmas tree](https://jwildfire.github.io/sim.study/#tree-view). Each opens over the whole page; the Views button in the top bar opens the first. A link survives a reload, Back goes to the view before, and Close, Escape or Back from the first view gives the page back as it was.
+- **A link to share.** The panel shows the address of the view it is on, with a Copy link button, and links to the other five.
+- **The views' own clock.** Play, a slider for the study day, and the day itself. The views open on the last day of the study. With reduced motion set, Play moves one week a press.
+- **Which study they draw.** sim.data's example study (DS-001, seed 1, 0.2.0): 10 sites, 100 participants, one year, all simulated, and labeled so under the panel's title. Not the CDISC pilot study on the main page: a study.machine view needs an event log, where each record says which event wrote it, and the pilot study and the made-up trial carry none. Sim Study writes no events to make one fit.
+
+## Also in this release
+
+- **Copies, checked.** study.machine 0.1.0's `core/`, `views/` and `adapter/` folders, with its LICENSE, NOTICE and PROVENANCE.md, are copied byte for byte into `vendor/study.machine/`; sim.data 0.2.0's built study, LICENSE.md and NOTICE into `vendor/sim.data/`. `vendor/SOURCE.json` lists each file with its size, sha256 and source, and `test/vendor.mjs` fails if one byte differs. study.machine's tag and commit there are filled in once its tag is on GitHub.
+- **`vendor/SOURCE.json` spells the key `license`**, and lists the pilot study script beside the file it carries.
+- **About stays shut** on a first visit that comes through a view's link.
+
+## Network and storage
+
+- One new request, to this page's own site: sim.data's study file (5.8 MB), the first time a view opens. No new site, font, tracker or storage. The page still has no content security policy, as before; the views would need nothing beyond `script-src 'self'; style-src 'self'; connect-src 'self'`.
+- The views do not open from a folder opened on disk (browsers do not run module scripts from files); the rest of the page does.
+
+## Tests and provenance
+
+- `node test/vendor.mjs`: every copied file against its size and sha256.
+- `test/browser.mjs --offline` and with the network: each view in light and dark, at 1280 by 800 and 390 by 844, mounted, drawn, with no console error and no request outside the test server; the views' links, Back, reload, Close, Escape and Space; an unknown view; the made-up trial. The checks from 0.7.2 pass unchanged.
+- Not checked: real phones, Safari, Firefox, the `/dev/` copy on GitHub Pages, a light look for the views (they are dark in both schemes), and the views' own cards at 390 pixels wide.
+
 # sim.study v0.7.2
 
 **See it move:** [Sim Study with the Training tab open](https://jwildfire.github.io/sim.study/#training), live: eleven cases to start.

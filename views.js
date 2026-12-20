@@ -1,0 +1,236 @@
+/* Sim Study: study.machine's views, each at its own address, #<id>-view (for example #tree-view).
+
+   The views are study.machine's own code, copied unchanged into vendor/study.machine/. This file only opens a
+   panel over the page, links the view's stylesheets, hands the view a study and moves its clock. It draws nothing
+   of a view itself.
+
+   Which study: sim.data's example study (DS-001, seed 1, simulated), copied unchanged into vendor/sim.data/. The
+   views need a study with an event log (every record says which event wrote it); the CDISC pilot study on the main
+   page, and the made-up trial, carry none, so the views do not draw them. The panel says so.
+
+   The one request it makes: vendor/sim.data/prebuilt.json, from this page's own site, the first time a view opens.
+   Nothing is stored in the browser. A view address is bare (#tree-view), so it never matches the page's own
+   settings (study=, seed=, scenario=, about=, #training), and they never match it. */
+
+import { VIEW_IDS, listViews, mountView } from './vendor/study.machine/views/index.js';
+import { fromDatasimPrebuilt } from './vendor/study.machine/adapter/datasim.js';
+
+const VIEW_HASH = /^#([a-z][a-z-]*)-view$/;
+const STUDY_URL = new URL('vendor/sim.data/prebuilt.json?v=0.2.0', import.meta.url);
+const DAYS_A_SECOND = 7;
+
+/** The view id an address names (#tree-view gives "tree"), or null. An id that is not a view is still returned. */
+export function parseViewHash(hash) {
+  const m = VIEW_HASH.exec(hash || '');
+  return m ? m[1] : null;
+}
+
+/** The address of one view, on this copy of the page (the released copy, /dev/, or a local one). */
+function shareUrl(id) { return location.href.split('#')[0] + '#' + id + '-view'; }
+
+const views = listViews();
+const byId = new Map(views.map((v) => [v.id, v]));
+const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+// ---- the study: fetched once, from this site, and turned into study.machine's shape -----------------------
+let studyPromise = null;
+function loadStudy() {
+  if (!studyPromise) {
+    studyPromise = fetch(STUDY_URL, { credentials: 'omit' })
+      .then((r) => { if (!r.ok) throw new Error('the file vendor/sim.data/prebuilt.json answered ' + r.status); return r.json(); })
+      .then((file) => {
+        const p = file.params || {};
+        const study = fromDatasimPrebuilt(file, { title: 'sim.data example study ' + (p.study_id || '') + ' (v' + file.version + ', seed ' + file.seed + ')' });
+        return { study, studyId: p.study_id || 'the example study' };
+      });
+    studyPromise.catch(() => { studyPromise = null; }); // a later open tries again
+  }
+  return studyPromise;
+}
+
+/** What the views are drawing, in words, from the study itself. */
+function studyLabel({ study, studyId }) {
+  const info = study.meta.sourceInfo || {};
+  const cut = Object.entries(info.tables || {}).filter(([, t]) => t.trimmed).map(([name, t]) => name + ' keeps ' + t.rows + ' of ' + t.rowsTotal + ' rows');
+  if (info.eventLog && info.eventLog.trimmed) cut.push('the event log keeps ' + info.eventLog.records + ' of ' + info.eventLog.rowsTotal + ' events');
+  return 'Simulated example study from sim.data ' + info.version + ' (' + studyId + ', seed ' + info.seed + '): ' +
+    study.sites.length + ' sites, ' + study.participants.length + ' participants, days 0 to ' + study.meta.endDay +
+    ' (' + study.meta.startDate + ' to ' + info.asOf + '). This is not the CDISC pilot study on the main page: these views need an event log that study does not carry. ' +
+    (cut.length ? 'Trimmed in the file: ' + cut.join('; ') + '. ' : '') +
+    'Nothing in it comes from a real study, site or person.';
+}
+
+// ---- stylesheets: one <link> each, once ---------------------------------------------------------------------
+const linked = new Map();
+function ensureStyles(urls) {
+  return Promise.all(urls.map((href) => {
+    if (!linked.has(href)) {
+      linked.set(href, new Promise((resolve) => {
+        const l = document.createElement('link');
+        l.rel = 'stylesheet'; l.href = href;
+        l.addEventListener('load', resolve); l.addEventListener('error', resolve);
+        document.head.appendChild(l);
+      }));
+    }
+    return linked.get(href);
+  }));
+}
+
+// ---- the panel ----------------------------------------------------------------------------------------------
+let panel = null, host = null, handle = null, mountedId = null, token = 0, opener = null;
+let clock = { day: 0, end: 0, playing: false, raf: 0, lastT: 0, acc: 0 };
+const el = (tag, props, ...kids) => { const n = document.createElement(tag); Object.assign(n, props || {}); kids.forEach((k) => n.append(k)); return n; };
+let parts = {};
+
+function viewLinks(current) {
+  const nav = el('nav', { className: 'smv-links', ariaLabel: 'Views' });
+  views.forEach((v) => {
+    const a = el('a', { href: '#' + v.id + '-view', textContent: v.name });
+    if (v.id === current) a.setAttribute('aria-current', 'page');
+    nav.append(a);
+  });
+  return nav;
+}
+
+function buildPanel() {
+  if (panel) return;
+  opener = document.activeElement;
+  panel = el('div', { className: 'smv ss', tabIndex: -1 });
+  panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-labelledby', 'smvTitle');
+  const title = el('h2', { id: 'smvTitle' });
+  const label = el('p', { className: 'smv-label' });
+  const close = el('button', { className: 'smv-close', type: 'button', textContent: 'Close ✕', title: 'Back to the page (Escape)' });
+  const share = el('input', { className: 'smv-share', type: 'text', readOnly: true, ariaLabel: 'Link to this view' });
+  const copy = el('button', { className: 'smv-copy', type: 'button', textContent: 'Copy link' });
+  const shareRow = el('div', { className: 'smv-sharerow' }, share, copy);
+  const links = el('div', { className: 'smv-nav' });
+  const head = el('div', { className: 'smv-head bevel' }, el('div', { className: 'smv-top' }, title, close), label, links, shareRow);
+  host = el('div', { className: 'smv-stage' });
+  const play = el('button', { className: 'smv-play', type: 'button', textContent: '▶ Play' });
+  const range = el('input', { className: 'smv-day', type: 'range', min: 0, max: 0, value: 0, ariaLabel: 'Study day' });
+  const readout = el('span', { className: 'smv-readout lcd', textContent: 'Day 0' });
+  const picked = el('span', { className: 'smv-picked', textContent: 'Click something in the view to pick it.' });
+  const foot = el('div', { className: 'smv-foot bevel' }, play, range, readout, picked);
+  panel.append(head, host, foot);
+  parts = { title, label, links, share, shareRow, copy, play, range, readout, picked, foot };
+
+  close.addEventListener('click', leave);
+  copy.addEventListener('click', () => {
+    const done = () => { copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy link'; }, 1500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(share.value).then(done, () => { share.select(); });
+    else share.select();
+  });
+  share.addEventListener('focus', () => share.select());
+  play.addEventListener('click', togglePlay);
+  range.addEventListener('input', () => { stopPlay(); setDay(+range.value); });
+  // Keys pressed in the panel stay in it: the page's Space-to-play never fires behind it. Escape leaves, unless the
+  // view used it (to put down a card it had pinned).
+  panel.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); leave(); } });
+  document.body.append(panel);
+  panel.focus({ preventScroll: true });
+}
+
+function setDay(day) {
+  clock.day = Math.max(0, Math.min(clock.end, Math.round(day)));
+  parts.range.value = String(clock.day);
+  parts.readout.textContent = 'Day ' + clock.day;
+  if (handle) handle.setDay(clock.day);
+}
+function stopPlay() { clock.playing = false; cancelAnimationFrame(clock.raf); if (parts.play) parts.play.textContent = '▶ Play'; }
+function togglePlay() {
+  if (!handle) return;
+  if (clock.playing) { stopPlay(); return; }
+  if (clock.day >= clock.end) setDay(0);
+  if (still) { setDay(clock.day + 7); return; } // reduced motion: one week a press, nothing runs by itself
+  clock.playing = true; clock.lastT = 0; clock.acc = 0; parts.play.textContent = '❚❚ Pause';
+  const step = (t) => {
+    if (!clock.playing) return;
+    if (clock.lastT) { clock.acc += ((t - clock.lastT) / 1000) * DAYS_A_SECOND; const n = Math.floor(clock.acc); if (n > 0) { clock.acc -= n; setDay(clock.day + n); } }
+    clock.lastT = t;
+    if (clock.day >= clock.end) { stopPlay(); return; }
+    clock.raf = requestAnimationFrame(step);
+  };
+  clock.raf = requestAnimationFrame(step);
+}
+
+function unmount() {
+  stopPlay();
+  mountedId = null;
+  if (handle) { const h = handle; handle = null; try { h.destroy(); } catch (e) { /* already gone */ } }
+  if (host) host.replaceChildren();
+}
+
+function say(text) { host.replaceChildren(el('p', { className: 'smv-msg', textContent: text })); }
+
+/** Open (or switch to) the view with this id. An id that is not a view opens the panel with the list of views. */
+async function openView(id) {
+  const mine = ++token;
+  buildPanel();
+  unmount();
+  panel.dataset.view = id;
+  const v = byId.get(id);
+  parts.links.replaceChildren(viewLinks(id));
+  if (!v) {
+    parts.title.textContent = 'No such view';
+    parts.label.textContent = '';
+    parts.shareRow.hidden = true; parts.foot.hidden = true;
+    host.replaceChildren(el('p', { className: 'smv-msg', textContent: 'No view called ' + id + '. The views are: ' + views.map((x) => x.name + ' (#' + x.id + '-view)').join(', ') + '.' }));
+    return;
+  }
+  parts.title.textContent = v.name + ' · study.machine';
+  parts.shareRow.hidden = false; parts.foot.hidden = false;
+  parts.share.value = shareUrl(id);
+  parts.picked.textContent = 'Click something in the view to pick it.';
+  if (!parts.label.textContent) parts.label.textContent = 'Simulated example study from sim.data: loading…';
+  say('Opening the example study…');
+  try {
+    const [loaded] = await Promise.all([loadStudy(), ensureStyles(v.stylesheets)]);
+    if (mine !== token || !panel) return;
+    parts.label.textContent = studyLabel(loaded);
+    host.replaceChildren();
+    const { study } = loaded;
+    clock.end = study.meta.endDay; parts.range.max = String(clock.end);
+    clock.day = clock.end;
+    handle = mountView(host, study, { view: id, day: clock.end, reducedMotion: still });
+    setDay(clock.end);
+    handle.on('select', (s) => { if (s && parts.picked) parts.picked.textContent = 'Selected: ' + s.kind + ' ' + s.id; });
+    mountedId = id;
+  } catch (e) {
+    if (mine !== token || !panel) return;
+    unmount();
+    say('The view could not be drawn: ' + (e && e.message ? e.message : String(e)) + '.');
+  }
+}
+
+/** Take the panel away. The page under it is as it was. */
+function closeView() {
+  token++;
+  unmount();
+  if (panel) { panel.remove(); panel = null; host = null; parts = {}; }
+  const back = opener && opener.isConnected ? opener : document.getElementById('viewsLink');
+  opener = null;
+  if (back && back.focus) back.focus({ preventScroll: true });
+}
+
+/** Close from the panel: a new history entry with no view, so Back opens the view again. */
+function leave() {
+  history.pushState(null, '', location.pathname + location.search);
+  closeView();
+}
+
+window.addEventListener('hashchange', () => {
+  const id = parseViewHash(location.hash);
+  if (id) openView(id);
+  else if (panel) closeView();
+});
+// A key pressed with nothing focused (the page body) while the panel is open does not reach the page behind it.
+window.addEventListener('keydown', (e) => {
+  if (!panel || (e.target !== document.body && e.target !== document.documentElement)) return;
+  e.stopPropagation();
+  if (e.key === 'Escape') { e.preventDefault(); leave(); }
+}, true);
+
+window.SimStudy = window.SimStudy || {};
+window.SimStudy.views = { ids: VIEW_IDS, open: openView, close: closeView, get mounted() { return mountedId; } };
+
+{ const id = parseViewHash(location.hash); if (id) openView(id); }

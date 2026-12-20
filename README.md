@@ -12,7 +12,7 @@ the analysis comes out. It is drawn as a small city, with the sites around a spo
 
 *Orange shows you round: 44 seconds from the first site opening to the results by arm. The stickers of Orange the cat are from Jeremy Wildfire's [R/Pharma 2026 keynote](https://jwildfire.github.io/keynote/). The clip is recorded from the page itself by [`docs/demo/record.mjs`](docs/demo/record.mjs); only the cursor, the orange rings and the captions are drawn over it.*
 
-Status: v0.7.2, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
+Status: v0.8.0, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
 submission.
 
 ## What it does
@@ -93,6 +93,36 @@ The Adverse Event Explorer counts its participants from the rows it is given. Th
 only events, so the page hands the chart one empty row for each enrolled participant with no event, which is the
 chart's own way of being told. Its percentages are then of everyone enrolled, on the Safety tab too.
 
+## Views from study.machine
+
+[study.machine](https://github.com/jwildfire/study.machine) draws one study six ways. Each of its views opens at
+its own address, over the whole page, and the Views button in the top bar opens the first:
+
+- Classic city: <https://jwildfire.github.io/sim.study/#classic-view>
+- Under the city: <https://jwildfire.github.io/sim.study/#under-city-view>
+- Subway map: <https://jwildfire.github.io/sim.study/#subway-view>
+- Flow chart: <https://jwildfire.github.io/sim.study/#flow-view>
+- Factory: <https://jwildfire.github.io/sim.study/#factory-view>
+- Christmas tree: <https://jwildfire.github.io/sim.study/#tree-view>
+
+The panel has the six links, the address of the view it shows with a Copy link button, Close (or Escape, or Back),
+and its own clock: Play, a slider for the study day and the day itself.
+
+- **Which study the views draw.** sim.data's example study (DS-001, seed 1, 0.2.0): 10 sites, 100 participants, one
+  year, all simulated. Not the CDISC pilot study on the main page: a study.machine view needs an event log, where every
+  record says which event wrote it, and the pilot study (and the made-up trial) carry none. The panel says so under
+  its title. Sim Study writes no events to make one fit.
+- **Calling, not copying.** The views are study.machine's own files, copied unchanged into `vendor/study.machine/`;
+  the study is sim.data's built file, copied unchanged into `vendor/sim.data/`. `views.js` opens the panel, links the
+  view's stylesheets, hands it the study and moves its clock. It draws nothing of a view itself.
+- **One request.** The first time a view opens, `views.js` fetches `vendor/sim.data/prebuilt.json` (5.8 MB) from this
+  page's own site. Nothing else is fetched, nothing is stored.
+- A view address is bare: `#tree-view`, never with `seed=` or `scenario=`. The page's own addresses (`#study=made-up`,
+  `#seed=42`, `#scenario=<id>`, `#training`, `#about=off`) work as before.
+- The views draw dark whatever the page's color scheme. They need the page served over http(s): a browser does not
+  run module scripts from a file opened on disk, so from a downloaded folder the rest of the page works and the views
+  do not open.
+
 ## Which study
 
 | | A study.builder study | Made-up trial |
@@ -118,6 +148,8 @@ Sim Study is a thin layer. The work is done by the projects below.
 
 | Block | What it does here | Whose |
 |---|---|---|
+| [study.machine](https://github.com/jwildfire/study.machine) 0.1.0 | The six views at `#<id>-view`, each mounted by its public entry point (`mountView`), and the adapter that reads sim.data's file | Jeremy Wildfire |
+| [sim.data](https://github.com/jwildfire/sim.data) 0.2.0 | The example study the views draw: its built file, copied unchanged | Jeremy Wildfire |
 | [study.builder](https://github.com/jwildfire/study.builder) 0.6.1 | Builds the study in layers (raw, mapped, ADaM, analysis, reporting) with a snapshot for every month. Sim Study reads its studies feed, mounts its study view, reads its overview, and asks a study for itself as it stood on any date | Jeremy Wildfire |
 | [safety.viz](https://github.com/jwildfire/safety.viz) 1.14.0 | The safety charts: Adverse Event Explorer, Adverse Event Timelines, Hepatic Safety Explorer, Results Over Time, Safety Histogram | Jeremy Wildfire; an update of the [safetyGraphics](https://github.com/SafetyGraphics/safetyGraphics) renderers |
 | [gsm.datasim](https://github.com/Gilead-Public/gsm.datasim) 2.1.0 | Simulates every raw row, month by month | Gilead Sciences |
@@ -161,19 +193,22 @@ Sim Study is a thin layer. The work is done by the projects below.
 Download the files and open `index.html`. There is no build step and no server: the libraries and
 the pilot study file are copied into the repository. The one network call is for the list of other
 ready-made studies, and for a study picked from it; without the network the pilot and the made-up
-trial still play.
+trial still play. The study.machine views need the page served over http(s), from this folder's
+own files: `python3 -m http.server` or any static server will do.
 
 | File | What it is |
 |---|---|
 | `index.html` | The page and its styles |
 | `ui.js` | The clock, the city and the five panels |
+| `views.js` | study.machine's views at `#<id>-view`: the panel, its clock, and the one fetch of sim.data's study |
 | `built.js` | Plays a study that study.builder built |
 | `sim.js` | The made-up trial |
 | `scenario.js` | Runs a scenario: the clock to its day, the chart, the step panel |
 | `scenarios/` | One file per scenario, with all of its wording |
-| `test/` | The browser checks |
+| `test/` | The browser checks, and the check of every copied file |
+| `tools/vendor-list.mjs` | Writes the study.machine and sim.data entries in `vendor/SOURCE.json` from the copies and their source |
 | `data/` | The pilot study file, as a script, so the page opens it with no fetch |
-| `vendor/` | Copies of study.builder, safety.viz and gsm.viz, byte for byte. `vendor/SOURCE.json` records where each came from and its checksum |
+| `vendor/` | Copies of study.builder, safety.viz, gsm.viz, study.machine and sim.data's study, byte for byte. `vendor/SOURCE.json` records where each came from, its size and its checksum |
 
 To play a different study, build one with study.builder (with `snapshots: 'all'`), save it as a
 study file, and put it in `data/` in place of the pilot.
@@ -182,7 +217,10 @@ study file, and put it in `data/` in place of the pilot.
 
 `test/browser.mjs` opens the page in a real browser, plays the pilot study to its fourth monthly review and
 checks that the Hepatic Safety Explorer shows every participant. Then it plays each scenario through from its
-address, with the right answers and one wrong one, doing on the chart what a step waits for. It needs playwright-core and a Chromium:
+address, with the right answers and one wrong one, doing on the chart what a step waits for. Then it opens every
+study.machine view at its `#<id>-view` address, in light and dark, at 1280 by 800 and 390 by 844, and checks that
+each drew, with no console error and no request outside the test server; and it checks the views' links, Back,
+reload, Close and Escape. It needs playwright-core and a Chromium:
 
 ```
 PLAYWRIGHT_FROM=/path/with/node_modules/ CHROME=/path/to/chromium node test/browser.mjs
@@ -193,7 +231,15 @@ Add `--all` to make the same check on every built study on study.builder's list 
 
 GitHub runs it twice on every pull request and on every push to dev and main. "Browser checks" runs it with
 `--offline`, and is the check the branch rule requires. "Browser checks with study.builder's list" runs it with
-`--all`; an outage there, or a new study on that list, can fail it when nothing here changed, so it is not required.
+`--all`; an outage there, or a new study on that list, can fail it when nothing here changed, so it is not required. Both
+run `node test/vendor.mjs` first.
+
+`test/vendor.mjs` needs nothing but Node. It checks every file listed in `vendor/SOURCE.json` against its size and
+sha256, and that `vendor/study.machine/` and `vendor/sim.data/` hold exactly the files listed:
+
+```
+node test/vendor.mjs
+```
 
 ## Licence
 
