@@ -21,9 +21,29 @@ const STUDIES = [
   ['the vendored datasim study', fromDatasimPrebuilt(prebuilt)],
 ];
 
-/** A 2D context that takes any call and any property. */
+/** A 2D context that takes any call and any property, with the objects drawing calls hand back. */
 function anyContext() {
-  return new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'measureText' ? () => ({ width: 10 }) : () => {}), set: (t, k, v) => ((t[k] = v), true) });
+  const gradient = { addColorStop() {} };
+  const pattern = { setTransform() {} };
+  const pixels = (w, h) => {
+    const width = Math.max(1, Math.floor(Math.abs(Number(w)) || 1));
+    const height = Math.max(1, Math.floor(Math.abs(Number(h)) || 1));
+    return { data: new Uint8ClampedArray(4 * width * height), width, height, colorSpace: 'srgb' };
+  };
+  const base = {
+    measureText: (t) => ({ width: String(t).length * 8, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 }),
+    createLinearGradient: () => gradient,
+    createRadialGradient: () => gradient,
+    createConicGradient: () => gradient,
+    createPattern: () => pattern,
+    getImageData: (x, y, w, h) => pixels(w, h),
+    createImageData: (w, h) => (w && typeof w === 'object' ? pixels(w.width, w.height) : pixels(w, h)),
+    getLineDash: () => [],
+    getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+    isPointInPath: () => false,
+    isPointInStroke: () => false,
+  };
+  return new Proxy(base, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) });
 }
 
 /** A stand-in document whose canvases take any drawing call. */

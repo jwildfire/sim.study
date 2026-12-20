@@ -6,14 +6,24 @@ Prepared by Sim Study's sim.study.viz skill (`contribute __ID__`). It follows St
 The skill wrote the files in this folder and did nothing else. It ran no git, sent nothing and
 opened no pull request. You do every step below, in your own fork, under your own GitHub account.
 
+The skill's `check` is a lint, not a sandbox: it catches honest mistakes, not every way code can
+get out of the view contract. Running Study Machine's tests (step 10) runs the view in Node, with
+your rights on your computer. Read every file of the view yourself before step 10, and before you
+open the pull request. A Study Machine maintainer reads them before running the tests or merging.
+
 All data must be simulated. Do not add real patient, site or study data to the view, its tests,
 its previews or the pull request text.
 
 ## What is in this folder
 
+This folder was written new by this run of `contribute __ID__`; an older run's folder is left as
+it was, and nothing from it is here. The view's files, every one (copy these and nothing else):
+
+__FILES__
+
 | File here | Where it goes in your Study Machine clone |
 |---|---|
-| `views/__ID__/` | `views/__ID__/`, as it is |
+| the files listed above, under `views/__ID__/` | `views/__ID__/`, at the same paths |
 | `test/__ID__.test.js` | `test/__ID__.test.js`, as it is |
 | `snippets/views-index.txt` | two lines to add to `views/index.js` |
 | `snippets/front-page-card.html` | one card to add to `index.html` |
@@ -24,8 +34,8 @@ its previews or the pull request text.
 
 1. [ ] Fork `jwildfire/study.machine` on GitHub, clone your fork, and make a branch for the view
    (for example `add-__ID__-view`).
-2. [ ] Copy `views/__ID__/` and `test/__ID__.test.js` from this folder into the clone, at the
-   same paths.
+2. [ ] Copy the view's files listed above and `test/__ID__.test.js` from this folder into the
+   clone, at the same paths. Then read every one of them.
 3. [ ] `views/index.js`: add the import line from `snippets/views-index.txt` after the last
    import, and its entry at the end of the `VIEWS` list. The id `__ID__` must not be taken.
 4. [ ] `index.html`: add `snippets/front-page-card.html` as the last card in the preview list
@@ -39,14 +49,16 @@ its previews or the pull request text.
    Use any recorder you already have. The tests check that both files are there and are a GIF
    and a PNG; they do not look at the pictures, so look at them yourself.
 6. [ ] `README.md`: add `snippets/readme-row.md` to the table under "What is here", after the
-   last `views/` row, and replace its capitalized words with one sentence.
+   last view's row (`views/tree/` in Study Machine 0.1.0) and before the `views/index.js` row,
+   and replace its capitalized words with one sentence.
 7. [ ] `PROVENANCE.md`: add `snippets/provenance.md` after the last view's section. If any of
    the view is copied or ported from elsewhere, say so there, with the source and its license.
 8. [ ] `test/hygiene.test.js`: add `'__ID__'` to the list of view folders in the test "views
    keep the same rules as core".
 9. [ ] If your clone has `test/embed.test.js` (Study Machine 0.1.0 and later): it counts the
    views. Raise `assert.equal(list.length, 6)` by one, and change "six" in that test's name.
-10. [ ] Run the tests from the clone's top folder, and fix what fails:
+10. [ ] Only after reading the view's code (the tests run it in Node with your rights), run the
+    tests from the clone's top folder, and fix what fails:
 
     ```
     node --test test/*.test.js

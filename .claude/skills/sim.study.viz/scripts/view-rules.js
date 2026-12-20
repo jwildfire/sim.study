@@ -1,17 +1,19 @@
 // The static source rules a Study Machine view keeps.
 //
-// Carried from Study Machine (test/lib/view-rules.js on its make-a-view
-// branch, which holds that repository's own views to them), with only this
-// header and the import path below changed. The sim.study.viz helper
-// (playground.mjs, beside this file) holds a reader's new view to them. They
-// are as strict as, or stricter than, Study Machine's test/hygiene.test.js, so
-// a view that passes here also passes there.
+// The rules follow Study Machine's test/hygiene.test.js and go further: a view
+// that passes here also passes there. The sim.study.viz helper (playground.mjs,
+// beside this file) holds a reader's new view to them. The file is written to be
+// shared: Study Machine's own hygiene test could adopt it as it is (its views
+// would first need to rename a few local values, such as `open` and `parent`).
 //
-// These rules are a lint, not a sandbox: a determined author can write code
-// that no pattern catches. They keep honest code inside the contract. What
-// keeps a reader's computer safe is that the helper never runs a view's code
-// at all; a view runs only in the browser page, under its content security
-// policy, served from 127.0.0.1.
+// These rules are a lint, not a sandbox. They catch honest mistakes and the
+// plain ways out of the contract; a determined author can still write code that
+// no pattern catches (a property name built from pieces of strings, say). The
+// page's content security policy stops network calls to other hosts, but it does
+// not stop a page from navigating itself away, or from opening a WebRTC
+// connection. And running Study Machine's tests (node --test) runs a view in
+// Node with the full rights of whoever runs them. So read a view's code before
+// you serve it, run tests on it or merge it.
 
 import { stripComments } from './source.js';
 
@@ -24,7 +26,12 @@ export const FORBIDDEN = Object.freeze([
   [/sendBeacon/, 'sendBeacon'],
   [/localStorage|sessionStorage|indexedDB/, 'storage'],
   [/\.cookie\b/, 'cookies'],
-  [/\beval\s*\(/, 'eval'],
+  [/\beval\b/, 'eval'],
+  [/\b(?:getOwnPropertyDescriptors?|getPrototypeOf|setPrototypeOf|__proto__|defineProperty|defineProperties|__(?:define|lookup)(?:Getter|Setter)__)\b/, 'prototype reach'],
+  [/\b(?:webkit|moz)?RTCPeerConnection\b/, 'WebRTC'],
+  [/\b(?:Shared|Service)?Worker\b|\bserviceWorker\b|\bimportScripts\b|\bWorklet\b|\baudioWorklet\b/, 'worker'],
+  [/\.\s*(?:location|opener|frames)\b|\.\s*(?:open|click)\s*\(|\[\s*(['"`])(?:location|opener|frames|open|click|parent|top|eval)\1\s*\]/, 'navigation'],
+  [/\b(?:createElement|createElementNS|h|svg)\s*\(\s*(?:[\w$.]+\s*,\s*)?(['"`])\s*(?:script|iframe|frame|frameset|link|meta|object|embed|base|form|portal|fencedframe|a|area)\s*\1/i, 'element kind'],
   [/new\s+Function\b/, 'new Function'],
   [/\bimport\s*\(/, 'dynamic import'],
   [/set(?:Timeout|Interval)\s*\(\s*['"`]/, 'string timer'],
@@ -52,6 +59,8 @@ export const FORBIDDEN_CODE = Object.freeze([
   [/\bgetBuiltinModule\b/, 'getBuiltinModule'],
   [/(?<![.\w$])Reflect\b/, 'Reflect'],
   [/(?<![.\w$])(?:process|require|module|exports|Buffer|__dirname|__filename|Deno|Bun)\b/, 'Node global'],
+  [/\\/, 'backslash'],
+  [/[^\x00-\x7e]/, 'non-ASCII code'],
 ]);
 
 /** Rules of FORBIDDEN and FORBIDDEN_CODE the host page is excused from. */
@@ -71,6 +80,55 @@ export const GLOBAL_REACH = Object.freeze([
  */
 const SHADOWABLE = Object.freeze(['self', 'top']);
 
+/**
+ * Globals that move or open the page, or reach other windows, as identifiers
+ * (not after a dot, not an object key). `location` and a call `open(...)` are
+ * refused always. `open`, `opener`, `parent` and `frames` are common names for a
+ * file's own values (open sites, a parent event): a file that binds the name
+ * itself (with const, let or var, as a parameter or in a destructuring) uses it
+ * for its own value, and is not flagged for it.
+ */
+const PAGE_GLOBALS = Object.freeze(['open', 'opener', 'parent', 'frames']);
+
+/** True when a file binds `name` itself: a declaration, a destructuring or a parameter. */
+function bindsName(bare, name) {
+  const word = `(?<![.\\w$])${name}\\b`;
+  return (
+    new RegExp(`\\b(?:const|let|var)\\s+${name}\\b`).test(bare) ||
+    new RegExp(`\\b(?:const|let|var)\\s*[{[][^;=]*?${word}`).test(bare) ||
+    new RegExp(`${word}\\s*=>`).test(bare) ||
+    Array.from(bare.matchAll(/\(([^()]*)\)\s*(?:=>|\{)/g)).some((m) => new RegExp(word).test(m[1]))
+  );
+}
+
+/** True when the name at `i` is an object key or shorthand method: after `{` or `,` and before `:`. */
+function isKey(bare, i, name) {
+  return /[{,]\s*$/.test(bare.slice(Math.max(0, i - 200), i)) && /^\s*:(?!:)/.test(bare.slice(i + name.length));
+}
+
+/**
+ * Offsets of a slash the scanner could read differently from JavaScript: after
+ * `}`, after `++` or `--`, after a string or template, after a word the scanner
+ * takes as a keyword (`of`, or `x.in`), and after the `)` of an if, for, while
+ * or with. Each one is refused, so the code and the checks agree.
+ */
+function ambiguousSlashes(bare) {
+  const out = [];
+  const words = 'return|typeof|instanceof|in|of|new|delete|void|throw|case|do|else|yield|await';
+  const simple = new RegExp(`\\}\\s*\\/|(?:\\+\\+|--)\\s*\\/|['"\`]\\s*\\/|\\.\\s*(?:${words})\\s*\\/|(?<![.\\w$])of\\s*\\/`, 'g');
+  for (const m of bare.matchAll(simple)) out.push(m.index);
+  for (const m of bare.matchAll(/(?<![.\w$])(?:if|for|while|with)\s*\(/g)) {
+    let depth = 0;
+    let j = m.index + m[0].length - 1;
+    for (; j < bare.length; j++) {
+      if (bare[j] === '(') depth += 1;
+      else if (bare[j] === ')' && --depth === 0) break;
+    }
+    if (/^\s*\//.test(bare.slice(j + 1))) out.push(m.index);
+  }
+  return out;
+}
+
 /** Why each rule exists, in a sentence a reader can act on. */
 export const RULE_REASONS = Object.freeze({
   fetch: 'views make no network calls; the host hands the study in',
@@ -80,7 +138,17 @@ export const RULE_REASONS = Object.freeze({
   sendBeacon: 'views make no network calls',
   storage: 'views keep no storage',
   cookies: 'views touch no cookies',
-  eval: 'no code from strings',
+  eval: 'no code from strings: eval is refused in any form, called or not',
+  'prototype reach': 'no reaching prototypes or property descriptors (getPrototypeOf, getOwnPropertyDescriptor, __proto__, defineProperty)',
+  WebRTC: 'views make no network calls, and the page policy does not stop WebRTC',
+  worker: 'a view starts no workers and loads no other scripts',
+  navigation: 'a view never moves, opens or reaches another window: no location, open(...), .open(...), .click(), opener, parent or frames (a value of your own by one of these names must be declared in the file)',
+  'element kind': 'a view makes no script, frame, link, meta, object, embed, base, form, a or area elements',
+  backslash: 'no backslash outside strings, templates and regular expressions (no escaped names)',
+  'non-ASCII code': 'code outside strings and comments is plain ASCII; put other characters in strings',
+  'line break': 'end lines with \\n (or \\r\\n) only: no lone carriage return, no U+2028 or U+2029',
+  hashbang: 'a view module starts with no #! line',
+  'ambiguous slash': 'wrap the regular expression or the division in parentheses here, so the checks read the code as JavaScript does',
   'new Function': 'no code from strings',
   Function: 'no code from strings: Function, with or without new, is refused',
   'constructor access': 'no reaching Function through .constructor',
@@ -140,7 +208,12 @@ function shadowableHits(bare) {
   const out = [];
   for (const name of SHADOWABLE) {
     if (new RegExp(`\\b(?:const|let|var)\\s+${name}\\b`).test(bare)) continue;
-    for (const i of offsets(new RegExp(`(?<![.\\w$])${name}\\b(?!\\s*:)`), bare)) out.push([name, i]);
+    for (const i of offsets(new RegExp(`(?<![.\\w$])${name}\\b`), bare)) if (!isKey(bare, i, name)) out.push([name, i]);
+  }
+  for (const i of offsets(/(?<![.\w$])location\b|(?<![.\w$])open\s*\(/, bare)) if (!isKey(bare, i, 'location')) out.push(['navigation', i]);
+  for (const name of PAGE_GLOBALS) {
+    if (bindsName(bare, name)) continue;
+    for (const i of offsets(new RegExp(`(?<![.\\w$])${name}\\b`), bare)) if (!isKey(bare, i, name)) out.push(['navigation', i]);
   }
   return out;
 }
@@ -150,6 +223,9 @@ function hits(src, hostPage) {
   const code = stripComments(src);
   const bare = stripComments(src, { strings: 'blank' });
   const out = [];
+  // JavaScript ends a // comment at these too; the scanner only at \n
+  for (const i of offsets(/\r(?!\n)|[\u2028\u2029]/, src)) out.push(['line break', i]);
+  if (src.startsWith('#!')) out.push(['hashbang', 0]);
   for (const [pattern, rule] of FORBIDDEN) {
     if (hostPage && HOST_PAGE_EXCUSED.has(rule)) continue;
     for (const i of offsets(pattern, code)) out.push([rule, i]);
@@ -161,6 +237,7 @@ function hits(src, hostPage) {
   if (!hostPage) {
     for (const [pattern, rule] of GLOBAL_REACH) for (const i of offsets(pattern, bare)) out.push([rule, i]);
     out.push(...shadowableHits(bare));
+    for (const i of ambiguousSlashes(bare)) out.push(['ambiguous slash', i]);
   }
   return { out, bare };
 }
