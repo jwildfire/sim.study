@@ -666,10 +666,11 @@ function needPlayground(cwd, repo) {
  * Refuse an id Study Machine could not take: it must be lower-case letters in
  * words joined by single dashes (no digits), and its camel-case form, the name
  * views/index.js imports it as, must be neither a reserved word nor a name
- * views/index.js already declares. (One of Study Machine's own ids is left to
+ * views/index.js already declares, nor a name the source rules refuse there
+ * (globalThis, localStorage, top). (One of Study Machine's own ids is left to
  * the caller, which refuses it in its own words.)
  */
-function needId(id, repo) {
+async function needId(id, repo) {
   if (typeof id !== 'string' || !ID_PATTERN.test(id)) {
     throw new Error('a view id is lower-case letters, in words joined by single dashes (ae-heat-map): no digits, and no dash at either end or two in a row');
   }
@@ -677,6 +678,13 @@ function needId(id, repo) {
   if (RESERVED.has(name)) throw new Error(`${id} cannot be a view id: views/index.js would import it as ${name}, a reserved word in JavaScript; pick another id`);
   const builtIn = repo && builtInViews(repo).some((b) => b.folder === id); // its callers say so in their own words
   if (repo && !builtIn && registryNames(repo).has(name)) throw new Error(`${id} cannot be a view id: views/index.js would import it as ${name}, a name it already declares; pick another id`);
+  // the import line itself must keep the source rules, which views/index.js is held to as well
+  if (repo) {
+    const rules = await repoModule(repo, 'rules');
+    const line = `import * as ${name} from './x/index.js';\nexport const VIEWS = [${name}];\n`;
+    const broken = rules.problemsIn(line);
+    if (broken.length) throw new Error(`${id} cannot be a view id: views/index.js would import it as ${name}, which the source rules refuse (${broken.join(', ')}); pick another id`);
+  }
 }
 
 /**
@@ -687,7 +695,7 @@ function needId(id, repo) {
  */
 export async function addView({ cwd = process.cwd(), repo = REPO_ROOT, id, log = () => {} }) {
   const root = needPlayground(cwd, repo);
-  needId(id, repo);
+  await needId(id, repo);
   if (builtInViews(repo).some((b) => b.folder === id)) throw new Error(`${id} is one of Study Machine's own views; pick another id`);
   const index = safePath(root, `views/${id}/index.js`);
   if (!existsSync(index)) throw new Error(`views/${id}/index.js is not there yet`);
@@ -918,7 +926,7 @@ function metaOf(src) {
  */
 export async function checkPlaygroundView({ cwd = process.cwd(), repo = REPO_ROOT, id }) {
   const root = needPlayground(cwd, repo);
-  needId(id, repo);
+  await needId(id, repo);
   const rules = await repoModule(repo, 'rules');
   const coreNames = new Set([...vendorCore(repo).keys()].filter((n) => n.endsWith('.js')));
   const rel = `views/${id}`;
@@ -945,9 +953,12 @@ export async function checkPlaygroundView({ cwd = process.cwd(), repo = REPO_ROO
         for (const p of rules.locateProblems(src)) problems.push({ file, ...p });
       } catch (err) {
         scanned = false;
-        problems.push({ file, line: 0, rule: 'unreadable', why: `the source could not be scanned (${err.message}); close every string, comment and template` });
+        problems.push({ file, ...rules.scanFailure(err, src) });
       }
       if (!scanned) continue;
+      for (const gap of rules.standInGaps(src)) {
+        warnings.push({ file, line: gap.line, rule: 'stand-in document', why: `Study Machine's tests run mount, setDay, follow and destroy on a stand-in document without ${gap.name}; on that path use appendChild, insertBefore, removeChild (if (node.parentNode) node.parentNode.removeChild(node)), setAttribute and getAttribute (classes go in the class attribute)` });
+      }
       for (const imp of rules.importsOf(src)) {
         const own = /^\.\/[a-z-]+(?:\/[a-z-]+)?\.js$/.test(imp.path);
         const core = /^\.\.\/\.\.\/core\/([a-z-]+\.js)$/.exec(imp.path);
@@ -1031,7 +1042,7 @@ function fill(name, values) {
  */
 export async function contributeView({ cwd = process.cwd(), repo = REPO_ROOT, id, log = () => {} }) {
   const root = needPlayground(cwd, repo);
-  needId(id, repo);
+  await needId(id, repo);
   const result = await checkPlaygroundView({ cwd, repo, id });
   if (!result.ok) throw new Error(`views/${id}/ does not pass check yet (${result.problems.length} problem(s)); run: check ${id}`);
   const src = readFileSync(safePath(root, `views/${id}/index.js`), 'utf8');
@@ -1105,6 +1116,27 @@ const TYPES = {
   '.ico': 'image/x-icon',
 };
 
+/**
+ * The view folders the server answers for: Study Machine's own, as the
+ * playground's views/index.js lists them, and the reader's registered views.
+ * Read on every request, so a view registered while the server runs is served.
+ */
+function servedViewFolders(root) {
+  const out = new Set();
+  try {
+    const src = readFileSync(safePath(root, 'views/index.js'), 'utf8');
+    for (const m of src.matchAll(/^import \* as \w+ from '\.\/([a-z-]+)\/index\.js';$/gm)) out.add(m[1]);
+  } catch {
+    // no registry: no built-in views
+  }
+  try {
+    for (const v of readRecord(root)?.views || []) out.add(v.id);
+  } catch {
+    // no record: no views of the reader's
+  }
+  return out;
+}
+
 /** The files of the playground's top folder the server answers for. */
 const TOP_FILES = new Set(['index.html', 'README.md', 'DATA.md', 'LICENSE', 'NOTICE', 'PROVENANCE.md']);
 /** The folders whose files init copies and check compares with their sources. */
@@ -1112,7 +1144,8 @@ const COPIED_FOLDERS = new Set(['core', 'adapter', 'host', 'examples']);
 
 /**
  * Whether the server answers for a file: the top folder's own files; in views/
- * only .js, .css, .md and .txt; in study/ and data/ only .json, .md and files
+ * only .js, .css, .md and .txt, in views/index.js and the folders of
+ * {@link servedViewFolders}; in study/ and data/ only .json, .md and files
  * with no extension; anything in the folders init copies; nothing in
  * contribute/ or anywhere else.
  */
@@ -1120,7 +1153,7 @@ function servable(root, file) {
   const parts = relative(root, file).split(sep);
   const ext = extname(file).toLowerCase();
   if (parts.length === 1) return TOP_FILES.has(parts[0]);
-  if (parts[0] === 'views') return VIEW_TYPES.includes(ext);
+  if (parts[0] === 'views') return VIEW_TYPES.includes(ext) && (parts.length === 2 ? parts[1] === 'index.js' : servedViewFolders(root).has(parts[1]));
   if (parts[0] === 'study' || parts[0] === 'data') return ['.json', '.md', ''].includes(ext);
   return COPIED_FOLDERS.has(parts[0]);
 }

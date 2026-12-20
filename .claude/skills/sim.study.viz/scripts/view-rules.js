@@ -30,7 +30,8 @@ export const FORBIDDEN = Object.freeze([
   [/\b(?:getOwnPropertyDescriptors?|getPrototypeOf|setPrototypeOf|__proto__|defineProperty|defineProperties|__(?:define|lookup)(?:Getter|Setter)__)\b/, 'prototype reach'],
   [/\b(?:webkit|moz)?RTCPeerConnection\b/, 'WebRTC'],
   [/\b(?:Shared|Service)?Worker\b|\bserviceWorker\b|\bimportScripts\b|\bWorklet\b|\baudioWorklet\b/, 'worker'],
-  [/\.\s*(?:location|opener|frames)\b|\.\s*(?:open|click)\s*\(|\[\s*(['"`])(?:location|opener|frames|open|click|parent|top|eval)\1\s*\]/, 'navigation'],
+  [/\.\s*(?:location|opener|frames)\b|\[\s*(['"`])(?:location|opener|frames|parent|top)\1\s*\]/, 'page property'],
+  [/\.\s*(?:open|click)\s*\(|\[\s*(['"`])(?:open|click)\1\s*\]/, 'page call'],
   [/\b(?:createElement|createElementNS|h|svg)\s*\(\s*(?:[\w$.]+\s*,\s*)?(['"`])\s*(?:script|iframe|frame|frameset|link|meta|object|embed|base|form|portal|fencedframe|a|area)\s*\1/i, 'element kind'],
   [/new\s+Function\b/, 'new Function'],
   [/\bimport\s*\(/, 'dynamic import'],
@@ -53,6 +54,10 @@ export const FORBIDDEN = Object.freeze([
 export const FORBIDDEN_CODE = Object.freeze([
   [/(?<![.\w$])Function\b/, 'Function'],
   [/\.\s*constructor\b|\bconstructor\s*\[/, 'constructor access'],
+  // `constructor` as a name anywhere (a destructuring key or shorthand, say), except a class's constructor(...) definition
+  [/(?<![.\w$])constructor\b(?!\s*\()/, 'constructor access'],
+  // a quoted name inside import or export braces, as in: import { "a" as b } ...
+  [/\b(?:import|export)\s*(?:[\w$]+\s*,\s*)?\{[^}]*['"`]/, 'string import name'],
   [/\bimport\s*\.\s*meta\b/, 'import.meta'],
   [/\bimport\s*['"`]/, 'side-effect import'],
   [/\b(?:from|import)\s*`/, 'template-literal specifier'],
@@ -75,8 +80,9 @@ export const GLOBAL_REACH = Object.freeze([
 
 /**
  * The globals `self` and `top`, as identifiers: not after a dot, not an
- * object key (`top: 10`). A file that declares its own `top` or `self` with
- * const, let or var uses that name for its own value, and is not flagged.
+ * object key (`top: 10`). A file that binds its own `top` or `self` (with
+ * const, let or var, as a parameter or in a destructuring) uses that name for
+ * its own value, and is not flagged.
  */
 const SHADOWABLE = Object.freeze(['self', 'top']);
 
@@ -109,13 +115,17 @@ function isKey(bare, i, name) {
 /**
  * Offsets of a slash the scanner could read differently from JavaScript: after
  * `}`, after `++` or `--`, after a string or template, after a word the scanner
- * takes as a keyword (`of`, or `x.in`), and after the `)` of an if, for, while
- * or with. Each one is refused, so the code and the checks agree.
+ * takes as a keyword (`of`, or `x.in`), after `default` or `extends`, after a
+ * private name (`this.#in`), and after the `)` of an if, for, while or with.
+ * Each one is refused, so the code and the checks agree.
  */
 function ambiguousSlashes(bare) {
   const out = [];
   const words = 'return|typeof|instanceof|in|of|new|delete|void|throw|case|do|else|yield|await';
-  const simple = new RegExp(`\\}\\s*\\/|(?:\\+\\+|--)\\s*\\/|['"\`]\\s*\\/|\\.\\s*(?:${words})\\s*\\/|(?<![.\\w$])of\\s*\\/`, 'g');
+  const simple = new RegExp(
+    `\\}\\s*\\/|(?:\\+\\+|--)\\s*\\/|['"\`]\\s*\\/|\\.\\s*(?:${words})\\s*\\/|(?<![.\\w$])(?:of|default|extends)\\s*\\/|#[\\w$]+\\s*\\/`,
+    'g',
+  );
   for (const m of bare.matchAll(simple)) out.push(m.index);
   for (const m of bare.matchAll(/(?<![.\w$])(?:if|for|while|with)\s*\(/g)) {
     let depth = 0;
@@ -142,7 +152,10 @@ export const RULE_REASONS = Object.freeze({
   'prototype reach': 'no reaching prototypes or property descriptors (getPrototypeOf, getOwnPropertyDescriptor, __proto__, defineProperty)',
   WebRTC: 'views make no network calls, and the page policy does not stop WebRTC',
   worker: 'a view starts no workers and loads no other scripts',
-  navigation: 'a view never moves, opens or reaches another window: no location, open(...), .open(...), .click(), opener, parent or frames (a value of your own by one of these names must be declared in the file)',
+  navigation: 'a view never moves, opens or reaches another window: no location or open(...), and no global opener, parent or frames (a value of your own named open, opener, parent or frames must be declared in the file: const, let, a parameter or a destructuring)',
+  'page property': 'no property may be named location, opener or frames, not even your own: rename it (sprite.cells, site.place)',
+  'page call': 'a view never opens a window or clicks for the reader: no .open(...) or .click()',
+  'string import name': 'import and export names are plain names, never quoted: import { a as b } from \'./a.js\'',
   'element kind': 'a view makes no script, frame, link, meta, object, embed, base, form, a or area elements',
   backslash: 'no backslash outside strings, templates and regular expressions (no escaped names)',
   'non-ASCII code': 'code outside strings and comments is plain ASCII; put other characters in strings',
@@ -151,7 +164,7 @@ export const RULE_REASONS = Object.freeze({
   'ambiguous slash': 'wrap the regular expression or the division in parentheses here, so the checks read the code as JavaScript does',
   'new Function': 'no code from strings',
   Function: 'no code from strings: Function, with or without new, is refused',
-  'constructor access': 'no reaching Function through .constructor',
+  'constructor access': 'no reaching Function through constructor: no .constructor, and no constructor in a destructuring (only a class may define constructor(...))',
   'dynamic import': 'imports are fixed paths, written at the top of the file',
   'import.meta': 'a view needs nothing from import.meta',
   'side-effect import': 'every import names what it takes: import { a } from \'./a.js\'',
@@ -188,7 +201,7 @@ export const CORE_IMPORT = /^\.\/[a-z-]+\.js$/;
  * code with strings blanked (so text in strings is not read as code), with any
  * whitespace or none before the quote.
  */
-const IMPORT_STATEMENT = /\b(?:import|export)\b[^;'"`]*?\bfrom\s*(['"`])|\bimport\s*(['"`])/g;
+const IMPORT_STATEMENT = /\b(?:import|export)\b[^;]*?\bfrom\s*(['"`])|\bimport\s*(['"`])/g;
 
 /** The 1-based line of a character offset. */
 function lineAt(text, index) {
@@ -207,7 +220,7 @@ function offsets(pattern, text) {
 function shadowableHits(bare) {
   const out = [];
   for (const name of SHADOWABLE) {
-    if (new RegExp(`\\b(?:const|let|var)\\s+${name}\\b`).test(bare)) continue;
+    if (bindsName(bare, name)) continue;
     for (const i of offsets(new RegExp(`(?<![.\\w$])${name}\\b`), bare)) if (!isKey(bare, i, name)) out.push([name, i]);
   }
   for (const i of offsets(/(?<![.\w$])location\b|(?<![.\w$])open\s*\(/, bare)) if (!isKey(bare, i, 'location')) out.push(['navigation', i]);
@@ -245,6 +258,55 @@ function hits(src, hostPage) {
 /** The problems one source file has under the rules for core and views. */
 export function problemsIn(src, { hostPage = false } = {}) {
   return [...new Set(hits(src, hostPage).out.map(([rule]) => rule))];
+}
+
+/**
+ * A problem for a source the scanner could not read, with its line. A regular
+ * expression the scanner could not close is nearly always a division it took
+ * for one (after `}`, `++` or a string): that is reported as an ambiguous slash.
+ *
+ * @param {Error} err  What stripComments threw.
+ * @param {string} src
+ * @returns {{rule: string, line: number, why: string}}
+ */
+export function scanFailure(err, src) {
+  const at = /\bat (\d+)/.exec(String(err && err.message));
+  const line = at ? lineAt(src, Math.min(Number(at[1]), src.length)) : 0;
+  if (/unterminated regex/.test(String(err && err.message))) {
+    return { rule: 'ambiguous slash', line, why: `${RULE_REASONS['ambiguous slash']} (the scanner read this slash as the start of a regular expression that never closes)` };
+  }
+  return { rule: 'unreadable', line, why: `the source could not be scanned (${err && err.message}); close every string, comment and template, and wrap a division after }, ++, -- or a string in parentheses` };
+}
+
+/**
+ * Names Study Machine's stand-in document (test/helpers/fake-dom.js) does not
+ * have. Its tests mount a view, set days, follow and destroy on it, so a view
+ * that calls these on that path works in the browser and fails there. It has
+ * appendChild, insertBefore, removeChild, firstChild, childNodes, parentNode,
+ * textContent, setAttribute, getAttribute, hasAttribute, removeAttribute,
+ * style.setProperty, addEventListener, removeEventListener and
+ * getBoundingClientRect.
+ */
+export const STAND_IN_MISSING = Object.freeze([
+  [/\.\s*(remove|append|prepend|replaceChildren|replaceWith|before|after|closest|contains|matches|cloneNode|querySelector|querySelectorAll|getElementsByClassName|getElementsByTagName)\s*\(/, 'call'],
+  [/\.\s*(classList|dataset|lastChild|nextSibling|previousSibling|firstElementChild|lastElementChild|nextElementSibling|previousElementSibling|parentElement|className|innerText)\b/, 'property'],
+]);
+
+/**
+ * Uses of what the stand-in document lacks, with their lines, read with
+ * comments removed and strings blanked. A warning, not a rule: the call may be
+ * off the path the tests run.
+ *
+ * @param {string} src
+ * @returns {Array<{name: string, line: number}>}
+ */
+export function standInGaps(src) {
+  const bare = stripComments(src, { strings: 'blank' });
+  const out = [];
+  for (const [pattern] of STAND_IN_MISSING) {
+    for (const m of bare.matchAll(new RegExp(pattern.source, 'g'))) out.push({ name: m[1], line: lineAt(bare, m.index) });
+  }
+  return out.sort((a, b) => a.line - b.line);
 }
 
 /**

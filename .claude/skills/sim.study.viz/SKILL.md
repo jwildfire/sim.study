@@ -172,7 +172,8 @@ export function mount(el, study, options = {}) {
   const { h, svg } = createDom(doc);
   const emitter = createEmitter();
   const stage = options.stage || createStage(el, { pixel: false });
-  // build the elements once here, append them to stage.root
+  const layer = h('div', { class: 'sm-my-view-layer' });
+  stage.root.appendChild(layer);                 // build the rest once here, inside layer
   let day = replay.clampDay(options.day ?? 0);
   let followId = null;
   let destroyed = false;
@@ -183,7 +184,13 @@ export function mount(el, study, options = {}) {
     setDay(d) { if (destroyed) return; day = replay.clampDay(d); render(); },
     follow(id) { if (destroyed) return; followId = id ?? null; render(); },
     on(type, fn) { return emitter.on(type, fn); },
-    destroy() { if (destroyed) return; destroyed = true; emitter.clear(); /* remove listeners and your layer */ if (!options.stage) stage.destroy(); },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      emitter.clear();                           // and remove your listeners
+      if (layer.parentNode) layer.parentNode.removeChild(layer);
+      if (!options.stage) stage.destroy();
+    },
   };
 }
 ```
@@ -194,6 +201,16 @@ How the example lays itself out, which works for most views:
   in your CSS as `position: absolute; left: 0; top: 0; width: 960px; height: 600px`. Inside it, an
   SVG made with `svg('svg', { viewBox: '0 0 960 600', width: '960', height: '600' })`. Draw in
   those units; the stage scales the box to the page. Remove the layer in `destroy`.
+- Study Machine's tests run `mount`, `setDay`, `follow` and `destroy` on a stand-in document
+  (its `test/helpers/fake-dom.js`). On that path use only what it has: `appendChild`,
+  `insertBefore`, `removeChild`, `firstChild`, `childNodes`, `parentNode`, `textContent`,
+  `setAttribute`, `getAttribute`, `hasAttribute`, `removeAttribute`, `style.setProperty`,
+  `addEventListener`, `removeEventListener` and `getBoundingClientRect` (plus `h`, `svg`,
+  `clear` and `toggleClass` from `core/dom.js`, which use only those). Not `remove()`,
+  `append()`, `replaceChildren()`, `classList`, `closest()`, `contains()` or `querySelector`:
+  they work in the browser and fail there. Remove a node with
+  `if (node.parentNode) node.parentNode.removeChild(node)`; set classes with `toggleClass` or the
+  `class` attribute. `check` warns where it sees them.
 - Too many items for one screen (more than about 60 rows, say): use a grid of small panels, or
   show the first ones and say on the stage how many are left out. Never draw rows thinner than
   about 6 units.
@@ -214,20 +231,25 @@ sandbox: keep to them plainly rather than working around them.
   `sendBeacon`, `RTCPeerConnection`, `localStorage`, `sessionStorage`, `indexedDB` or cookies.
 - Never move or open the page: no `location`, `open(...)`, `.open(...)`, `.click()`, `opener`,
   `parent` or `frames` (a value of your own named `open` or `parent` must be declared in the
-  file), and no workers (`Worker`, `SharedWorker`, `serviceWorker`, `importScripts`).
+  file), and no workers (`Worker`, `SharedWorker`, `serviceWorker`, `importScripts`). No
+  property may be named `location`, `opener` or `frames`, not even your own: rename it
+  (`sprite.cells`, `site.place`), since no declaration can excuse a property.
 - Make only drawing elements: no `script`, `iframe`, `frame`, `link`, `meta`, `object`, `embed`,
   `base`, `form`, `a` or `area` elements.
 - No code from strings: no `eval` in any form (not even `const run = eval`), no `Function` (with or
-  without `new`), no `.constructor` chains, no string timers, and no prototype reach
+  without `new`), no `constructor` at all (no `.constructor`, no `{ constructor }` destructuring;
+  only a class may define `constructor(...)`), no string timers, and no prototype reach
   (`getPrototypeOf`, `setPrototypeOf`, `getOwnPropertyDescriptor`, `__proto__`, `defineProperty`).
 - Plain source: no backslash outside strings, templates and regular expressions; ASCII only
   outside strings and comments; lines end with `\n`; no `#!` line. Where a `/` follows `}`, `++`,
-  a string or the `)` of an `if`, wrap the expression in parentheses (`check` says where).
+  `--`, a string, `default`, `extends`, a private name (`this.#n`) or the `)` of an `if`, wrap
+  the expression in parentheses (`check` says where).
 - Imports only at the top, each `import { a } from './a.js'`: from a `.js` file in your own
   folder (one subfolder at most), or, from `index.js`'s folder, `../../core/<module>.js` for the
   core modules by exact name (`contract`, `dom`, `emitter`, `follow-panel`, `index`, `palette`,
   `replay`, `stage`, `study`). No `import(...)`, no bare `import '...'`, no `import.meta`, no
-  template-literal paths.
+  template-literal paths, no quoted names (`import { "a" as b }`). The server serves only
+  Study Machine's view folders and your registered ones.
 - Do not edit or add files in `core/`: `check` fails when `core/` differs from
   `vendor/study.machine/core/`.
 - No Node or reflection: no `process`, `require`, `module`, `Buffer`, `getBuiltinModule`,
@@ -235,8 +257,8 @@ sandbox: keep to them plainly rather than working around them.
 - No HTML strings: no `innerHTML`, `outerHTML`, `insertAdjacentHTML` or `document.write`.
   Make elements with `h(...)` and `svg(...)`; text from data goes in as text.
 - Touch only `el` and what you made: no global `document`, `window`, `globalThis`, `self` or
-  `top` (name your own values something else), no document-level queries (`doc.querySelector`,
-  `doc.body`). Get the window, if you need it, as `doc.defaultView`, and check it is there.
+  `top` (a value of your own named `top` must be declared in the file), no document-level
+  queries (`doc.querySelector`, `doc.body`). Get the window, if you need it, as `doc.defaultView`, and check it is there.
 - No element ids and no `style` attributes: a view may be mounted twice on one page. Use classes,
   and `el.style.setProperty(...)` or the `style: { ... }` object of `h`/`svg`.
 - `index.js` exports `meta` with its `id` written literally as the folder's name, and `mount`.
