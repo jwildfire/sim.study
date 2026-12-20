@@ -19,14 +19,14 @@ study.machine's six views now open inside Sim Study, each at its own address. Si
 
 ## Network and storage
 
-- One new request, to this page's own site: sim.data's study file (5.8 MB), the first time a view opens. No new site, font, tracker or storage. The page still has no content security policy, as before; the views would need nothing beyond `script-src 'self'; style-src 'self'; connect-src 'self'`.
+- New requests, all to this page's own site: on every page load, `views.js` and the study.machine modules it imports (about 33 files, about 670 KB before compression), whether or not a view opens; the first time a view opens, its stylesheets and sim.data's study file (5.8 MB). No new site, font, tracker or storage. The page still has no content security policy, as before; the views would need nothing beyond `script-src 'self'; style-src 'self'; connect-src 'self'`.
 - The views do not open from a folder opened on disk (browsers do not run module scripts from files); the rest of the page does.
 
 ## Tests and provenance
 
 - `node test/vendor.mjs`: every copied file against its size and sha256.
 - `test/browser.mjs --offline` and with the network: each view in light and dark, at 1280 by 800 and 390 by 844, mounted, drawn, with no console error and no request outside the test server; the views' links, Back, reload, Close, Escape and Space; an unknown view; the made-up trial. The checks from 0.7.2 pass unchanged.
-- Not checked: real phones, Safari, Firefox, the `/dev/` copy on GitHub Pages, a light look for the views (they are dark in both schemes), and the views' own cards at 390 pixels wide.
+- Not checked: real phones, Safari, Firefox, the `/dev/` copy on GitHub Pages, a light look for the views (they are dark in both schemes), the views' own cards at 390 pixels wide, and what the added modules cost a page load that never opens a view.
 
 # sim.study v0.7.2
 

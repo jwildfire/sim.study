@@ -9,8 +9,9 @@
 // not match the commit's (so a copy that differs by one byte is refused here, before it is listed).
 //
 // study.machine's tag and commit stay "to be filled after the tag exists on GitHub": a commit id changes when
-// the branch is pushed and merged, so the tree id (which does not change) is what ties the copy to the source
-// until then. Once the tag exists, run again with the tagged commit and --tagged to fill them in. sim.data's tag
+// the branch is pushed and merged. The tree id is the commit's root tree, so it covers study.machine's tests, README
+// and package.json too: it survives a push unchanged, but a rebase or merge that touches any file changes it even when
+// no copied file changed. What ties the copy to its source is each file's blob id and sha256. Once the tag exists, run again with the tagged commit and --tagged to fill them in. sim.data's tag
 // already exists, so its entries carry the tag's commit.
 //
 // The clone paths are read, never written into the file. Entries for other vendored files are kept as they

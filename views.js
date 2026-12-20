@@ -8,8 +8,9 @@
    views need a study with an event log (every record says which event wrote it); the CDISC pilot study on the main
    page, and the made-up trial, carry none, so the views do not draw them. The panel says so.
 
-   The one request it makes: vendor/sim.data/prebuilt.json, from this page's own site, the first time a view opens.
-   Nothing is stored in the browser. A view address is bare (#tree-view), so it never matches the page's own
+   What it loads, all from this page's own site: this file and the study.machine modules it imports, on every page
+   load; the view's stylesheets and vendor/sim.data/prebuilt.json the first time a view opens. Nothing is stored in
+   the browser. A view address is bare (#tree-view), so it never matches the page's own
    settings (study=, seed=, scenario=, about=, #training), and they never match it. */
 
 import { VIEW_IDS, listViews, mountView } from './vendor/study.machine/views/index.js';

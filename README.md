@@ -115,8 +115,10 @@ and its own clock: Play, a slider for the study day and the day itself.
 - **Calling, not copying.** The views are study.machine's own files, copied unchanged into `vendor/study.machine/`;
   the study is sim.data's built file, copied unchanged into `vendor/sim.data/`. `views.js` opens the panel, links the
   view's stylesheets, hands it the study and moves its clock. It draws nothing of a view itself.
-- **One request.** The first time a view opens, `views.js` fetches `vendor/sim.data/prebuilt.json` (5.8 MB) from this
-  page's own site. Nothing else is fetched, nothing is stored.
+- **Requests, all to this page's own site.** Every page load now also loads `views.js` and the study.machine modules
+  it imports (about 33 files, about 670 KB before compression), whether or not a view opens. The first time a view
+  opens, `views.js` also fetches its stylesheets and `vendor/sim.data/prebuilt.json` (5.8 MB). Nothing goes to any
+  other site, nothing is stored.
 - A view address is bare: `#tree-view`, never with `seed=` or `scenario=`. The page's own addresses (`#study=made-up`,
   `#seed=42`, `#scenario=<id>`, `#training`, `#about=off`) work as before.
 - The views draw dark whatever the page's color scheme. They need the page served over http(s): a browser does not
