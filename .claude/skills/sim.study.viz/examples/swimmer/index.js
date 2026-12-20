@@ -296,8 +296,8 @@ export function mount(el, study, options = {}) {
     todayText.setAttribute('x', r1(Math.max(PLOT.left + 22, Math.min(PLOT.right - 22, x(day)))));
     todayText.textContent = `Day ${day}`;
     const atSite = siteId === null ? 0 : parts.filter((p) => p.lane.site === siteId).length;
-    subtitle.textContent = `Day ${day}: ${onStudy} of ${model.lanes.length} enrolled on study, ${shownAes} adverse events${siteId === null ? '' : `; site ${siteId} marked (${atSite} lanes)`}`;
-    status.textContent = `Day ${day}: ${onStudy} of ${model.lanes.length} enrolled participants on study, ${shownAes} adverse events so far.`;
+    subtitle.textContent = `Day ${day}: ${onStudy} of ${model.lanes.length} enrolled on study, ${shownAes} adverse events`;
+    status.textContent = `Day ${day}: ${onStudy} of ${model.lanes.length} enrolled participants on study, ${shownAes} adverse events so far.${siteId === null ? '' : ` Site ${siteId} is marked: ${atSite} lanes.`}`;
   }
 
   // --- what a person does: a click or Enter on a lane selects its participant

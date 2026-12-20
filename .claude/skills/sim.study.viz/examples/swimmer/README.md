@@ -20,7 +20,7 @@ What came of it:
 - `follow(id)` lights that participant's lane, shows their id beside it and dims the rest.
 - Clicking a lane, or pressing Enter on it, sends `select` with `{ kind: 'participant', id }`.
 - `select({ kind: 'site', id })`, which the host calls when a site is picked, tints the lanes of
-  that site's participants and names the site in the subtitle; `null` or any other target clears
+  that site's participants and names the site in the text screen readers read; `null` or any other target clears
   it. It never sends `select` back.
 
 Files:
