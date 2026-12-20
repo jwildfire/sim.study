@@ -1,20 +1,26 @@
 /* Sim Study: study.machine's views, each at its own address, #<id>-view (for example #tree-view).
 
-   The views are study.machine's own code, copied unchanged into vendor/study.machine/. This file only opens a
-   panel over the page, links the view's stylesheets, hands the view a study and moves its clock. It draws nothing
-   of a view itself.
+   The views are study.machine's own code, copied unchanged into vendor/study.machine/. This file and
+   views-stage.js only choose a view, link its stylesheets, hand it a study and move its clock. They draw nothing of a
+   view themselves.
 
-   Which study: sim.data's example study (DS-001, seed 1, simulated), copied unchanged into vendor/sim.data/. The
-   views need a study with an event log (every record says which event wrote it); the CDISC pilot study on the main
-   page, and the made-up trial, carry none, so the views do not draw them. The panel says so.
+   Where a view draws, and which study:
+   - A study that study.builder built (the CDISC pilot study, and every study on study.builder's list): in the left
+     stage, in the city's place, on the page's own clock (views-stage.js). The Views menu in the top bar switches
+     between the city and the six views; the choice is kept when another study opens.
+   - The made-up trial has no dated tables for the views to read. For it a view opens in a panel over the whole page,
+     on sim.data's example study (DS-001, seed 1, simulated, copied unchanged into vendor/sim.data/), on the panel's
+     own clock, and the panel says that this is an example study.
+   The address always names what is shown: #<id>-view for a view, no view address for the city, so it can be shared.
 
    What it loads, all from this page's own site: this file and the study.machine modules it imports, on every page
-   load; the view's stylesheets and vendor/sim.data/prebuilt.json the first time a view opens. Nothing is stored in
-   the browser. A view address is bare (#tree-view), so it never matches the page's own
+   load; a view's stylesheets the first time it is shown; vendor/sim.data/prebuilt.json only the first time the panel
+   opens. Nothing is stored in the browser. A view address is bare (#tree-view), so it never matches the page's own
    settings (study=, seed=, scenario=, about=, #training), and they never match it. */
 
 import { VIEW_IDS, listViews, mountView } from './vendor/study.machine/views/index.js';
 import { fromDatasimPrebuilt } from './vendor/study.machine/adapter/datasim.js';
+import { createStage } from './views-stage.js?v=0.8.0-stage';
 
 const VIEW_HASH = /^#([a-z][a-z-]*)-view$/;
 const STUDY_URL = new URL('vendor/sim.data/prebuilt.json?v=0.2.0', import.meta.url);
@@ -56,7 +62,7 @@ function studyLabel({ study, studyId }) {
   if (info.eventLog && info.eventLog.trimmed) cut.push('the event log keeps ' + info.eventLog.records + ' of ' + info.eventLog.rowsTotal + ' events');
   return 'Simulated example study from sim.data ' + info.version + ' (' + studyId + ', seed ' + info.seed + '): ' +
     study.sites.length + ' sites, ' + study.participants.length + ' participants, days 0 to ' + study.meta.endDay +
-    ' (' + study.meta.startDate + ' to ' + info.asOf + '). This is not the CDISC pilot study on the main page: these views need an event log that study does not carry. ' +
+    ' (' + study.meta.startDate + ' to ' + info.asOf + '). Nothing in it comes from the trial on the page. ' +
     (cut.length ? 'Trimmed in the file: ' + cut.join('; ') + '. ' : '') +
     'Nothing in it comes from a real study, site or person.';
 }
@@ -102,12 +108,13 @@ function buildPanel() {
   panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-labelledby', 'smvTitle');
   const title = el('h2', { id: 'smvTitle' });
   const label = el('p', { className: 'smv-label' });
+  const notice = el('p', { className: 'smv-notice', textContent: 'This is an example study, because the made-up trial cannot feed the views yet.' });
   const close = el('button', { className: 'smv-close', type: 'button', textContent: 'Close ✕', title: 'Back to the page (Escape)' });
   const share = el('input', { className: 'smv-share', type: 'text', readOnly: true, ariaLabel: 'Link to this view' });
   const copy = el('button', { className: 'smv-copy', type: 'button', textContent: 'Copy link' });
   const shareRow = el('div', { className: 'smv-sharerow' }, share, copy);
   const links = el('div', { className: 'smv-nav' });
-  const head = el('div', { className: 'smv-head bevel ss' }, el('div', { className: 'smv-top' }, title, close), label, links, shareRow);
+  const head = el('div', { className: 'smv-head bevel ss' }, el('div', { className: 'smv-top' }, title, close), notice, label, links, shareRow);
   host = el('div', { className: 'smv-stage' });
   const play = el('button', { className: 'smv-play', type: 'button', textContent: '▶ Play' });
   const range = el('input', { className: 'smv-day', type: 'range', min: 0, max: 0, value: 0, ariaLabel: 'Study day' });
@@ -115,7 +122,7 @@ function buildPanel() {
   const picked = el('span', { className: 'smv-picked', textContent: 'Click something in the view to pick it.' });
   const foot = el('div', { className: 'smv-foot bevel ss' }, play, range, readout, picked);
   panel.append(head, host, foot);
-  parts = { title, label, links, share, shareRow, copy, play, range, readout, picked, foot };
+  parts = { title, notice, label, links, share, shareRow, copy, play, range, readout, picked, foot };
 
   close.addEventListener('click', leave);
   copy.addEventListener('click', () => {
@@ -179,12 +186,12 @@ async function openView(id) {
   if (!v) {
     parts.title.textContent = 'No such view';
     parts.label.textContent = '';
-    parts.shareRow.hidden = true; parts.foot.hidden = true;
+    parts.shareRow.hidden = true; parts.foot.hidden = true; parts.notice.hidden = true;
     host.replaceChildren(el('p', { className: 'smv-msg', textContent: 'No view called ' + id + '. The views are: ' + views.map((x) => x.name + ' (#' + x.id + '-view)').join(', ') + '.' }));
     return;
   }
   parts.title.textContent = v.name + ' · study.machine';
-  parts.shareRow.hidden = false; parts.foot.hidden = false;
+  parts.shareRow.hidden = false; parts.foot.hidden = false; parts.notice.hidden = false;
   parts.share.value = shareUrl(id);
   parts.picked.textContent = 'Click something in the view to pick it.';
   if (!parts.label.textContent) parts.label.textContent = 'Simulated example study from sim.data: loading…';
@@ -215,7 +222,7 @@ function closeView() {
   if (panel) { panel.remove(); panel = null; host = null; parts = {}; }
   stilled.forEach((n) => { n.inert = false; });
   stilled = [];
-  const back = opener && opener.isConnected ? opener : document.getElementById('viewsLink');
+  const back = opener && opener.isConnected ? opener : document.getElementById('viewPick');
   opener = null;
   if (back && back.focus) back.focus({ preventScroll: true });
 }
@@ -224,13 +231,44 @@ function closeView() {
 function leave() {
   history.pushState(null, '', location.pathname + location.search);
   closeView();
+  syncPicker(null);
 }
 
-window.addEventListener('hashchange', () => {
+// ---- which view, where: the address decides ------------------------------------------------------------------
+const sim = window.__sim;
+const stage = createStage({ sim, wrap: document.getElementById('cityWrap'), ensureStyles, views, still, toCity: () => choose('city') });
+
+// The Views menu in the top bar: the city, then each view. It always shows what the address names.
+const picker = document.getElementById('viewPick');
+if (picker) {
+  views.forEach((v) => picker.append(el('option', { value: v.id, textContent: v.name })));
+  picker.addEventListener('change', () => choose(picker.value));
+}
+function syncPicker(id) { if (picker) picker.value = id && byId.has(id) ? id : 'city'; }
+
+/** Show the city ("city") or a view, and put it in the address, so the address is a link to what is shown. */
+function choose(id) {
+  if (id === 'city' || !byId.has(id)) { if (parseViewHash(location.hash)) history.pushState(null, '', location.pathname + location.search); route(); }
+  else if (location.hash !== '#' + id + '-view') location.hash = id + '-view'; // hashchange routes
+  else route();
+}
+
+/** Do what the address says, for the study on the page. Called on load, on hashchange and when a study opens. */
+function route() {
   const id = parseViewHash(location.hash);
-  if (id) openView(id);
-  else if (panel) closeView();
-});
+  syncPicker(id);
+  if (!id) { stage.hide(); if (panel) closeView(); return; }
+  if (!byId.has(id)) { stage.hide(); openView(id); return; }
+  const S = sim && sim.S;
+  if (!S) return; // the study is still opening; the page calls route again when it is open
+  if (S.kind === 'built') { if (panel) closeView(); if (stage.mounted !== id || stage.error) stage.show(id); }
+  else { stage.hide(); openView(id); }
+}
+
+window.addEventListener('hashchange', route);
+// A study opened on the page: a view that is up is taken down and drawn again for the new study (or, for the made-up
+// trial, opened in the panel).
+if (sim && sim.stage) sim.stage.study = () => { if (stage.on) stage.hide(); route(); };
 // A key pressed with nothing focused (the page body) while the panel is open does not reach the page behind it.
 window.addEventListener('keydown', (e) => {
   if (!panel || (e.target !== document.body && e.target !== document.documentElement)) return;
@@ -239,6 +277,7 @@ window.addEventListener('keydown', (e) => {
 }, true);
 
 window.SimStudy = window.SimStudy || {};
-window.SimStudy.views = { ids: VIEW_IDS, open: openView, close: closeView, get mounted() { return mountedId; } };
+// For the checks in test/browser.mjs: `mounted` is the view in the panel, `stage` the view in the city's place.
+window.SimStudy.views = { ids: VIEW_IDS, open: openView, close: closeView, choose, get mounted() { return mountedId; }, stage };
 
-{ const id = parseViewHash(location.hash); if (id) openView(id); }
+route();

@@ -150,9 +150,18 @@
   #pickSide .pick-head { margin:3px 5px 4px; } #pickSide button.prow:last-child { border-bottom:0; }
   button.prow u.pcases { grid-column:1 / -1; justify-self:start; text-decoration:none; font-size:10.5px; font-weight:700; color:var(--navy); border:1px solid currentColor; padding:0 5px; margin:2px 0 1px; }
   .pick-head { margin:7px 5px 3px; font:700 11px/1.3 var(--mono); text-transform:uppercase; letter-spacing:.07em; color:#444; }
-  /* study.machine's views (views.js): a panel over the whole page, at #<id>-view. The views draw dark, on their own stage. */
-  #viewsLink { font:600 12px/1 var(--mono); color:var(--ink); background:var(--face); padding:6px 9px; text-decoration:none; border:2px solid; border-color:var(--hi) var(--dk) var(--dk) var(--hi); }
-  #viewsLink:active { border-color:var(--dk) var(--hi) var(--hi) var(--dk); background:#aeb3b8; } #viewsLink:focus-visible { outline:2px solid var(--navy); outline-offset:1px; }
+  /* study.machine's views (views.js, views-stage.js). The Views menu in the bar; a view in the city's place (.sv) for a
+     built study; for the made-up trial, a panel over the whole page (.smv). The views draw dark, on their own stage. */
+  #viewPick { font:600 12px/1 var(--mono); color:var(--ink); background:var(--face); padding:4px 2px; border:2px solid; border-color:var(--hi) var(--dk) var(--dk) var(--hi); border-radius:0; }
+  #viewPick:focus-visible { outline:2px solid var(--navy); outline-offset:1px; }
+  #cityWrap.staged #city, #cityWrap.staged #phase, #cityWrap.staged #hint { display:none; }
+  .sv { position:absolute; inset:0; z-index:1; display:flex; flex-direction:column; background:#15171a; }
+  .sv-cap { margin:0; padding:3px 8px; font:11.5px/1.35 var(--mono); color:#e8e6df; background:#1c1f25; border-bottom:1px solid #2c3038; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sv-host { flex:1; min-height:0; position:relative; }
+  .sv-host > .sm-stage-frame { position:absolute !important; inset:0; }
+  .sv-msg { color:#e8e6df; margin:16px; max-width:560px; font-size:13px; }
+  .sv-msg button { font:600 12px/1 var(--mono); padding:6px 9px; margin-left:4px; cursor:pointer; }
+  .smv-notice { margin:0; font-size:12px; font-weight:700; color:#7a2018; }
   .smv { position:fixed; inset:0; z-index:30; display:flex; flex-direction:column; background:#15171a; color:var(--ink); font:13px/1.45 var(--mono); }
   .smv:focus { outline:none; }
   .smv-head { padding:6px 10px; display:flex; flex-direction:column; gap:4px; }
@@ -187,7 +196,7 @@
   <button id="play" class="primary" aria-label="Play or pause">▶ Play</button>
   <label class="chk arcade" title="Send a monitor by itself when a site stays red for two weeks"><input type="checkbox" id="auto" checked> Autopilot</label>
   <button id="fresh" class="arcade" title="Start again with a different made-up trial">New trial</button>
-  <a id="viewsLink" href="#classic-view" title="study.machine's views of sim.data's example study">Views</a>
+  <select id="viewPick" aria-label="Views: what the stage draws, the city or one of study.machine's views" title="Views: draw the study in the city's place with one of study.machine's views. The address links to the view."><option value="city">View: City</option></select>
   <span class="grow"></span>
   <span class="lcd" id="date">Day 0</span>
   <span class="lcd" id="money">$0.0M</span>
@@ -214,25 +223,26 @@
 <script src="vendor/study.builder/study.builder.js?v=0.6.1"></script>
 <script src="vendor/safety.viz/safety.viz.js?v=1.14.0"></script>
 <script src="vendor/gsm.viz/index.js?v=2.4.1"></script>
-<script src="data/cdisc-pilot-protocol.study.js?v=0.8.0"></script>
+<script src="data/cdisc-pilot-protocol.study.js?v=0.8.0-stage"></script>
 <!-- These scripts change together: the version on each makes a browser fetch them together. -->
-<script src="sim.js?v=0.8.0"></script>
-<script src="built.js?v=0.8.0"></script>
-<script src="scenario.js?v=0.8.0"></script>
-<script src="scenarios/hys-law-first-look.js?v=0.8.0"></script>
-<script src="scenarios/ae-explorer-first-read.js?v=0.8.0"></script>
-<script src="scenarios/quiet-site.js?v=0.8.0"></script>
-<script src="scenarios/review-cycle.js?v=0.8.0"></script>
-<script src="scenarios/read-the-chart.js?v=0.8.0"></script>
-<script src="scenarios/rare-event-low-flag.js?v=0.8.0"></script>
-<script src="scenarios/big-site-deviations.js?v=0.8.0"></script>
-<script src="scenarios/lab-abnormalities-accrue.js?v=0.8.0"></script>
-<script src="scenarios/lab-boxes-over-time.js?v=0.8.0"></script>
-<script src="scenarios/three-who-left.js?v=0.8.0"></script>
-<script src="scenarios/events-before-day-one.js?v=0.8.0"></script>
-<script src="scenarios/course.js?v=0.8.0"></script>
-<script src="ui.js?v=0.8.0"></script>
-<!-- study.machine's views, at #<id>-view addresses: a module, so it runs after the scripts above. -->
-<script type="module" src="views.js?v=0.8.0"></script>
+<script src="sim.js?v=0.8.0-stage"></script>
+<script src="built.js?v=0.8.0-stage"></script>
+<script src="scenario.js?v=0.8.0-stage"></script>
+<script src="scenarios/hys-law-first-look.js?v=0.8.0-stage"></script>
+<script src="scenarios/ae-explorer-first-read.js?v=0.8.0-stage"></script>
+<script src="scenarios/quiet-site.js?v=0.8.0-stage"></script>
+<script src="scenarios/review-cycle.js?v=0.8.0-stage"></script>
+<script src="scenarios/read-the-chart.js?v=0.8.0-stage"></script>
+<script src="scenarios/rare-event-low-flag.js?v=0.8.0-stage"></script>
+<script src="scenarios/big-site-deviations.js?v=0.8.0-stage"></script>
+<script src="scenarios/lab-abnormalities-accrue.js?v=0.8.0-stage"></script>
+<script src="scenarios/lab-boxes-over-time.js?v=0.8.0-stage"></script>
+<script src="scenarios/three-who-left.js?v=0.8.0-stage"></script>
+<script src="scenarios/events-before-day-one.js?v=0.8.0-stage"></script>
+<script src="scenarios/course.js?v=0.8.0-stage"></script>
+<script src="ui.js?v=0.8.0-stage"></script>
+<!-- study.machine's views, at #<id>-view addresses: a module, so it runs after the scripts above. It imports
+     views-stage.js with the same version. -->
+<script type="module" src="views.js?v=0.8.0-stage"></script>
 </body>
 </html>
