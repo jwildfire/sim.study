@@ -62,6 +62,10 @@
   fill: rgba(246, 243, 234, 0.1);
 }
 
+.sm-swimmer-at-site .sm-swimmer-row {
+  fill: rgba(242, 201, 76, 0.14);
+}
+
 .sm-swimmer-bar {
   transition: opacity 120ms;
 }

@@ -19,6 +19,9 @@ What came of it:
 - A dashed yellow line marks the day shown.
 - `follow(id)` lights that participant's lane, shows their id beside it and dims the rest.
 - Clicking a lane, or pressing Enter on it, sends `select` with `{ kind: 'participant', id }`.
+- `select({ kind: 'site', id })`, which the host calls when a site is picked, tints the lanes of
+  that site's participants and names the site in the subtitle; `null` or any other target clears
+  it. It never sends `select` back.
 
 Files:
 
@@ -27,11 +30,14 @@ Files:
 
 How it keeps the contract:
 
-- Everything it draws on a day comes from that day alone (`render()` reads only `day` and the
-  followed id), so days may come in any order.
+- Everything it draws on a day comes from that day alone (`render()` reads only `day`, the
+  followed id and the selected site), so days may come in any order.
 - It draws only inside the stage it makes in `el`, through `createDom` from `core/dom.js`. No
   ids, no style attributes, no HTML strings, no network, no storage.
 - `destroy()` removes its layer and its listeners, and the stage it made.
 
-The data is simulated: sim.data's example study (Sim Study's copy in `vendor/sim.data/`), or
-Study Machine's made-up test fixture. None of it comes from a real study, site or person.
+It draws both studies the host page offers: sim.data's example study (Sim Study's copy in
+`vendor/sim.data/`) and the CDISC pilot study (Sim Study's `data/`, through Study Machine's
+study.builder adapter), and Study Machine's two made-up test fixtures. Both studies name their AE
+table `Raw_AE`, with `aetoxgr` and `aeser`. All of it is simulated: none of it comes from a real
+study, site or person.

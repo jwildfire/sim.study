@@ -27,16 +27,24 @@ Machine; the reader opens that pull request, not you.
   steps. Its example study (DS-001, seed 1), every row simulated, is pinned in this clone at
   `vendor/sim.data/prebuilt.json`.
 - Study Machine turns a simulated study (sites, participants, an event log and the raw tables the
-  events wrote) into views that replay it day by day, all behind one small view contract. Its core,
-  its sim.data adapter and its six views are pinned at `vendor/study.machine/`.
-- Sim Study, this repository, plays a trial day by day. Its main page plays study.builder's
-  studies (the CDISC pilot study first) and a made-up trial. It also shows Study Machine's views of
-  sim.data's example study, each at its own address, `#<id>-view` (`#tree-view`, say). The views
-  do not draw the pilot study: a Study Machine view needs an event log, and the pilot study carries
-  none. Sim Study pins both copies in `vendor/` (`vendor/SOURCE.json` gives each file's version
-  and sha256).
+  events wrote) into views that replay it day by day, all behind one small view contract. Version
+  0.2.0 is pinned at `vendor/study.machine/`: its core, its six views, and two adapters, one for
+  sim.data's prebuilt study and one for a study study.builder built, which makes the event log
+  from the study's dated rows.
+- study.builder builds a study's raw tables in the browser with gsm.datasim; Sim Study carries its
+  script (`vendor/study.builder/`) and one built study, the CDISC pilot study (`data/`), every row
+  synthetic.
+- Sim Study, this repository, plays a trial day by day. Its main page plays the CDISC pilot study
+  first, and any study on study.builder's list. The Views menu in the top bar switches the left
+  stage between the city (Sim Study's own drawing) and one of Study Machine's six views, each at
+  its own address, `#<id>-view` (`#tree-view`, say). The view draws the study being played, turned
+  into Study Machine's shape by its study.builder adapter (`views-stage.js`), on the page's own
+  clock. For the made-up trial, which has no dated tables, a view opens in a panel over the page on
+  sim.data's example study instead. Sim Study pins every copy in `vendor/` (`vendor/SOURCE.json`
+  gives each file's version and sha256).
 - This skill copies those pieces into `./study-machine-playground/`, so a new view can be made and
-  seen here without changing Sim Study, and later offered to Study Machine.
+  seen here, on both sim.data's example study and the pilot study, without changing Sim Study, and
+  later offered to Study Machine.
 
 If the reader only asked how the packages fit together, answer from this section and stop.
 
@@ -74,8 +82,9 @@ Run:
 node "${CLAUDE_SKILL_DIR}/scripts/playground.mjs" init
 ```
 
-It makes (or refreshes) `./study-machine-playground/` with Study Machine's core, adapter and six
-views, sim.data's study, the host page, the worked example and `DATA.md`. Git ignores the folder.
+It makes (or refreshes) `./study-machine-playground/` with Study Machine's core, adapters and six
+views, sim.data's study, the pilot study with study.builder's script that opens it (`pilot/`), the
+host page, the worked example and `DATA.md`. Git ignores the folder.
 Running it again is safe: it never overwrites a view of the reader's.
 
 If it says the clone has no `vendor/study.machine/` yet, the reader's clone is older than the
@@ -86,13 +95,15 @@ If the reader wants their own sim.data study instead of the bundled one:
 1. They put their prebuilt JSON (format `datasim-prebuilt/1`) in `./study-machine-playground/data/`
    (making the folder if needed). Do not move or copy their file yourself.
 2. You run `node "${CLAUDE_SKILL_DIR}/scripts/playground.mjs" init --data data/<their-file>.json`.
-   The file is checked before anything is written. `init --data bundled` goes back.
+   The file is checked before anything is written. `init --data bundled` goes back. Their file
+   takes the place of sim.data's example study; the pilot study stays in the Study menu.
 
 ## Step 2: read before you write
 
 Read these, in the playground (`study-machine-playground/...`):
 
-1. `core/contract.js`: the view contract (`meta`, `mount`, the handle) and `checkView`.
+1. `core/contract.js`: the view contract (`meta`, `mount`, the handle with `setDay`, `follow`,
+   `select`, `on` and `destroy`) and `checkView`.
 2. `core/study.js`: the study object's shape, and `eventById`, `participantById`, `siteById`,
    `eventsForParticipant`, `rowsForEvent`, `dateOf`.
 3. `core/replay.js`: `createReplay(study)`, whose `at(day)` gives the state at the end of a day
@@ -101,8 +112,10 @@ Read these, in the playground (`study-machine-playground/...`):
    and `toggleClass`. `core/emitter.js`: `createEmitter()` for the `select` event.
 5. `core/stage.js` (top of the file): `createStage(el, { pixel })`, the 960 x 600 box that scales
    to fit. `core/palette.js`: shared colors for statuses and tables.
-6. `DATA.md`: the tables, their columns, row counts and a first row, and the event types, of the
-   study the host page loads. Use it to find the data the prompt is about.
+6. `DATA.md`: for each of the two studies the host page loads (sim.data's example study, or the
+   reader's own file, and the CDISC pilot study), the tables, their columns, row counts and a
+   first row, and the event types; then how the two differ, and Study Machine's test fixtures.
+   Use it to find the data the prompt is about, in both.
 7. `examples/swimmer/README.md`, `examples/swimmer/index.js`, `examples/swimmer/swimmer.css`:
    the worked example. Follow its pattern.
 
@@ -137,8 +150,20 @@ Decide, and keep it simple:
 - What `follow(participantId)` highlights: that participant's mark, lane, cell or row. `null`
   clears it. An id the view does not show is fine: show nothing highlighted.
 - What a click sends: `select` with `{ kind, id }`. The host page follows a `participant` in its
-  Follow picker, follows the first participant screened at a `site`, and shows every select in its
-  panel. `setDay` and `follow` never send `select`.
+  Follow picker, follows the first participant screened at a `site` and selects that site back
+  (as Sim Study's page does), and shows every select in its panel. `setDay`, `follow` and
+  `select` never send `select`.
+- What `select(target)` does: the host says which site or department is selected, as
+  `{ kind: 'site' | 'department', id }`, or `null` for none (Sim Study's page passes the site
+  picked on the page; the playground's Site picker does the same). Mark it if the view draws it
+  (a site's marks, or its participants' lanes); otherwise, or for an id or kind the view does not
+  know, do nothing. Every handle must have it: Study Machine 0.2.0's `checkHandle` asks for it.
+- Both studies: the view must work on sim.data's example study and on the pilot study, and the
+  host page's Study menu switches between them. They differ (see the end of `DATA.md`): the pilot
+  has no event log of its own (Study Machine's study.builder adapter makes the events from the
+  dated rows, as on Sim Study's page), fewer tables (no queries, data entry or deaths table), other
+  columns in tables of the same name, a row's day from its own date, and 182 days instead of a
+  year. Draw from what both have, or skip what one lacks and say so on the stage.
 - Where the data comes from (see `DATA.md`):
   - Participants: `study.participants`, each `{ id, site, screenDay, enrollDay, randDay, arm,
     endDay, outcome }`.
@@ -148,9 +173,10 @@ Decide, and keep it simple:
     `row[i]`. The row's event (`eventById(study, row[eventIdCol])`) gives its day and participant.
     A value may be a number or a string: convert with `Number(...)` and skip what is not finite.
   - Days are whole numbers from 0 (`study.meta.startDate`) to `study.meta.endDay`.
-- Study Machine's tests also run every view on a made-up fixture with other table and column
-  names (listed at the end of `DATA.md`; its lab table is `LB`, with `lbstresn` and no normal
-  range). Look tables and columns up by name, try both names, and skip what is missing.
+- Study Machine's tests also run every view on two made-up fixtures with other table and column
+  names (listed at the end of `DATA.md`; one's lab table is `LB`, with `lbstresn` and no normal
+  range; the other comes through the study.builder adapter, as the pilot does). Look tables and
+  columns up by name, try both names, and skip what is missing.
 
 ## Step 4: write the view
 
@@ -178,13 +204,19 @@ export function mount(el, study, options = {}) {
   stage.root.appendChild(layer);                 // build the rest once here, inside layer
   let day = replay.clampDay(options.day ?? 0);
   let followId = null;
+  let siteId = null;
   let destroyed = false;
-  function render() { /* set attributes from `day` and `followId` only */ }
+  function render() { /* set attributes from `day`, `followId` and `siteId` only */ }
   // a listener on your own root element: emitter.emit('select', { kind: 'participant', id })
   render();
   return {
     setDay(d) { if (destroyed) return; day = replay.clampDay(d); render(); },
     follow(id) { if (destroyed) return; followId = id ?? null; render(); },
+    select(target) {                             // the host's site; never sends select
+      if (destroyed) return;
+      siteId = target && target.kind === 'site' && typeof target.id === 'string' ? target.id : null;
+      render();
+    },
     on(type, fn) { return emitter.on(type, fn); },
     destroy() {
       if (destroyed) return;
@@ -203,7 +235,7 @@ How the example lays itself out, which works for most views:
   in your CSS as `position: absolute; left: 0; top: 0; width: 960px; height: 600px`. Inside it, an
   SVG made with `svg('svg', { viewBox: '0 0 960 600', width: '960', height: '600' })`. Draw in
   those units; the stage scales the box to the page. Remove the layer in `destroy`.
-- Study Machine's tests run `mount`, `setDay`, `follow` and `destroy` on a stand-in document
+- Study Machine's tests run `mount`, `setDay`, `follow`, `select` and `destroy` on a stand-in document
   (its `test/helpers/fake-dom.js`). On that path use only what it has: `appendChild`,
   `insertBefore`, `removeChild`, `firstChild`, `childNodes`, `parentNode`, `textContent`,
   `setAttribute`, `getAttribute`, `hasAttribute`, `removeAttribute`, `style.setProperty`,
@@ -263,7 +295,9 @@ sandbox: keep to them plainly rather than working around them.
   queries (`doc.querySelector`, `doc.body`). Get the window, if you need it, as `doc.defaultView`, and check it is there.
 - No element ids and no `style` attributes: a view may be mounted twice on one page. Use classes,
   and `el.style.setProperty(...)` or the `style: { ... }` object of `h`/`svg`.
-- `index.js` exports `meta` with its `id` written literally as the folder's name, and `mount`.
+- `index.js` exports `meta` with its `id` written literally as the folder's name, and `mount`,
+  whose handle has `setDay`, `follow`, `select`, `on` and `destroy` (`check` fails a view that
+  never names `select`).
 - A `/** ... */` comment right above every `export`.
 - Files: only `.js`, `.css`, `.md` and `.txt`. Scripts `lower-case-and-dashes.js` (no digits);
   the stylesheet `<id>.css` in the view's folder; no hidden files, links or deeper folders. No
@@ -285,7 +319,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/playground.mjs" check <id>
 `add` puts the view in the host page's View menu, with its stylesheet. Run `add <id>` again
 whenever you add or rename the stylesheet. `check` reads every file of the view and holds it to
 the rules above, checks that the View menu links the stylesheet, and compares every file `init`
-copied (`core/`, `adapter/`, `host/`, `examples/`, Study Machine's views, `study/`) and the files
+copied (`core/`, `adapter/`, `host/`, `examples/`, `pilot/`, Study Machine's views, `study/`) and the files
 the helper writes with where they came from, by sha256. It runs nothing. Each problem prints as
 `FAIL <file>:<line> [<rule>] <what to do>`. Fix every `FAIL` and run `check` again until it
 prints `PASS views/<id>/`. Read the `warn` and `note` lines too.
@@ -302,22 +336,25 @@ until stopped):
 node "${CLAUDE_SKILL_DIR}/scripts/playground.mjs" serve
 ```
 
-It prints the addresses, such as `http://127.0.0.1:8765/host/?view=<id>`. If the port is busy, it
-names the next one to try (`serve 8766`). It serves only the playground folder, on this computer
-only.
+It prints the addresses, such as `http://127.0.0.1:8765/host/?view=<id>` and the same with
+`&study=pilot` for the pilot study. If the port is busy, it names the next one to try
+(`serve 8766`). It serves only the playground folder, on this computer only.
 
 This step is required: `check` reads the source only, so the browser is where the view is seen to
-work. If a browser tool is available, open that local address (and nothing else), wait for the
-study to load, and confirm:
+work. If a browser tool is available, open those local addresses (and nothing else). On each of
+the two studies, sim.data's example (`?view=<id>`) and the pilot (`?view=<id>&study=pilot`, or
+the Study menu), wait for the study to load, and confirm:
 
 - the view draws, with no red message above the stage (the page runs the contract checks on the
   view and shows what is wrong; a view that does not load or throws says so there);
 - moving the Day slider to 0, the middle and the last day changes the picture, and going back
   gives the same picture as before;
-- clicking a mark shows the select event in the panel and follows that participant.
+- clicking a mark shows the select event in the panel and follows that participant;
+- picking a site in the Site menu marks it, or changes nothing if the view does not draw sites,
+  and shows no red message.
 
 Fix what is wrong (also overlapping text and marks off the stage), run `check` again, and reload.
-No browser tool: say so plainly, and ask the reader to open the address and check those three
+No browser tool: say so plainly, and ask the reader to open both addresses and check those four
 things before you call the view done.
 
 ## Step 7: tell the reader
@@ -326,9 +363,10 @@ In a few plain sentences:
 
 - What the view shows, how the day changes it, what following and clicking do, and which
   participants you chose to show.
-- That the data is simulated (sim.data's example study, or their own sim.data file) and nothing in
-  it comes from a real study, site or person.
-- The address to open, and that the server runs on this computer only (stop it when done).
+- That the data is simulated (sim.data's example study, or their own sim.data file, and the CDISC
+  pilot study, which study.builder built with gsm.datasim) and nothing in it comes from a real
+  study, site or person; and how the view differs between the two studies, if it does.
+- The two addresses to open, and that the server runs on this computer only (stop it when done).
 - How to change it: another prompt such as "make the lines thicker"; you edit `views/<id>/`, run
   `check`, and they reload the page.
 - That, if they like it, they can ask you to prepare it for Study Machine.
@@ -358,8 +396,10 @@ tell the reader, plainly:
   the test in; register the view in `views/index.js`; add the front-page card and its two
   previews, `demo/previews/<id>.gif` and `.png` (480 x 300, made with a recorder of their own);
   add the README row and the PROVENANCE section; add the id to the folder list in
-  `test/hygiene.test.js` (and the view count in `test/embed.test.js`, if there is one); run
-  `node --test test/*.test.js` until it passes; look at the demo; open the pull request.
+  `test/hygiene.test.js` and raise the view count in `test/embed.test.js`; run
+  `node --test test/*.test.js` until it passes (it also runs the view in `test/select.test.js`
+  and on the made-up study.builder fixture in `test/studybuilder.test.js`); look at the demo;
+  open the pull request.
 - Everything in it must be simulated.
 
 ## Follow-up prompts
@@ -385,4 +425,6 @@ folder, and the reader uses the newest.
   says the view did not load; the browser console has the line; a throw names the method).
 - Going back to an earlier day does not give the earlier picture: something carries over from the
   day before. Compute everything in `render()` from `day` and `followId`.
-- The page says it could not load the sim.data study: run `init` again.
+- The page says it could not load the sim.data study, or the pilot study: run `init` again.
+- The view works on one study and not the other: compare the two in `DATA.md` ("How the two
+  studies differ"); look tables and columns up by name and skip what is missing.

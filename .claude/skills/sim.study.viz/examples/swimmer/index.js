@@ -16,6 +16,8 @@
  *   `adverse_event`. A dot's fill is the AE's grade when the table has a
  *   grade column; a white ring marks a serious AE when it has a seriousness
  *   column.
+ * - `select({ kind: 'site', id })` from the host marks the lanes of that
+ *   site's participants; any other target clears the mark.
  * - Everything shown is worked out from the day alone, so days may come in
  *   any order.
  */
@@ -70,13 +72,13 @@ function tickStep(lastDay) {
  * lanes, the arms and the adverse events. Pure, so it can be tested.
  *
  * @param {object} study  A valid study.
- * @returns {{lanes: Array<{id: string, arm: ?string, enrollDay: number, endDay: ?number, aes: Array<{day: number, grade: ?number, serious: boolean}>}>,
+ * @returns {{lanes: Array<{id: string, site: string, arm: ?string, enrollDay: number, endDay: ?number, aes: Array<{day: number, grade: ?number, serious: boolean}>}>,
  *   arms: Array<{arm: ?string, color: string, label: string}>, hasGrade: boolean, hasSerious: boolean}}
  */
 export function buildSwimmer(study) {
   const lanes = study.participants
     .filter((p) => p.enrollDay != null)
-    .map((p) => ({ id: p.id, arm: p.arm ?? null, enrollDay: p.enrollDay, endDay: p.endDay, aes: [] }))
+    .map((p) => ({ id: p.id, site: p.site, arm: p.arm ?? null, enrollDay: p.enrollDay, endDay: p.endDay, aes: [] }))
     .sort((a, b) => a.enrollDay - b.enrollDay || (a.id < b.id ? -1 : 1));
   const byId = new Map(lanes.map((l) => [l.id, l]));
 
@@ -256,6 +258,7 @@ export function mount(el, study, options = {}) {
   // --- state, and the one function that draws it
   let day = replay.clampDay(options.day ?? replay.firstDay);
   let followId = null;
+  let siteId = null; // the site the host selected (handle.select)
   let destroyed = false;
 
   function render() {
@@ -284,6 +287,7 @@ export function mount(el, study, options = {}) {
       if (shown && (lane.endDay == null || day < lane.endDay)) onStudy += 1;
       hit.setAttribute('aria-label', `${lane.id}, ${lane.arm ?? 'no arm yet'}, ${count} adverse event${count === 1 ? '' : 's'} by day ${day}`);
       toggleClass(g, 'sm-swimmer-followed', lane.id === followId);
+      toggleClass(g, 'sm-swimmer-at-site', siteId !== null && lane.site === siteId);
       label.setAttribute('visibility', lane.id === followId ? 'visible' : 'hidden');
     }
     toggleClass(root, 'sm-swimmer-dim', followId !== null && parts.some((p) => p.lane.id === followId));
@@ -291,7 +295,8 @@ export function mount(el, study, options = {}) {
     today.setAttribute('x2', r1(x(day)));
     todayText.setAttribute('x', r1(Math.max(PLOT.left + 22, Math.min(PLOT.right - 22, x(day)))));
     todayText.textContent = `Day ${day}`;
-    subtitle.textContent = `Day ${day}: ${onStudy} of ${model.lanes.length} enrolled on study, ${shownAes} adverse events`;
+    const atSite = siteId === null ? 0 : parts.filter((p) => p.lane.site === siteId).length;
+    subtitle.textContent = `Day ${day}: ${onStudy} of ${model.lanes.length} enrolled on study, ${shownAes} adverse events${siteId === null ? '' : `; site ${siteId} marked (${atSite} lanes)`}`;
     status.textContent = `Day ${day}: ${onStudy} of ${model.lanes.length} enrolled participants on study, ${shownAes} adverse events so far.`;
   }
 
@@ -328,6 +333,11 @@ export function mount(el, study, options = {}) {
     follow(participantId) {
       if (destroyed) return;
       followId = participantId == null ? null : String(participantId);
+      render();
+    },
+    select(target) {
+      if (destroyed) return;
+      siteId = target && target.kind === 'site' && typeof target.id === 'string' ? target.id : null;
       render();
     },
     on(type, fn) {

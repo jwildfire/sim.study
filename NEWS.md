@@ -1,17 +1,3 @@
-# sim.study (development version)
-
-**Try it:** clone the repository, open Claude Code in it, and type `/sim.study.viz` with what you want to see.
-
-## What's new
-
-- **A Claude Code skill, `/sim.study.viz` (experimental).** It explains how sim.data, study.machine and Sim Study fit together, then turns a plain-language prompt into a study.machine view of the simulated study, in a playground folder in your clone that git ignores. It checks the view's source and serves it at 127.0.0.1, on your computer only, on a small host page with a day slider, play and pause, a follow picker and the last click.
-- **Propose it to study.machine, if you like.** On request it writes the files a study.machine pull request needs (the view, a test, the lines for the registry, front page, README and provenance) and a checklist that lists every file. You open the pull request; the skill runs no git and sends nothing.
-- **What it does not promise.** Its source check is a lint, not a sandbox, and the page's content security policy does not stop a page from navigating away or opening a WebRTC connection. Read a view's code before you serve it or run study.machine's tests on it: they run it in Node with your rights.
-
-## Tests and provenance
-
-`node test/viz-skill.mjs` checks the skill with no network: its instructions and allowed tools, what its helper may read, write and run, every way around the source rules a review found, its local server, and the files it prepares. It is not yet a step in GitHub's checks. The skill's source rules follow study.machine's `test/hygiene.test.js` and go further; its scanner, `scripts/source.js`, is study.machine's `test/helpers/source.js`, unchanged but for a note, under the same license.
-
 # sim.study v0.8.0
 
 **See it move:** [the pilot study as a Christmas tree](https://jwildfire.github.io/sim.study/#tree-view), live: press Play and watch it fill.
@@ -34,6 +20,15 @@ study.machine's six views now draw the study you are playing, in the city's plac
 - **About stays shut** on a first visit that comes through a view's link.
 - A study the views cannot read says so in the stage, with a button back to the city.
 
+## Make your own view: `/sim.study.viz` (experimental)
+
+**Try it:** clone the repository, open Claude Code in it, and type `/sim.study.viz` with what you want to see. The skill is experimental: it is new, and how it works may change between releases.
+
+- **A Claude Code skill, `/sim.study.viz` (experimental).** It explains how sim.data, study.machine, study.builder and Sim Study fit together, then turns a plain-language prompt into a study.machine view, in a playground folder in your clone that git ignores. It checks the view's source and serves it at 127.0.0.1, on your computer only, on a small host page with a day slider, play and pause, a follow picker, a site picker that calls the view's `select`, and the last click.
+- **Both studies.** The host page's Study menu switches between sim.data's example study (through study.machine's datasim adapter) and the CDISC pilot study from `data/`, opened as the page opens it: study.builder's `openStudy`, then study.machine 0.2.0's study.builder adapter, as `views-stage.js` does. Nothing is fetched for the pilot. The skill tells the agent to try the view on both, and its `DATA.md` lists both studies' tables and how they differ (the pilot carries no event log of its own; the adapter makes one from the dated rows).
+- **Propose it to study.machine, if you like.** On request it writes the files a study.machine pull request needs (the view, a test that runs it on study.machine's two made-up fixtures and its datasim study, the lines for the registry, front page, README and provenance) and a checklist that lists every file. You open the pull request; the skill runs no git and sends nothing.
+- **What it does not promise.** Its source check is a lint, not a sandbox, and the page's content security policy does not stop a page from navigating away or opening a WebRTC connection. Read a view's code before you serve it or run study.machine's tests on it: they run it in Node with your rights.
+
 ## Network and storage
 
 - New requests, all to this page's own site: on every page load, `views.js`, `views-stage.js` and the study.machine modules they import (37 files, about 750 KB before compression), whether or not a view is chosen; a view's stylesheets the first time it is shown; sim.data's study file (5.8 MB) only the first time the made-up trial's panel opens. No new site, font, tracker or storage. The page still has no content security policy, as before; the views would need nothing beyond `script-src 'self'; style-src 'self'; connect-src 'self'`.
@@ -43,6 +38,7 @@ study.machine's six views now draw the study you are playing, in the city's plac
 
 - `node test/vendor.mjs`: every copied file against its size and sha256, and the views and both adapters the page imports among them.
 - `test/browser.mjs --offline`: each view for the pilot study from its address, at 1280 by 800 in light and dark and at 390 by 844, drawn in the city's place on the page's day, with no console error and no request outside the test server; the Views menu, Play, the data's last day, a study switch, picking both ways, a chart over a view, Back and City, a reload, a sharp canvas when the stage grows, a study the views cannot read; the made-up trial's panel, its notice, links, Back, Close, Escape, Space, Tab and clock. The checks from 0.7.2 pass unchanged. With `--all`, also one built study from study.builder's list in the stage.
+- `node test/viz-skill.mjs` checks the `/sim.study.viz` skill (experimental) with no network: its instructions and allowed tools, what its helper may read, write and run, every way around the source rules a review found, its local server, the pilot study in its host page, and the files it prepares. It is not yet a step in GitHub's checks. The skill's source rules follow study.machine's `test/hygiene.test.js` and go further; its scanner, `scripts/source.js`, is study.machine's `test/helpers/source.js`, unchanged but for a note, under the same license.
 - Not checked: real phones, Safari, Firefox, the `/dev/` copy on GitHub Pages, a light look for the views (they are dark in both schemes), and what the added modules cost a page load that never shows a view. In a narrow window the stage is small and a view's labels are hard to read. At 1280 pixels wide, with a study.builder study open, the top bar now takes two lines.
 
 # sim.study v0.7.2

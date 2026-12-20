@@ -1,23 +1,37 @@
-// The playground's host page. It loads the study, mounts one view (one of
+// The playground's host page. It loads a study, mounts one view (one of
 // yours, or one of Study Machine's own to compare with), and gives it a day
-// slider, play and pause, a follow picker and a panel that shows the last
-// select event. When a view does not keep the contract, does not load or
-// throws, the page says so in red above the stage.
+// slider, play and pause, a follow picker, a site picker that calls
+// handle.select, and a panel that shows the last select event. When a view
+// does not keep the contract, does not load or throws, the page says so in red
+// above the stage.
+//
+// Two studies, picked in the Study menu (?study=pilot in the address):
+// - sim.data's example study (or the reader's own sim.data file), fetched from
+//   this site (connect-src 'self') and read by Study Machine's datasim adapter;
+// - the CDISC pilot study, from Sim Study's data/ (copied to pilot/ by init),
+//   opened as Sim Study's page opens it: study.builder's openStudy (built.js),
+//   then Study Machine's study.builder adapter (views-stage.js). The two
+//   classic scripts in index.html set window.StudyBuilder and
+//   window.SIM_STUDY_FILE; nothing is fetched for it.
 //
 // Owned by Sim Study's sim.study.viz skill; `init` copies it into the
 // playground. Your views are listed in reader-views.js, which the helper
-// writes (`add <id>`). The study is fetched from this site (connect-src 'self').
+// writes (`add <id>`).
 
 import { listViews, findView } from '../views/index.js';
 import { checkView, checkHandle, checkSelect } from '../core/contract.js';
 import { fromDatasimPrebuilt } from '../adapter/datasim.js';
+import { fromStudyBuilder } from '../adapter/studybuilder.js';
 import { DATA, READER_VIEWS } from './reader-views.js';
 
 const ID = /^[a-z][a-z0-9-]*$/;
 const DAYS_PER_SECOND = 30;
+const PILOT_LABEL = "The CDISC pilot study (Sim Study's data/, built by study.builder; synthetic)";
 const $ = (sel) => document.querySelector(sel);
 const ui = {
   view: $('.pg-view'),
+  study: $('.pg-study'),
+  site: $('.pg-site'),
   play: $('.pg-play'),
   day: $('.pg-day'),
   dayOut: $('.pg-day-out'),
@@ -33,6 +47,8 @@ const linked = new Set([new URL('../core/stage.css', import.meta.url).href]);
 const problems = [];
 
 let study = null;
+let studyKey = 'example';
+const studies = new Map(); // study key -> a promise of the study
 let day = 0;
 let handle = null;
 let token = 0; // a slow load that finishes after another pick is dropped
@@ -74,13 +90,20 @@ function group(label, items) {
   return g;
 }
 
-/** The view the address asks for (?view=<id>), or the first of yours, with a note when the address names none here. */
+/** The view the address asks for (?view=<id>), or the first of yours, with a note when the address names none here; and the study (?study=pilot). */
 function wanted() {
+  const params = new URLSearchParams(location.search);
+  const key = params.get('study') === 'pilot' ? 'pilot' : 'example';
   const fallback = READER_VIEWS.length ? READER_VIEWS[0].id : builtIns[0].id;
-  const asked = new URLSearchParams(location.search).get('view');
-  if (asked === null) return { id: fallback, note: null };
-  if (ID.test(asked) && (READER_VIEWS.some((v) => v.id === asked) || findView(asked))) return { id: asked, note: null };
-  return { id: fallback, note: `No view called "${asked.slice(0, 40)}" is registered here. Register it with the helper's add command, then reload.` };
+  const asked = params.get('view');
+  if (asked === null) return { id: fallback, note: null, key };
+  if (ID.test(asked) && (READER_VIEWS.some((v) => v.id === asked) || findView(asked))) return { id: asked, note: null, key };
+  return { id: fallback, note: `No view called "${asked.slice(0, 40)}" is registered here. Register it with the helper's add command, then reload.`, key };
+}
+
+/** Keep the address a link to what is shown. */
+function remember() {
+  history.replaceState(null, '', `?view=${ui.view.value}${studyKey === 'pilot' ? '&study=pilot' : ''}`);
 }
 
 /** Link a stylesheet once (same origin, so style-src 'self' allows it). */
@@ -120,7 +143,7 @@ function guarded(id, h) {
       return name === 'on' ? () => {} : undefined;
     }
   };
-  return { setDay: call('setDay'), follow: call('follow'), on: call('on'), destroy: call('destroy') };
+  return { setDay: call('setDay'), follow: call('follow'), select: call('select'), on: call('on'), destroy: call('destroy') };
 }
 
 // --- mounting ------------------------------------------------------------------------
@@ -166,6 +189,7 @@ async function show(id, note = null) {
   handle.on('select', onSelect);
   handle.setDay(day);
   if (ui.follow.value) handle.follow(ui.follow.value);
+  if (ui.site.value) handle.select({ kind: 'site', id: ui.site.value });
   ui.stage.setAttribute('data-view', id);
   document.title = `${mod.meta.name} - Study Machine playground`;
 }
@@ -178,6 +202,12 @@ function onSelect(s) {
   if (bad.length) lines.push(`Not a well-formed select (checkSelect): ${bad.join('; ')}`);
   else if (s.kind === 'participant') who = s.id;
   else if (s.kind === 'site') {
+    // as Sim Study's page does: a site picked in the view is selected back with handle.select
+    if ([...ui.site.options].some((o) => o.value === s.id)) {
+      ui.site.value = s.id;
+      if (handle) handle.select({ kind: 'site', id: s.id });
+      lines.push(`Selected site ${s.id} (handle.select).`);
+    }
     const first = study.participants.filter((p) => p.site === s.id && p.screenDay <= day).sort((a, b) => a.screenDay - b.screenDay)[0];
     if (first) {
       who = first.id;
@@ -224,6 +254,73 @@ function play() {
   }, 50);
 }
 
+// --- the studies -----------------------------------------------------------------------
+
+/** sim.data's example study (or the reader's file), from this site. */
+async function loadExample() {
+  const res = await fetch(new URL(DATA.url, import.meta.url), { credentials: 'omit' });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return fromDatasimPrebuilt(await res.json(), { title: DATA.label });
+}
+
+/** The pilot study, opened as Sim Study's page opens it (built.js, then views-stage.js). No fetch. */
+async function openPilot() {
+  const file = window.SIM_STUDY_FILE;
+  const builder = window.StudyBuilder;
+  if (!file || typeof file.gz !== 'string' || !builder || typeof builder.openStudy !== 'function') {
+    throw new Error('pilot/study.builder.js or pilot/cdisc-pilot-protocol.study.js did not load');
+  }
+  const bin = atob(file.gz);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  const opened = await builder.openStudy(JSON.parse(text));
+  const title = (opened.protocol && (opened.protocol.name || opened.protocol.title)) || opened.id || 'pilot';
+  return fromStudyBuilder(opened, { title: String(title) });
+}
+
+const LOADERS = { example: { label: () => DATA.label, load: loadExample }, pilot: { label: () => PILOT_LABEL, load: openPilot } };
+
+/** Load a study once (kept for the next switch), then fill the pickers from it. False when it could not be loaded. */
+async function useStudy(key) {
+  const mine = ++token;
+  stop();
+  if (handle) handle.destroy();
+  handle = null;
+  ui.stage.replaceChildren();
+  ui.data.textContent = 'Loading the study...';
+  for (const el of [ui.day, ui.play, ui.follow, ui.site]) el.disabled = true;
+  if (!studies.has(key)) studies.set(key, LOADERS[key].load());
+  let got;
+  try {
+    got = await studies.get(key);
+  } catch (err) {
+    studies.delete(key);
+    if (mine !== token) return false;
+    console.error(err);
+    say(`Could not load ${key === 'pilot' ? 'the pilot study' : 'the sim.data study'} (${message(err)}). Run the helper's init again.`);
+    ui.data.textContent = 'No study loaded.';
+    study = null;
+    return false;
+  }
+  if (mine !== token) return false;
+  study = got;
+  studyKey = key;
+  ui.study.value = key;
+  const enrolled = study.participants.filter((p) => p.enrollDay != null).length;
+  ui.data.textContent = `${LOADERS[key].label()}: ${study.sites.length} sites, ${study.participants.length} participants (${enrolled} enrolled), days 0 to ${study.meta.endDay} from ${study.meta.startDate}. Simulated: nothing here comes from a real study, site or person.`;
+  ui.follow.replaceChildren(option('', 'No one'));
+  for (const p of [...study.participants].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+    ui.follow.appendChild(option(p.id, p.enrollDay == null ? `${p.id} (not enrolled)` : `${p.id} (${p.site})`));
+  }
+  ui.site.replaceChildren(option('', 'None'));
+  for (const site of study.sites) ui.site.appendChild(option(site.id, site.id));
+  ui.day.max = String(study.meta.endDay);
+  for (const el of [ui.day, ui.play, ui.follow, ui.site]) el.disabled = false;
+  setDay(study.meta.endDay);
+  return true;
+}
+
 // --- start -------------------------------------------------------------------------------
 
 async function start() {
@@ -231,26 +328,18 @@ async function start() {
   if (READER_VIEWS.length) ui.view.appendChild(group('Yours', READER_VIEWS.map((v) => [v.id, v.id])));
   ui.view.appendChild(group("Study Machine's own", builtIns.map((v) => [v.id, v.name])));
   ui.view.value = first.id;
-  try {
-    const res = await fetch(new URL(DATA.url, import.meta.url), { credentials: 'omit' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    study = fromDatasimPrebuilt(await res.json(), { title: DATA.label });
-  } catch (err) {
-    say(`Could not load the sim.data study (${message(err)}). Run the helper's init again.`);
-    ui.data.textContent = 'No study loaded.';
-    return;
-  }
-  const enrolled = study.participants.filter((p) => p.enrollDay != null).length;
-  ui.data.textContent = `${DATA.label}: ${study.sites.length} sites, ${study.participants.length} participants (${enrolled} enrolled), days 0 to ${study.meta.endDay} from ${study.meta.startDate}. Simulated: nothing here comes from a real study, site or person.`;
-  for (const p of [...study.participants].sort((a, b) => (a.id < b.id ? -1 : 1))) {
-    ui.follow.appendChild(option(p.id, p.enrollDay == null ? `${p.id} (not enrolled)` : `${p.id} (${p.site})`));
-  }
-  ui.day.max = String(study.meta.endDay);
-  for (const el of [ui.day, ui.play, ui.follow]) el.disabled = false;
-  setDay(study.meta.endDay);
+  ui.study.value = first.key;
   ui.view.addEventListener('change', () => {
-    history.replaceState(null, '', `?view=${ui.view.value}`);
-    show(ui.view.value);
+    remember();
+    if (study) show(ui.view.value);
+  });
+  ui.study.addEventListener('change', async () => {
+    const key = ui.study.value === 'pilot' ? 'pilot' : 'example';
+    clearProblems();
+    if (await useStudy(key)) {
+      remember();
+      await show(ui.view.value);
+    }
   });
   ui.day.addEventListener('input', () => {
     stop();
@@ -260,7 +349,10 @@ async function start() {
   ui.follow.addEventListener('change', () => {
     if (handle) handle.follow(ui.follow.value || null);
   });
-  await show(first.id, first.note);
+  ui.site.addEventListener('change', () => {
+    if (handle) handle.select(ui.site.value ? { kind: 'site', id: ui.site.value } : null);
+  });
+  if (await useStudy(first.key)) await show(first.id, first.note);
 }
 
 start();

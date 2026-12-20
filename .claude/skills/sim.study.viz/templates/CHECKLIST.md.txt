@@ -49,23 +49,27 @@ __FILES__
    Use any recorder you already have. The tests check that both files are there and are a GIF
    and a PNG; they do not look at the pictures, so look at them yourself.
 6. [ ] `README.md`: add `snippets/readme-row.md` to the table under "What is here", after the
-   last view's row (`views/tree/` in Study Machine 0.1.0) and before the `views/index.js` row,
+   last view's row (`views/tree/` in Study Machine 0.2.0) and before the `views/index.js` row,
    and replace its capitalized words with one sentence.
 7. [ ] `PROVENANCE.md`: add `snippets/provenance.md` after the last view's section. If any of
    the view is copied or ported from elsewhere, say so there, with the source and its license.
 8. [ ] `test/hygiene.test.js`: add `'__ID__'` to the list of view folders in the test "views
    keep the same rules as core".
-9. [ ] If your clone has `test/embed.test.js` (Study Machine 0.1.0 and later): it counts the
-   views. Raise `assert.equal(list.length, 6)` by one, and change "six" in that test's name.
+9. [ ] `test/embed.test.js` counts the views: raise `assert.equal(list.length, 6)` by one, and
+   change "six" in that test's name.
 10. [ ] Only after reading the view's code (the tests run it in Node with your rights), run the
-    tests from the clone's top folder, and fix what fails:
+    tests from the clone's top folder, and fix what fails. Besides `test/__ID__.test.js`, every
+    view in `views/index.js` runs in `test/embed.test.js`, `test/select.test.js` (the host's
+    `handle.select`, which must never send `select` back) and `test/studybuilder.test.js` (the
+    made-up study.builder fixture, every day, then `destroy` leaves the element empty):
 
     ```
     node --test test/*.test.js
     ```
 
 11. [ ] Open the demo on the view and look: it draws, the day slider changes it, going back to a
-    day gives the same picture, and clicking a mark follows that participant.
+    day gives the same picture, and clicking a mark follows that participant. (You tried it on
+    the CDISC pilot study in the playground too; Study Machine's demo plays its datasim study.)
 12. [ ] Commit, push the branch to your fork, and open a pull request against
     `jwildfire/study.machine`'s `main`. Say what the view shows, that it was made with Sim
     Study's sim.study.viz skill, and that its data is simulated.

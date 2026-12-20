@@ -1,6 +1,6 @@
-// The __NAME__ view (views/__ID__/), __PIXEL__: its mount contract on the
-// made-up fixture and on the vendored datasim study, with a stand-in document
-// and a canvas that takes any call.
+// The __NAME__ view (views/__ID__/), __PIXEL__: its mount contract on the two
+// made-up fixtures (one through the study.builder adapter) and on the vendored
+// datasim study, with a stand-in document and a canvas that takes any call.
 //
 // Prepared by Sim Study's sim.study.viz skill (contribute __ID__). Add tests of
 // the view's own pure helpers below, as the other per-view tests do.
@@ -10,14 +10,17 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { checkView, checkHandle } from '../core/contract.js';
 import { fromDatasimPrebuilt } from '../adapter/datasim.js';
+import { fromStudyBuilder } from '../adapter/studybuilder.js';
 import * as view from '../views/__ID__/index.js';
 import { VIEWS } from '../views/index.js';
 import { tinyStudy } from './fixtures/tiny-study.js';
+import { tinyBuiltStudy } from './fixtures/tiny-built-study.js';
 import { createFakeDocument } from './helpers/fake-dom.js';
 
 const prebuilt = JSON.parse(readFileSync(fileURLToPath(new URL('../vendor/datasim/0.1.0/prebuilt.json', import.meta.url)), 'utf8'));
 const STUDIES = [
   ['the made-up fixture', tinyStudy()],
+  ['the made-up study.builder fixture', fromStudyBuilder(tinyBuiltStudy({ dataManagement: true }))],
   ['the vendored datasim study', fromDatasimPrebuilt(prebuilt)],
 ];
 
@@ -85,7 +88,7 @@ test('views/index.js lists the view with its stylesheet', () => {
 });
 
 for (const [name, study] of STUDIES) {
-  test(`on ${name}: a day looks the same however it was reached, the host's calls send no select, and destroy cleans up`, () => {
+  test(`on ${name}: a day looks the same however it was reached, the host's calls (select too) send no select, and destroy cleans up`, () => {
     const last = study.meta.endDay;
     const mid = Math.floor(last / 2);
     const a = mounted(study);
@@ -102,12 +105,17 @@ for (const [name, study] of STUDIES) {
     a.handle.setDay(last);
     a.handle.follow('no-such-participant');
     a.handle.follow(null);
+    a.handle.select({ kind: 'site', id: study.sites[0].id });
+    a.handle.select({ kind: 'site', id: 'no-such-site' });
+    a.handle.select({ kind: 'department', id: 'headquarters' });
+    a.handle.select(null);
     a.handle.setDay(0);
-    assert.deepEqual(sent, [], 'setDay and follow send no select');
+    assert.deepEqual(sent, [], 'setDay, follow and select send no select');
 
     a.handle.destroy();
     b.handle.destroy();
     assert.equal(a.el.childNodes.length, 0, 'destroy leaves the element empty');
+    assert.doesNotThrow(() => a.handle.select({ kind: 'site', id: study.sites[0].id }), 'select after destroy does nothing');
     assert.deepEqual(a.doc.forbidden, []);
     assert.deepEqual(b.doc.forbidden, []);
   });

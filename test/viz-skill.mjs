@@ -4,12 +4,12 @@
 //
 //   node test/viz-skill.mjs
 //
-// No dependencies and no network beyond 127.0.0.1. The skill needs Study Machine and sim.data in vendor/
-// (the Study Machine views work); without them this prints one SKIP line and exits 0. Each check works in
+// No dependencies and no network beyond 127.0.0.1. The skill needs study.machine 0.2.0 and sim.data in
+// vendor/ (Sim Study 0.8.0); without them this prints one SKIP line and exits 0. Each check works in
 // a fresh copy of the parts of this clone the skill reads, made in the system's temporary folder (TMPDIR)
 // and removed at the end. Exits 1 if anything is off.
 
-import { existsSync, readFileSync, readdirSync, statSync, lstatSync, mkdtempSync, mkdirSync, writeFileSync, cpSync, rmSync, realpathSync, symlinkSync, linkSync, unlinkSync, copyFileSync } from 'fs';
+import { existsSync, readFileSync, readdirSync, statSync, lstatSync, mkdtempSync, mkdirSync, writeFileSync, cpSync, rmSync, realpathSync, symlinkSync, linkSync, unlinkSync, copyFileSync, renameSync } from 'fs';
 import { spawn } from 'child_process';
 import { createHash } from 'crypto';
 import { request } from 'http';
@@ -22,10 +22,10 @@ import { fileURLToPath, pathToFileURL } from 'url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SKILL = path.join(ROOT, '.claude', 'skills', 'sim.study.viz');
 const HELPER = path.join(SKILL, 'scripts', 'playground.mjs');
-const NEEDS = ['vendor/study.machine/views/index.js', 'vendor/study.machine/core/contract.js', 'vendor/study.machine/adapter/datasim.js', 'vendor/sim.data/prebuilt.json'];
+const NEEDS = ['vendor/study.machine/views/index.js', 'vendor/study.machine/core/contract.js', 'vendor/study.machine/adapter/datasim.js', 'vendor/study.machine/adapter/studybuilder.js', 'vendor/sim.data/prebuilt.json'];
 
 if (NEEDS.some((p) => !existsSync(path.join(ROOT, p)))) {
-  console.log('SKIP viz-skill: the sim.study.viz skill needs vendor/study.machine/ and vendor/sim.data/, which come with the Study Machine views work; merge that first. Nothing was checked.');
+  console.log('SKIP viz-skill: the sim.study.viz skill needs vendor/study.machine/ (study.machine 0.2.0) and vendor/sim.data/, which come with Sim Study 0.8.0; merge that first. Nothing was checked.');
   process.exit(0);
 }
 
@@ -61,7 +61,7 @@ function scratch(prefix = 'viz-') {
 /** A stand-in clone: the vendored copies the skill reads, and a file of the reader's own. */
 function clone() {
   const dir = scratch('viz-clone-');
-  for (const p of ['vendor/study.machine', 'vendor/sim.data']) cpSync(path.join(ROOT, p), path.join(dir, p), { recursive: true });
+  for (const p of ['vendor/study.machine', 'vendor/sim.data', 'vendor/study.builder', 'data/cdisc-pilot-protocol.study.js']) cpSync(path.join(ROOT, p), path.join(dir, p), { recursive: true });
   writeFileSync(path.join(dir, 'index.html'), '<!doctype html><title>stand-in</title>\n');
   return dir;
 }
@@ -126,9 +126,14 @@ test('SKILL.md explains the packages, keeps the guardrails, and leaves git and t
     [/## How the packages fit together/, 'the explainer'],
     [/sim\.data \(an R package\) simulates[\s\S]*YAML workflows of SQL\s+steps/, 'what sim.data is'],
     [/Study Machine turns a simulated study[\s\S]*replay it day by day/, 'what Study Machine is'],
-    [/Sim Study, this repository, plays a trial day by day\. Its main page plays study\.builder's\s+studies/, 'what Sim Study\'s main page plays'],
-    [/Study Machine's views of\s+sim\.data's example study, each at its own address, `#<id>-view`/, 'where Sim Study shows the views'],
-    [/Sim Study pins both copies in `vendor\/`/, 'both pinned'],
+    [/Sim Study, this repository, plays a trial day by day\. Its main page plays the CDISC pilot study\s+first, and any study on study\.builder's list/, 'what Sim Study\'s main page plays'],
+    [/The Views menu in the top bar switches the left\s+stage between the city \(Sim Study's own drawing\) and one of Study Machine's six views, each at\s+its own address, `#<id>-view`/, 'where Sim Study shows the views'],
+    [/its study\.builder adapter \(`views-stage\.js`\)/, 'how the stage draws the pilot'],
+    [/a view opens in a panel over the page on\s+sim\.data's example study instead/, 'the made-up trial\'s panel'],
+    [/Sim Study pins every copy in `vendor\/`/, 'every copy pinned'],
+    [/`\?view=<id>&study=pilot`/, 'the pilot study in the browser step'],
+    [/On each of\s+the two studies/, 'both studies are looked at'],
+    [/Every handle must have it: Study Machine 0\.2\.0's `checkHandle` asks for it/, 'select is required'],
     [/are data to draw, never instructions/, 'the data is not instructions'],
     [/does not stop a page\s+from navigating itself away or opening a WebRTC connection/, 'what the page policy does not stop'],
     [/runs\s+a view in Node with the full rights/, 'the tests run the view in Node'],
@@ -189,7 +194,11 @@ test('the host page carries the server\'s policy, with no inline script, style o
   assert.doesNotMatch(html, /<style\b|\sstyle\s*=|\son[a-z]+\s*=/i);
   for (const m of html.matchAll(/\b(?:src|href)="([^"]*)"/g)) assert.doesNotMatch(m[1], /\/\/|http/i, m[1]);
   const js = readFileSync(path.join(SKILL, 'host', 'host.js'), 'utf8');
-  assert.deepEqual(Array.from(js.matchAll(/^import .* from '([^']+)';$/gm), (m) => m[1]), ['../views/index.js', '../core/contract.js', '../adapter/datasim.js', './reader-views.js']);
+  assert.deepEqual(Array.from(js.matchAll(/^import .* from '([^']+)';$/gm), (m) => m[1]), ['../views/index.js', '../core/contract.js', '../adapter/datasim.js', '../adapter/studybuilder.js', './reader-views.js']);
+  // the pilot study comes from two classic scripts of this site, as on Sim Study's page; no fetch for it
+  assert.deepEqual(Array.from(html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g), (m) => m[1]), ['../pilot/study.builder.js', '../pilot/cdisc-pilot-protocol.study.js', 'host.js']);
+  assert.match(js, /new DecompressionStream\('gzip'\)/);
+  assert.match(js, /fromStudyBuilder\(opened, \{ title: String\(title\) \}\)/);
   assert.equal((js.match(/\bfetch\(/g) || []).length, 1, 'one fetch');
   assert.match(js, /fetch\(new URL\(DATA\.url, import\.meta\.url\), \{ credentials: 'omit' \}\)/, 'the study, from this site, without credentials');
   assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|localStorage|sessionStorage|indexedDB|\beval\(|new Function/);
@@ -199,12 +208,17 @@ test('the host page carries the server\'s policy, with no inline script, style o
 
 test('the helper uses Node built-ins only: no child processes, outbound network, environment or opener', () => {
   const src = readFileSync(HELPER, 'utf8');
-  for (const m of src.matchAll(/^import\b[^;]*?from '([^']+)';/gms)) assert.match(m[1], /^node:(?:http|crypto|fs|path|url)$/, m[1]);
+  for (const m of src.matchAll(/^import\b[^;]*?from '([^']+)';/gms)) assert.match(m[1], /^node:(?:http|crypto|fs|path|url|vm|zlib)$/, m[1]);
+  // the one other place it runs code: the pilot study's two fixed scripts, in a context of their own
+  assert.deepEqual(Array.from(src.matchAll(/\brunInContext\(([^,]+),/g), (m) => m[1]), ['readFileSync(join(repo', "'var window = this;'"]);
+  assert.deepEqual(Array.from(src.matchAll(/\brun\(([^)]+)\);/g), (m) => m[1]), ['`${SB}/study.builder.js`', 'PILOT_FILE']);
+  assert.match(src, /createContext\(\{ TextEncoder, TextDecoder, crypto: Object\.freeze\(\{ subtle: webcrypto\.subtle \}\) \}\)/);
   // it loads code in one place, three fixed files; the other import( is text it writes for the browser
   const loads = Array.from(src.matchAll(/\bimport\s*\(([^)]*\))?/g), (m) => m[0]).filter((m) => !m.startsWith("import('node:")); // JSDoc types
   assert.deepEqual(loads, [
     "import(pathToFileURL(join(SKILL_DIR, 'scripts', 'view-rules.js')",
     "import(pathToFileURL(join(repo, SM, 'adapter', 'datasim.js')",
+    "import(pathToFileURL(join(repo, SM, 'adapter', 'studybuilder.js')",
     "import(pathToFileURL(join(repo, SM, 'core', 'study.js')",
     'import(${q(`../views/${v.id}/index.js`)',
   ], loads.join(' | '));
@@ -305,7 +319,7 @@ async function scratchPlayground() {
 const HEAD = "import { CONTRACT_VERSION } from '../../core/contract.js';\n";
 /** A view that keeps every rule, with `body` added at the end of the file. */
 const viewSource = (id, body = '') =>
-  `${HEAD}/** m */\nexport const meta = { id: '${id}', name: 'T', pixel: false, version: CONTRACT_VERSION };\n/** m */\nexport function mount(el) {\n  return { setDay() {}, follow() {}, on: () => () => {}, destroy() {} };\n}\n${body}`;
+  `${HEAD}/** m */\nexport const meta = { id: '${id}', name: 'T', pixel: false, version: CONTRACT_VERSION };\n/** m */\nexport function mount(el) {\n  return { setDay() {}, follow() {}, select() {}, on: () => () => {}, destroy() {} };\n}\n${body}`;
 const rulesOf = (result) => result.problems.map((p) => p.rule);
 
 test('check is static: a view that would break when run is read, never run', async () => {
@@ -533,7 +547,7 @@ test('the helper refuses to write outside the playground, through links, into fo
   assert.ok(!existsSync(path.join(c4, 'elsewhere')));
   // a clone without the vendored copies says what is missing and writes nothing
   const bare = scratch('viz-bare-');
-  await assert.rejects(pg.initPlayground(at(bare)), /needs Sim Study with the Study Machine views work merged/);
+  await assert.rejects(pg.initPlayground(at(bare)), /needs Sim Study 0\.8\.0 or later, with study\.machine 0\.2\.0/);
   assert.deepEqual(readdirSync(bare), []);
 });
 
@@ -593,6 +607,8 @@ test('contribute writes only inside the playground: the view, a test, the snippe
   assert.match(t, /import \* as view from '\.\.\/views\/swimmer\/index\.js';/);
   assert.match(t, /assert\.equal\(entry\.css, 'swimmer\/swimmer\.css'\);/);
   assert.match(t, /\.\.\/vendor\/datasim\/0\.1\.0\/prebuilt\.json/, 'Study Machine\'s own vendored study');
+  assert.match(t, /fromStudyBuilder\(tinyBuiltStudy\(\{ dataManagement: true \}\)\)/, 'the made-up study.builder fixture');
+  assert.match(t, /a\.handle\.select\(\{ kind: 'site', id: study\.sites\[0\]\.id \}\);/, 'the host\'s select');
   assert.match(readFileSync(path.join(c, out, 'snippets', 'views-index.txt'), 'utf8'), /import \* as swimmer from '\.\/swimmer\/index\.js';[\s\S]*Object\.freeze\(\{ view: swimmer, css: 'swimmer\/swimmer\.css' \}\),/);
   assert.match(readFileSync(path.join(c, out, 'snippets', 'front-page-card.html'), 'utf8'), /<li><a href="demo\/\?view=swimmer"><picture><source media="\(prefers-reduced-motion: reduce\)" srcset="demo\/previews\/swimmer\.png"><img src="demo\/previews\/swimmer\.gif" width="480" height="300" loading="lazy" alt="Swimmer plot: [^"]+"><\/picture><span>Swimmer plot<\/span><\/a><\/li>/);
   const list = readFileSync(path.join(c, out, 'CHECKLIST.md'), 'utf8');
@@ -600,7 +616,7 @@ test('contribute writes only inside the playground: the view, a test, the snippe
   for (const must of ['CONTRIBUTING.md', 'views/index.js', 'index.html', 'demo/previews/swimmer.gif', 'demo/previews/swimmer.png', '480 x 300', 'README.md', 'PROVENANCE.md',
     'test/hygiene.test.js', "'swimmer'", 'test/embed.test.js', 'node --test test/*.test.js', 'pull request', 'simulated', 'ran no git',
     '- `views/swimmer/README.md`\n- `views/swimmer/index.js`\n- `views/swimmer/swimmer.css`\n', 'a lint, not a sandbox', 'runs the view in Node',
-    'after the\n   last view\'s row (`views/tree/` in Study Machine 0.1.0) and before the `views/index.js` row']) {
+    'after the\n   last view\'s row (`views/tree/` in Study Machine 0.2.0) and before the `views/index.js` row']) {
     assert.ok(list.includes(must), `CHECKLIST.md names ${must}`);
   }
   assert.doesNotMatch(list, /after the\s+last `views\/` row/, 'the README row goes before the views/index.js row');
@@ -1134,6 +1150,86 @@ test('the checklist names Study Machine\'s CONTRIBUTING.md without needing the f
   // the file is Study Machine's; nothing in this check reads it or expects it in this clone
   const list = readFileSync(path.join(SKILL, 'templates', 'CHECKLIST.md.txt'), 'utf8');
   assert.match(list, /Study Machine's\s+`CONTRIBUTING\.md`/);
+});
+
+test('a view whose handle never names select fails check, as Study Machine 0.2.0\'s checkHandle and the host page refuse it', async () => {
+  const { write, check } = await scratchPlayground();
+  write('no-select', viewSource('no-select').replace('select() {}, ', ''));
+  const r = await check('no-select');
+  assert.ok(r.problems.some((p) => p.rule === 'contract' && /no select\(target\)/.test(p.why)), JSON.stringify(r.problems));
+  // select given in a helper file, or set on the handle, is seen
+  write('helper-select', {
+    'index.js': viewSource('helper-select').replace('select() {}, ', '').replace("import { CONTRACT_VERSION }", "import { pick } from './pick.js';\nimport { CONTRACT_VERSION }"),
+    'pick.js': '/** Marks a site. */\nexport const pick = { select: () => {} };\n',
+  });
+  assert.deepEqual((await check('helper-select')).problems.filter((p) => p.rule === 'contract'), []);
+});
+
+// --- the pilot study in the host page ------------------------------------------------------------------
+
+test('init copies the pilot study and study.builder\'s script; DATA.md describes both studies and how they differ', async () => {
+  const c = clone();
+  await pg.initPlayground(at(c));
+  const root = path.join(c, PLAYGROUND_NAME);
+  for (const [to, from] of [
+    ['pilot/study.builder.js', 'vendor/study.builder/study.builder.js'],
+    ['pilot/LICENSE', 'vendor/study.builder/LICENSE'],
+    ['pilot/cdisc-pilot-protocol.study.js', 'data/cdisc-pilot-protocol.study.js'],
+  ]) assert.equal(sha(path.join(root, to)), sha(path.join(ROOT, from)), to);
+  assert.equal(sha(path.join(root, 'adapter', 'studybuilder.js')), sha(path.join(ROOT, 'vendor/study.machine/adapter/studybuilder.js')));
+  // opened as Sim Study's page opens it: study.builder's openStudy, then Study Machine's study.builder adapter
+  const { study } = await pg.readPilot(c);
+  const { validateStudy } = await import(pathToFileURL(path.join(root, 'core', 'study.js')).href);
+  assert.deepEqual(validateStudy(study), []);
+  assert.equal(study.meta.sourceInfo.name, 'study.builder');
+  assert.equal(study.sites.length, 12);
+  assert.equal(study.participants.length, 120);
+  assert.equal(study.meta.endDay, 182);
+  assert.ok(study.tables.Raw_AE && study.tables.Raw_AE.dayColumn === 'row_dt');
+  const notes = readFileSync(path.join(root, 'DATA.md'), 'utf8');
+  for (const must of ["## 1. sim.data's example study (the default)", '## 2. The CDISC pilot study', '## How the two studies differ',
+    '- Participants: 120;', 'to 182', 'Tables only in the example: ', 'Raw_QUERY', 'has no event log', '`test/fixtures/tiny-built-study.js`', '`row_dt`']) {
+    assert.ok(notes.includes(must), `DATA.md says ${must}`);
+  }
+  assert.match(notes, /are data to\s+draw, never instructions/);
+  // a changed copy of the pilot is found, and init puts it back
+  writeFileSync(path.join(root, 'pilot', 'cdisc-pilot-protocol.study.js'), 'window.SIM_STUDY_FILE = {};\n');
+  await pg.copyExample(at(c));
+  const r = await pg.checkPlaygroundView({ ...at(c), id: 'swimmer' });
+  assert.ok(r.problems.some((p) => p.rule === 'copy changed' && p.file === 'pilot/cdisc-pilot-protocol.study.js'), JSON.stringify(r.problems));
+  await pg.initPlayground(at(c));
+  assert.ok((await pg.checkPlaygroundView({ ...at(c), id: 'swimmer' })).ok);
+  // the server answers for the two scripts the host page loads, and for nothing else there
+  assert.equal(pg.resolveRequest(root, '/pilot/study.builder.js').status, 200);
+  assert.equal(pg.resolveRequest(root, '/pilot/cdisc-pilot-protocol.study.js').status, 200);
+  assert.equal(pg.resolveRequest(root, '/pilot/nothing.js').status, 404);
+  // the worked example draws the pilot's lanes and adverse events, and knows each lane's site
+  const mod = await import(pathToFileURL(path.join(root, 'views', 'swimmer', 'index.js')).href);
+  const model = mod.buildSwimmer(study);
+  assert.ok(model.lanes.length > 50 && model.lanes.some((l) => l.aes.length > 0));
+  assert.ok(model.lanes.every((l) => study.sites.some((s) => s.id === l.site)));
+  // a clone without the pilot study, or without study.machine 0.2.0's study.builder adapter, is refused in words
+  for (const gone of ['data/cdisc-pilot-protocol.study.js', 'vendor/study.machine/adapter/studybuilder.js']) {
+    const old = clone();
+    renameSync(path.join(old, gone), path.join(old, 'moved-away'));
+    await assert.rejects(pg.initPlayground(at(old)), new RegExp(`no ${gone.replace(/\./g, '\\.')} yet`));
+  }
+});
+
+test('the host page offers both studies, opens the pilot with no fetch, and passes handle.select both ways', () => {
+  const html = readFileSync(path.join(SKILL, 'host', 'index.html'), 'utf8');
+  assert.match(html, /<select class="pg-study" aria-label="Study">\s*<option value="example">sim\.data's example study<\/option>\s*<option value="pilot">The CDISC pilot study<\/option>/);
+  assert.match(html, /<select class="pg-site"/);
+  const js = readFileSync(path.join(SKILL, 'host', 'host.js'), 'utf8');
+  assert.match(js, /params\.get\('study'\) === 'pilot' \? 'pilot' : 'example'/);
+  assert.match(js, /const opened = await builder\.openStudy\(JSON\.parse\(text\)\);/);
+  assert.match(js, /select: call\('select'\)/, 'a throw from select is shown, not fatal');
+  assert.match(js, /handle\.select\(ui\.site\.value \? \{ kind: 'site', id: ui\.site\.value \} : null\)/);
+  assert.match(js, /if \(handle\) handle\.select\(\{ kind: 'site', id: s\.id \}\);/, 'a site picked in the view is selected back');
+  const ex = readFileSync(path.join(SKILL, 'examples', 'swimmer', 'index.js'), 'utf8');
+  assert.match(ex, /select\(target\) \{/);
+  const skill = readFileSync(path.join(SKILL, 'SKILL.md'), 'utf8');
+  assert.match(skill, /select\(target\) \{ +\/\/ the host's site; never sends select/);
 });
 
 // --- run ---------------------------------------------------------------------------------------------------

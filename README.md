@@ -245,12 +245,17 @@ This repository carries a Claude Code skill. Clone it, open Claude Code in the c
 `/sim.study.viz a swimmer plot of participants colored by arm, with adverse events as dots`.
 
 - It says how the pieces fit: sim.data simulates a trial's raw tables; study.machine turns a
-  simulated study into views that replay it day by day; Sim Study's main page plays study.builder's
-  studies, and Sim Study shows study.machine's views of sim.data's example study at `#<id>-view`,
-  with pinned copies of both in `vendor/`.
+  simulated study into views that replay it day by day; study.builder builds a study's tables in
+  the browser; Sim Study's main page plays study.builder's studies, and its Views menu draws the
+  study on the page in one of study.machine's views, in the city's place, with pinned copies of
+  each in `vendor/`.
 - It makes `study-machine-playground/` in your clone (git ignores it), writes the view there to
   study.machine's view contract, checks its source, and serves it at `127.0.0.1`, on your
   computer only. Nothing is sent anywhere, and the data is simulated.
+- Its host page has a Study menu: sim.data's example study, or the CDISC pilot study from `data/`,
+  opened as the main page opens it (study.builder, then study.machine's study.builder adapter), so
+  a new view is tried on the study the main page plays too. A Site menu calls the view's `select`,
+  as the main page does when you pick a site.
 - If you ask, it prepares the files to propose your view to study.machine, with a checklist that
   follows study.machine's `CONTRIBUTING.md`. You open that pull request yourself: the skill runs
   no git.
