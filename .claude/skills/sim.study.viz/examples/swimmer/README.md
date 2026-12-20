@@ -1,0 +1,37 @@
+# Swimmer plot (worked example)
+
+The prompt, word for word:
+
+> Show each participant as a swimmer lane from enrollment to the end of the study, colored by treatment arm, with adverse events as dots.
+
+What came of it:
+
+- One lane per enrolled participant, top to bottom in the order they enrolled. Screen failures
+  never enrolled, so they have no lane.
+- A lane starts on the enrollment day and grows with the day the host shows. It stops at the
+  participant's last day once that day has passed.
+- Lane color is the treatment arm, named in the legend. Someone enrolled but not yet randomized
+  is grey ("No arm yet").
+- Each adverse event is a dot on its participant's lane, on the day it happened. The events come
+  from the `Raw_AE` table: each row names the event that wrote it, and that event gives the day
+  and the participant. The dot's fill is the grade (`aetoxgr`, 1 pale to 5 deep red). A white
+  ring marks a serious event (`aeser` is `Y`).
+- A dashed yellow line marks the day shown.
+- `follow(id)` lights that participant's lane, shows their id beside it and dims the rest.
+- Clicking a lane, or pressing Enter on it, sends `select` with `{ kind: 'participant', id }`.
+
+Files:
+
+- `index.js`: `meta`, `mount`, and two pure helpers (`buildSwimmer`, `laneEnd`).
+- `swimmer.css`: styles, every rule scoped to `sm-swimmer-` classes.
+
+How it keeps the contract:
+
+- Everything it draws on a day comes from that day alone (`render()` reads only `day` and the
+  followed id), so days may come in any order.
+- It draws only inside the stage it makes in `el`, through `createDom` from `core/dom.js`. No
+  ids, no style attributes, no HTML strings, no network, no storage.
+- `destroy()` removes its layer and its listeners, and the stage it made.
+
+The data is simulated: sim.data's example study (Sim Study's copy in `vendor/sim.data/`), or
+Study Machine's made-up test fixture. None of it comes from a real study, site or person.

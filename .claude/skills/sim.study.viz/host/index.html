@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Study Machine playground</title>
+<link rel="stylesheet" href="../core/stage.css">
+<link rel="stylesheet" href="host.css">
+<script type="module" src="host.js"></script>
+</head>
+<body>
+<header class="pg-head">
+  <h1><a href="../">Study Machine playground</a></h1>
+  <p class="pg-badge">Served from this computer only. The data is simulated by sim.data: nothing here comes from a real study, site or person.</p>
+</header>
+<main class="pg">
+  <div class="pg-bar">
+    <label>View <select class="pg-view" aria-label="View"></select></label>
+    <button type="button" class="pg-play" disabled>Play</button>
+    <label class="pg-day-label">Day <input type="range" class="pg-day" min="0" max="0" value="0" step="1" disabled aria-label="Day"></label>
+    <output class="pg-day-out">0</output>
+    <label>Follow <select class="pg-follow" aria-label="Follow a participant" disabled><option value="">No one</option></select></label>
+  </div>
+  <p class="pg-problem" role="alert" hidden></p>
+  <div class="pg-body">
+    <div class="pg-stage"></div>
+    <aside class="pg-panel">
+      <h2>Last select event</h2>
+      <pre class="pg-select">None yet. Click a mark in the view.</pre>
+      <h2>Study</h2>
+      <p class="pg-data">Loading the study...</p>
+    </aside>
+  </div>
+  <noscript><p class="pg-problem">This page needs JavaScript with ES modules.</p></noscript>
+</main>
+</body>
+</html>

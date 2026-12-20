@@ -1,0 +1,139 @@
+/* The swimmer view. The host links this file next to core/stage.css. Every
+   rule is scoped to the view's own sm-swimmer- classes, so nothing here
+   reaches the host page. Lane, dot and legend colors are set by the script. */
+
+.sm-swimmer-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 960px;
+  height: 600px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+.sm-swimmer-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sm-swimmer-title {
+  fill: #f6f3ea;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.sm-swimmer-sub,
+.sm-swimmer-legend-text {
+  fill: #c9ced6;
+  font-size: 13px;
+}
+
+.sm-swimmer-grid {
+  stroke: #2c3038;
+  stroke-width: 1;
+}
+
+.sm-swimmer-tick {
+  fill: #8f99a5;
+  font-size: 12px;
+  text-anchor: middle;
+  font-variant-numeric: tabular-nums;
+}
+
+.sm-swimmer-axis-label {
+  fill: #8f99a5;
+  font-size: 12px;
+  text-anchor: end;
+}
+
+.sm-swimmer-axis-y {
+  text-anchor: start;
+}
+
+.sm-swimmer-row {
+  fill: transparent;
+}
+
+.sm-swimmer-followed .sm-swimmer-row {
+  fill: rgba(246, 243, 234, 0.1);
+}
+
+.sm-swimmer-bar {
+  transition: opacity 120ms;
+}
+
+.sm-swimmer-dim .sm-swimmer-lane:not(.sm-swimmer-followed) {
+  opacity: 0.35;
+}
+
+.sm-swimmer-followed .sm-swimmer-bar {
+  stroke: #f6f3ea;
+  stroke-width: 1.5;
+}
+
+.sm-swimmer-ae {
+  stroke: #15171a;
+  stroke-width: 0.75;
+  pointer-events: none;
+}
+
+.sm-swimmer-ae-serious {
+  stroke: #ffffff;
+  stroke-width: 1.5;
+}
+
+.sm-swimmer-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.sm-swimmer-hit:focus {
+  outline: none;
+}
+
+.sm-swimmer-hit:focus-visible {
+  stroke: #ffe36b;
+  stroke-width: 2;
+}
+
+.sm-swimmer-label {
+  fill: #f6f3ea;
+  font-size: 12px;
+  font-weight: 600;
+  text-anchor: end;
+  pointer-events: none;
+}
+
+.sm-swimmer-today {
+  stroke: #ffe36b;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+
+.sm-swimmer-today-text {
+  fill: #ffe36b;
+  font-size: 12px;
+  text-anchor: middle;
+}
+
+/* read by screen readers, not shown */
+.sm-swimmer-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-swimmer-bar {
+    transition: none;
+  }
+}

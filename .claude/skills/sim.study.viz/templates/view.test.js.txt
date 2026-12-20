@@ -1,0 +1,94 @@
+// The __NAME__ view (views/__ID__/), __PIXEL__: its mount contract on the
+// made-up fixture and on the vendored datasim study, with a stand-in document
+// and a canvas that takes any call.
+//
+// Prepared by Sim Study's sim.study.viz skill (contribute __ID__). Add tests of
+// the view's own pure helpers below, as the other per-view tests do.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { checkView, checkHandle } from '../core/contract.js';
+import { fromDatasimPrebuilt } from '../adapter/datasim.js';
+import * as view from '../views/__ID__/index.js';
+import { VIEWS } from '../views/index.js';
+import { tinyStudy } from './fixtures/tiny-study.js';
+import { createFakeDocument } from './helpers/fake-dom.js';
+
+const prebuilt = JSON.parse(readFileSync(fileURLToPath(new URL('../vendor/datasim/0.1.0/prebuilt.json', import.meta.url)), 'utf8'));
+const STUDIES = [
+  ['the made-up fixture', tinyStudy()],
+  ['the vendored datasim study', fromDatasimPrebuilt(prebuilt)],
+];
+
+/** A 2D context that takes any call and any property. */
+function anyContext() {
+  return new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'measureText' ? () => ({ width: 10 }) : () => {}), set: (t, k, v) => ((t[k] = v), true) });
+}
+
+/** A stand-in document whose canvases take any drawing call. */
+function makeDoc() {
+  const doc = createFakeDocument();
+  const make = doc.createElement.bind(doc);
+  doc.createElement = (tag) => {
+    const el = make(tag);
+    if (tag === 'canvas') {
+      const ctx = anyContext();
+      el.getContext = () => ctx;
+    }
+    return el;
+  };
+  return doc;
+}
+
+/** The element tree as text: tags, attributes and text, in order. */
+const serialize = (n) => (n.nodeType === 3 ? n.textContent : `<${n.tagName}${[...n.attributes].map(([k, v]) => ` ${k}="${v}"`).join('')}>${n.childNodes.map(serialize).join('')}</${n.tagName}>`);
+
+/** Mount the view on a fresh element of a fresh stand-in document. */
+function mounted(study) {
+  const doc = makeDoc();
+  const el = doc.createElement('div');
+  const handle = view.mount(el, study, { reducedMotion: true });
+  return { doc, el, handle };
+}
+
+test('meta keeps the contract', () => {
+  assert.deepEqual(checkView(view), []);
+  assert.equal(view.meta.id, '__ID__');
+  assert.equal(view.meta.version, 0);
+});
+
+test('views/index.js lists the view with its stylesheet', () => {
+  const entry = VIEWS.find((v) => v.view === view);
+  assert.ok(entry, 'the view is in VIEWS');
+  assert.equal(entry.css, __CSS__);
+});
+
+for (const [name, study] of STUDIES) {
+  test(`on ${name}: a day looks the same however it was reached, the host's calls send no select, and destroy cleans up`, () => {
+    const last = study.meta.endDay;
+    const mid = Math.floor(last / 2);
+    const a = mounted(study);
+    assert.deepEqual(checkHandle(a.handle), []);
+    a.handle.setDay(mid);
+    const b = mounted(study);
+    for (const d of [last, 0, mid + 3, mid]) b.handle.setDay(d);
+    assert.equal(serialize(b.el), serialize(a.el), `day ${mid} looks the same however it was reached`);
+
+    const sent = [];
+    a.handle.on('select', (s) => sent.push(s));
+    const someone = study.participants.find((p) => p.enrollDay != null) || study.participants[0];
+    a.handle.follow(someone.id);
+    a.handle.setDay(last);
+    a.handle.follow('no-such-participant');
+    a.handle.follow(null);
+    a.handle.setDay(0);
+    assert.deepEqual(sent, [], 'setDay and follow send no select');
+
+    a.handle.destroy();
+    b.handle.destroy();
+    assert.equal(a.el.childNodes.length, 0, 'destroy leaves the element empty');
+    assert.deepEqual(a.doc.forbidden, []);
+    assert.deepEqual(b.doc.forbidden, []);
+  });
+}
