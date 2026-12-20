@@ -95,8 +95,9 @@ chart's own way of being told. Its percentages are then of everyone enrolled, on
 
 ## Views from study.machine
 
-[study.machine](https://github.com/jwildfire/study.machine) draws one study six ways. Each of its views opens at
-its own address, over the whole page, and the Views button in the top bar opens the first:
+[study.machine](https://github.com/jwildfire/study.machine) draws one study six ways. The Views menu in the top bar
+switches the left stage between the city (Sim Study's own drawing, the default) and one of its views, and each view
+has its own address:
 
 - Classic city: <https://jwildfire.github.io/sim.study/#classic-view>
 - Under the city: <https://jwildfire.github.io/sim.study/#under-city-view>
@@ -105,25 +106,43 @@ its own address, over the whole page, and the Views button in the top bar opens 
 - Factory: <https://jwildfire.github.io/sim.study/#factory-view>
 - Christmas tree: <https://jwildfire.github.io/sim.study/#tree-view>
 
-The panel has the six links, the address of the view it shows with a Copy link button, Close (or Escape, or Back),
-and its own clock: Play, a slider for the study day and the day itself.
-
-- **Which study the views draw.** sim.data's example study (DS-001, seed 1, 0.2.0): 10 sites, 100 participants, one
-  year, all simulated. Not the CDISC pilot study on the main page: a study.machine view needs an event log, where every
-  record says which event wrote it, and the pilot study (and the made-up trial) carry none. The panel says so under
-  its title. Sim Study writes no events to make one fit.
+- **The study on the page, in the city's place.** For the CDISC pilot study and every study on study.builder's list,
+  the chosen view draws that study in the left stage. study.machine's own adapter for study.builder turns the study
+  into the views' shape once per study; Sim Study writes no data to make it fit.
+- **On the page's clock.** Play, the speed, single days, a new study, a guided case: whatever moves the page's day moves
+  the view's. The line above the view says which view, which study, the phase and the day. After the last day of the
+  data the page goes on to the lock and the analysis, and the view holds on that last day and says so.
+- **Picking goes both ways.** A site picked in a view (a building, a lamp, a gate, or its key) is picked on the page,
+  as a click on it in the city does, and Monitoring opens on it. A department building in a view opens its tab. A site
+  picked on the page is marked in the views that draw sites (Flow chart and Christmas tree draw none).
+- **The address is a link to what you see.** Choosing a view puts `#<id>-view` in the address; choosing City takes it
+  out. A link opens the view in the stage, a reload keeps it, Back goes to the one before, and the choice stays when
+  you open another study.
+- **Charts still open over the stage.** A chart, About or the full study view opens over the view as it does over the
+  city; closing it shows the view again.
+- **The made-up trial.** It has no dated tables the views can read. Choose a view with it on the page and the view opens
+  in a panel over the whole page, on sim.data's example study (DS-001, seed 1, 0.2.0: 10 sites, 100 participants, one
+  year, all simulated), with the panel's own clock, links to the other views, a Copy link button, and a line at the top
+  that says it is an example study because the made-up trial cannot feed the views yet. Close, Escape or Back gives the
+  page back.
+- **If a study cannot be drawn.** A study the adapter cannot read says so in the stage in a line, with a button back to
+  the city.
 - **Calling, not copying.** The views are study.machine's own files, copied unchanged into `vendor/study.machine/`;
-  the study is sim.data's built file, copied unchanged into `vendor/sim.data/`. `views.js` opens the panel, links the
-  view's stylesheets, hands it the study and moves its clock. It draws nothing of a view itself.
-- **Requests, all to this page's own site.** Every page load now also loads `views.js` and the study.machine modules
-  it imports (about 33 files, about 670 KB before compression), whether or not a view opens. The first time a view
-  opens, `views.js` also fetches its stylesheets and `vendor/sim.data/prebuilt.json` (5.8 MB). Nothing goes to any
-  other site, nothing is stored.
+  sim.data's built study is copied unchanged into `vendor/sim.data/`. `views.js` (the menu, the address and the panel)
+  and `views-stage.js` (the stage) link a view's stylesheets, hand it a study and move its clock. They draw nothing of
+  a view themselves. `ui.js` stays a classic script and meets them through one small object, `window.__sim.stage`.
+- **Requests, all to this page's own site.** Every page load also loads `views.js`, `views-stage.js` and the
+  study.machine modules they import (37 files, about 750 KB before compression), whether or not a view is chosen. A
+  view's stylesheets come the first time it is shown; `vendor/sim.data/prebuilt.json` (5.8 MB) only the first time the
+  made-up trial's panel opens. Nothing goes to any other site, nothing is stored.
+- **Sizes.** The views are laid out for a 960 by 600 stage and drawn dark, whatever the page's color scheme. The
+  stage scales them to fit, with dark bands where the shapes differ; the views drawn as vectors (Classic city, Flow
+  chart) are drawn again, sharper, when the stage grows past their size. In a narrow window the stage is small and a
+  view's labels are hard to read.
 - A view address is bare: `#tree-view`, never with `seed=` or `scenario=`. The page's own addresses (`#study=made-up`,
-  `#seed=42`, `#scenario=<id>`, `#training`, `#about=off`) work as before.
-- The views draw dark whatever the page's color scheme. They need the page served over http(s): a browser does not
-  run module scripts from a file opened on disk, so from a downloaded folder the rest of the page works and the views
-  do not open.
+  `#seed=42`, `#scenario=<id>`, `#training`, `#about=off`) work as before; choosing a view replaces them in the address.
+- The views need the page served over http(s): a browser does not run module scripts from a file opened on disk, so
+  from a downloaded folder the rest of the page works and the Views menu offers only the city.
 
 ## Which study
 
@@ -150,8 +169,8 @@ Sim Study is a thin layer. The work is done by the projects below.
 
 | Block | What it does here | Whose |
 |---|---|---|
-| [study.machine](https://github.com/jwildfire/study.machine) 0.1.0 | The six views at `#<id>-view`, each mounted by its public entry point (`mountView`), and the adapter that reads sim.data's file | Jeremy Wildfire |
-| [sim.data](https://github.com/jwildfire/sim.data) 0.2.0 | The example study the views draw: its built file, copied unchanged | Jeremy Wildfire |
+| [study.machine](https://github.com/jwildfire/study.machine) 0.2.0 | The six views, each mounted by its public entry point (`mountView`); its study.builder adapter, which reads the study on the page; and its adapter for sim.data's file | Jeremy Wildfire |
+| [sim.data](https://github.com/jwildfire/sim.data) 0.2.0 | The example study the views draw for the made-up trial: its built file, copied unchanged | Jeremy Wildfire |
 | [study.builder](https://github.com/jwildfire/study.builder) 0.6.1 | Builds the study in layers (raw, mapped, ADaM, analysis, reporting) with a snapshot for every month. Sim Study reads its studies feed, mounts its study view, reads its overview, and asks a study for itself as it stood on any date | Jeremy Wildfire |
 | [safety.viz](https://github.com/jwildfire/safety.viz) 1.14.0 | The safety charts: Adverse Event Explorer, Adverse Event Timelines, Hepatic Safety Explorer, Results Over Time, Safety Histogram | Jeremy Wildfire; an update of the [safetyGraphics](https://github.com/SafetyGraphics/safetyGraphics) renderers |
 | [gsm.datasim](https://github.com/Gilead-Public/gsm.datasim) 2.1.0 | Simulates every raw row, month by month | Gilead Sciences |
@@ -202,7 +221,8 @@ own files: `python3 -m http.server` or any static server will do.
 |---|---|
 | `index.html` | The page and its styles |
 | `ui.js` | The clock, the city and the five panels |
-| `views.js` | study.machine's views at `#<id>-view`: the panel, its clock, and the one fetch of sim.data's study |
+| `views.js` | study.machine's views: the Views menu, the `#<id>-view` address, and the made-up trial's panel with its clock and its one fetch of sim.data's study |
+| `views-stage.js` | A view in the city's place, for a study.builder study, on the page's clock |
 | `built.js` | Plays a study that study.builder built |
 | `sim.js` | The made-up trial |
 | `scenario.js` | Runs a scenario: the clock to its day, the chart, the step panel |
@@ -220,9 +240,12 @@ study file, and put it in `data/` in place of the pilot.
 `test/browser.mjs` opens the page in a real browser, plays the pilot study to its fourth monthly review and
 checks that the Hepatic Safety Explorer shows every participant. Then it plays each scenario through from its
 address, with the right answers and one wrong one, doing on the chart what a step waits for. Then it opens every
-study.machine view at its `#<id>-view` address, in light and dark, at 1280 by 800 and 390 by 844, and checks that
-each drew, with no console error and no request outside the test server; and it checks the views' links, Back,
-reload, Close and Escape. It needs playwright-core and a Chromium:
+study.machine view at its `#<id>-view` address for the pilot study, at 1280 by 800 in light and dark and at 390 by
+844, and checks that each drew in the city's place on the page's day, with no console error and no request outside
+the test server. It checks the Views menu, Play and the data's last day, a study switch, picking both ways, a chart
+over a view, Back and City, a link and a reload, a sharp canvas when the stage grows, a study the views cannot read,
+and the made-up trial's panel (its notice, links, Back, Close, Escape, Space, Tab and clock). With `--all` it also
+draws one built study from study.builder's list in the stage. It needs playwright-core and a Chromium:
 
 ```
 PLAYWRIGHT_FROM=/path/with/node_modules/ CHROME=/path/to/chromium node test/browser.mjs
@@ -237,7 +260,8 @@ GitHub runs it twice on every pull request and on every push to dev and main. "B
 run `node test/vendor.mjs` first.
 
 `test/vendor.mjs` needs nothing but Node. It checks every file listed in `vendor/SOURCE.json` against its size and
-sha256, and that `vendor/study.machine/` and `vendor/sim.data/` hold exactly the files listed:
+sha256, that `vendor/study.machine/` and `vendor/sim.data/` hold exactly the files listed, and that the views and both
+adapters the page imports are among them:
 
 ```
 node test/vendor.mjs

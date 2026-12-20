@@ -1,7 +1,7 @@
 /* Sim Study: the clock, the city and the panels.
    Two engines give it a study: built.js plays one that study.builder built; sim.js makes one up.
    One call to another site, for study.builder's list of ready-made studies and a study picked from it, made only when the Study menu opens.
-   study.machine's views (views.js, at #<id>-view) fetch one file from this page's own site. One thing is stored in the browser: that the About panel has been seen. */
+   study.machine's views (views.js) take the city's place through `stage` below, and may fetch files from this page's own site. One thing is stored in the browser: that the About panel has been seen. */
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -24,6 +24,9 @@
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const esc = (s) => String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
   const locked = () => S.phase === "analysis" || S.phase === "reporting" || S.done;
+  // study.machine's views can take the city's place (views.js, a module, fills this in). While `on` is true the city is
+  // not drawn and `frame` is called each frame instead; `study` is called each time a study opens.
+  const stage = { on: false, frame: null, study: null };
 
   // ---------- the city ----------
   const G = 18, RING = [[2, 2], [6, 1], [11, 1], [15, 2], [16, 6], [16, 11], [15, 15], [11, 16], [6, 16], [2, 15], [1, 11], [1, 6]];
@@ -601,7 +604,7 @@
   function frame(t) {
     const dt = Math.min(100, t - lastT); lastT = t;
     if (S && playing && !S.done) { acc += (dt / 1000) * speed; let n = 0; while (acc >= 1 && n < 4) { acc -= 1; tick(); n++; } if (acc > 3) acc = 0; }
-    draw(t);
+    if (stage.on && stage.frame) stage.frame(t); else draw(t);
     if (dirty && t - lastRender > 220) { lastRender = t; render(); }
     requestAnimationFrame(frame);
   }
@@ -625,7 +628,11 @@
       if (problem) made.news.push({ day: 0, kind: "safety", text: "The study.builder study could not be opened here, so this is the made-up trial. " + problem });
     }
     S = made; layout(S.sites.length); sel = null; vans = []; acc = 0; newsN = -1; tab = "over"; dirty = true; render();
+    if (stage.study) stage.study();
   }
+  // Picking a site, or a department by its building, from the city or from a view in its place.
+  function pickSite(i) { sel = i; if (i !== null) tab = "week"; render(); }
+  function openDept(k) { const t = TABS.find((x) => x[2] === k); if (!t) return false; tab = t[0]; $("panel").scrollTop = 0; render(); return true; }
 
   $("tabs").innerHTML = TABS.map(([k, n, b]) => "<button role='tab' id='tab-" + k + "' data-tab='" + k + "'><i style='background:" + CAMPUS.find((x) => x.k === b).col + "'></i>" + n + "</button>").join("") +
     (SCN && SCN.course ? "<button role='tab' id='tab-train' data-tab='train' title='Guided cases, in order, with links to the guide'>" + esc(SCN.course.title || "Training") + "</button>" : "");
@@ -652,10 +659,10 @@
     S.sites.forEach((s, i) => { if (!SPOT[i]) return; const p = P(SPOT[i][0] + 0.5, SPOT[i][1] + 0.5, (siteH(s) * TW) / 80), d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = i; } });
     let dept = null, dd = Infinity;
     if (best === null) CAMPUS.forEach((b) => { if (!b.at) return; const d = Math.hypot(b.at[0] - x, b.at[1] - y); if (d < b.reach && d < dd) { dd = d; dept = b.k; } });
-    if (dept) { tab = TABS.find((t) => t[2] === dept)[0]; $("panel").scrollTop = 0; render(); return; }
-    sel = best; if (best !== null) tab = "week"; render();
+    if (dept) { openDept(dept); return; }
+    pickSite(best);
   });
-  document.addEventListener("keydown", (e) => { if (e.code === "Space" && e.target.tagName !== "BUTTON" && e.target.tagName !== "INPUT") { e.preventDefault(); if (!held) { playing = !playing; render(); } } });
+  document.addEventListener("keydown", (e) => { if (e.code === "Space" && !/^(BUTTON|INPUT|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); if (!held) { playing = !playing; render(); } } });
   window.addEventListener("resize", () => { dirty = true; });
 
   // What a scenario may do to the page: open its study, move the clock, open and close a chart, and hold Play.
@@ -672,5 +679,6 @@
     else if (/#training\b/.test(location.hash) && SCN && SCN.course) openCourse();
     else if (firstVisit() && !/about=off/.test(location.hash) && !/^#[a-z][a-z-]*-view$/.test(location.hash)) openAbout();
   });
-  window.__sim = { get S() { return S; }, tick, render, openViz, openChooser, openAbout, openCourse, openStudyView, start, set tab(v) { tab = v; }, set sel(v) { sel = v; } };
+  window.__sim = { get S() { return S; }, tick, render, openViz, openChooser, openAbout, openCourse, openStudyView, start, set tab(v) { tab = v; }, get sel() { return sel; }, set sel(v) { sel = v; },
+    stage, pickSite: (id) => { const i = S ? S.sites.findIndex((s) => s.id === id) : -1; if (i >= 0) pickSite(i); return i >= 0; }, openDept };
 })();
