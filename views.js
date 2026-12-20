@@ -77,7 +77,7 @@ function ensureStyles(urls) {
 }
 
 // ---- the panel ----------------------------------------------------------------------------------------------
-let panel = null, host = null, handle = null, mountedId = null, token = 0, opener = null;
+let panel = null, host = null, handle = null, mountedId = null, token = 0, opener = null, stilled = [];
 let clock = { day: 0, end: 0, playing: false, raf: 0, lastT: 0, acc: 0 };
 const el = (tag, props, ...kids) => { const n = document.createElement(tag); Object.assign(n, props || {}); kids.forEach((k) => n.append(k)); return n; };
 let parts = {};
@@ -95,7 +95,9 @@ function viewLinks(current) {
 function buildPanel() {
   if (panel) return;
   opener = document.activeElement;
-  panel = el('div', { className: 'smv ss', tabIndex: -1 });
+  // Not "ss": the page's ".ss button" look would land on the buttons the views draw. Only the panel's own head and
+  // foot take it.
+  panel = el('div', { className: 'smv', tabIndex: -1 });
   panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-labelledby', 'smvTitle');
   const title = el('h2', { id: 'smvTitle' });
   const label = el('p', { className: 'smv-label' });
@@ -104,13 +106,13 @@ function buildPanel() {
   const copy = el('button', { className: 'smv-copy', type: 'button', textContent: 'Copy link' });
   const shareRow = el('div', { className: 'smv-sharerow' }, share, copy);
   const links = el('div', { className: 'smv-nav' });
-  const head = el('div', { className: 'smv-head bevel' }, el('div', { className: 'smv-top' }, title, close), label, links, shareRow);
+  const head = el('div', { className: 'smv-head bevel ss' }, el('div', { className: 'smv-top' }, title, close), label, links, shareRow);
   host = el('div', { className: 'smv-stage' });
   const play = el('button', { className: 'smv-play', type: 'button', textContent: '▶ Play' });
   const range = el('input', { className: 'smv-day', type: 'range', min: 0, max: 0, value: 0, ariaLabel: 'Study day' });
   const readout = el('span', { className: 'smv-readout lcd', textContent: 'Day 0' });
   const picked = el('span', { className: 'smv-picked', textContent: 'Click something in the view to pick it.' });
-  const foot = el('div', { className: 'smv-foot bevel' }, play, range, readout, picked);
+  const foot = el('div', { className: 'smv-foot bevel ss' }, play, range, readout, picked);
   panel.append(head, host, foot);
   parts = { title, label, links, share, shareRow, copy, play, range, readout, picked, foot };
 
@@ -127,6 +129,9 @@ function buildPanel() {
   // view used it (to put down a card it had pinned).
   panel.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); leave(); } });
   document.body.append(panel);
+  // The page behind is inert while the panel is open: Tab stays in the panel, and no key or click reaches the page.
+  stilled = [...document.body.children].filter((n) => n !== panel && !n.inert);
+  stilled.forEach((n) => { n.inert = true; });
   panel.focus({ preventScroll: true });
 }
 
@@ -207,6 +212,8 @@ function closeView() {
   token++;
   unmount();
   if (panel) { panel.remove(); panel = null; host = null; parts = {}; }
+  stilled.forEach((n) => { n.inert = false; });
+  stilled = [];
   const back = opener && opener.isConnected ? opener : document.getElementById('viewsLink');
   opener = null;
   if (back && back.focus) back.focus({ preventScroll: true });

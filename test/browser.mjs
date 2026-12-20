@@ -373,12 +373,14 @@ try {
         const stage = document.querySelector('.smv .sm-stage'), sb = stage ? stage.getBoundingClientRect() : { width: 0, height: 0 };
         return { panel: !!panel && r.width > 0 && r.height > 0, hash: location.hash, about: !document.getElementById('viz').hidden && document.getElementById('vizTitle').textContent === 'What is simstudy?',
           label: (document.querySelector('.smv-label') || {}).textContent || '', share: (document.querySelector('.smv-share') || {}).value, copy: !!document.querySelector('.smv-copy'),
-          scroll: document.documentElement.scrollWidth, inner: innerWidth, sw: sb.width, sh: sb.height, cfg: !!(window.__sim.S && window.__sim.S.cfg) };
+          scroll: document.documentElement.scrollWidth, inner: innerWidth, sw: sb.width, sh: sb.height, cfg: !!(window.__sim.S && window.__sim.S.cfg),
+          own: !!document.querySelector('.smv-stage') && !document.querySelector('.smv-stage').closest('.ss') && !document.querySelector('.smv-stage .ss') };
       }, id);
       const ink = await drawn(p);
       check(up && got.panel && got.hash === '#' + id + '-view' && got.cfg, `${tag}the view is mounted in its panel, the address kept, the page started under it`);
       check(!got.about && /sim\.data/.test(got.label) && /Simulated/.test(got.label), `${tag}About stays shut, and the panel says the study is sim.data's simulated one`);
       check(got.share === server.url + '#' + id + '-view' && got.copy, `${tag}the share field holds the view's address, with a Copy link button`);
+      check(got.own, `${tag}the page's own button look does not reach the view's stage (no .ss around or inside it)`);
       check(ink.ok, `${tag}the view drew (${ink.ink} pixels of ink, ${ink.shapes} SVG shapes)`);
       if (viewport.width < 500) check(got.scroll <= got.inner && got.sw >= 340 && got.sh > 0, `${tag}nothing runs off the side (${got.scroll} of ${got.inner}), and the stage is ${Math.round(got.sw)} by ${Math.round(got.sh)}`);
       check(clean(seen), `${tag}no console error, no page error, no outside request` + (clean(seen) ? '' : ` (${told(seen)})`));
@@ -416,6 +418,12 @@ try {
       await p.keyboard.press('Space'); await frames(p, 5);
       const after = await p.evaluate(() => document.getElementById('play').textContent);
       check(before === after && await p.evaluate(() => !!document.querySelector('.smv')), `views: Space in the panel does not play the page behind it ("${before}" stays "${after}")`);
+      let kept = true;
+      for (let i = 0; i < 40; i++) { await p.keyboard.press('Tab'); if (!await p.evaluate(() => !!document.activeElement && !!document.activeElement.closest('.smv'))) { kept = false; break; } }
+      await p.keyboard.press('Space'); await frames(p, 5);
+      const after2 = await p.evaluate(() => document.getElementById('play').textContent);
+      check(kept && before === after2, `views: Tab keeps focus in the panel, and Space there still does not play the page ("${before}" stays "${after2}")`);
+      await p.evaluate(() => document.querySelector('.smv').focus()); // Space may have pinned a card in the view, which Escape would put down first
       await p.keyboard.press('Escape');
       check(await p.evaluate(() => !document.querySelector('.smv') && location.hash === ''), 'views: Escape closes the panel');
       // The panel's own clock: the slider moves the view's day.
