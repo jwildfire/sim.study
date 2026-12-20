@@ -1,0 +1,122 @@
+// The __NAME__ view (views/__ID__/), __PIXEL__: its mount contract on the two
+// made-up fixtures (one through the study.builder adapter) and on the vendored
+// datasim study, with a stand-in document and a canvas that takes any call.
+//
+// Prepared by Sim Study's sim.study.viz skill (contribute __ID__). Add tests of
+// the view's own pure helpers below, as the other per-view tests do.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { checkView, checkHandle } from '../core/contract.js';
+import { fromDatasimPrebuilt } from '../adapter/datasim.js';
+import { fromStudyBuilder } from '../adapter/studybuilder.js';
+import * as view from '../views/__ID__/index.js';
+import { VIEWS } from '../views/index.js';
+import { tinyStudy } from './fixtures/tiny-study.js';
+import { tinyBuiltStudy } from './fixtures/tiny-built-study.js';
+import { createFakeDocument } from './helpers/fake-dom.js';
+
+const prebuilt = JSON.parse(readFileSync(fileURLToPath(new URL('../vendor/datasim/0.1.0/prebuilt.json', import.meta.url)), 'utf8'));
+const STUDIES = [
+  ['the made-up fixture', tinyStudy()],
+  ['the made-up study.builder fixture', fromStudyBuilder(tinyBuiltStudy({ dataManagement: true }))],
+  ['the vendored datasim study', fromDatasimPrebuilt(prebuilt)],
+];
+
+/** A 2D context that takes any call and any property, with the objects drawing calls hand back. */
+function anyContext() {
+  const gradient = { addColorStop() {} };
+  const pattern = { setTransform() {} };
+  const pixels = (w, h) => {
+    const width = Math.max(1, Math.floor(Math.abs(Number(w)) || 1));
+    const height = Math.max(1, Math.floor(Math.abs(Number(h)) || 1));
+    return { data: new Uint8ClampedArray(4 * width * height), width, height, colorSpace: 'srgb' };
+  };
+  const base = {
+    measureText: (t) => ({ width: String(t).length * 8, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 }),
+    createLinearGradient: () => gradient,
+    createRadialGradient: () => gradient,
+    createConicGradient: () => gradient,
+    createPattern: () => pattern,
+    getImageData: (x, y, w, h) => pixels(w, h),
+    createImageData: (w, h) => (w && typeof w === 'object' ? pixels(w.width, w.height) : pixels(w, h)),
+    getLineDash: () => [],
+    getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+    isPointInPath: () => false,
+    isPointInStroke: () => false,
+  };
+  return new Proxy(base, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) });
+}
+
+/** A stand-in document whose canvases take any drawing call. */
+function makeDoc() {
+  const doc = createFakeDocument();
+  const make = doc.createElement.bind(doc);
+  doc.createElement = (tag) => {
+    const el = make(tag);
+    if (tag === 'canvas') {
+      const ctx = anyContext();
+      el.getContext = () => ctx;
+    }
+    return el;
+  };
+  return doc;
+}
+
+/** The element tree as text: tags, attributes and text, in order. */
+const serialize = (n) => (n.nodeType === 3 ? n.textContent : `<${n.tagName}${[...n.attributes].map(([k, v]) => ` ${k}="${v}"`).join('')}>${n.childNodes.map(serialize).join('')}</${n.tagName}>`);
+
+/** Mount the view on a fresh element of a fresh stand-in document. */
+function mounted(study) {
+  const doc = makeDoc();
+  const el = doc.createElement('div');
+  const handle = view.mount(el, study, { reducedMotion: true });
+  return { doc, el, handle };
+}
+
+test('meta keeps the contract', () => {
+  assert.deepEqual(checkView(view), []);
+  assert.equal(view.meta.id, '__ID__');
+  assert.equal(view.meta.version, 0);
+});
+
+test('views/index.js lists the view with its stylesheet', () => {
+  const entry = VIEWS.find((v) => v.view === view);
+  assert.ok(entry, 'the view is in VIEWS');
+  assert.equal(entry.css, __CSS__);
+});
+
+for (const [name, study] of STUDIES) {
+  test(`on ${name}: a day looks the same however it was reached, the host's calls (select too) send no select, and destroy cleans up`, () => {
+    const last = study.meta.endDay;
+    const mid = Math.floor(last / 2);
+    const a = mounted(study);
+    assert.deepEqual(checkHandle(a.handle), []);
+    a.handle.setDay(mid);
+    const b = mounted(study);
+    for (const d of [last, 0, mid + 3, mid]) b.handle.setDay(d);
+    assert.equal(serialize(b.el), serialize(a.el), `day ${mid} looks the same however it was reached`);
+
+    const sent = [];
+    a.handle.on('select', (s) => sent.push(s));
+    const someone = study.participants.find((p) => p.enrollDay != null) || study.participants[0];
+    a.handle.follow(someone.id);
+    a.handle.setDay(last);
+    a.handle.follow('no-such-participant');
+    a.handle.follow(null);
+    a.handle.select({ kind: 'site', id: study.sites[0].id });
+    a.handle.select({ kind: 'site', id: 'no-such-site' });
+    a.handle.select({ kind: 'department', id: 'headquarters' });
+    a.handle.select(null);
+    a.handle.setDay(0);
+    assert.deepEqual(sent, [], 'setDay, follow and select send no select');
+
+    a.handle.destroy();
+    b.handle.destroy();
+    assert.equal(a.el.childNodes.length, 0, 'destroy leaves the element empty');
+    assert.doesNotThrow(() => a.handle.select({ kind: 'site', id: study.sites[0].id }), 'select after destroy does nothing');
+    assert.deepEqual(a.doc.forbidden, []);
+    assert.deepEqual(b.doc.forbidden, []);
+  });
+}
