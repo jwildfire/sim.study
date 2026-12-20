@@ -1,6 +1,7 @@
 /* Sim Study: the clock, the city and the panels.
    Two engines give it a study: built.js plays one that study.builder built; sim.js makes one up.
-   One network call, for study.builder's list of ready-made studies and a study picked from it. One thing is stored in the browser: that the About panel has been seen. */
+   One call to another site, for study.builder's list of ready-made studies and a study picked from it, made only when the Study menu opens.
+   study.machine's views (views.js, at #<id>-view) fetch one file from this page's own site. One thing is stored in the browser: that the About panel has been seen. */
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -669,7 +670,7 @@
     requestAnimationFrame(frame);
     if (wanted && SCN && SCN.list.some((x) => x.id === wanted)) SCN.start(wanted);
     else if (/#training\b/.test(location.hash) && SCN && SCN.course) openCourse();
-    else if (firstVisit() && !/about=off/.test(location.hash)) openAbout();
+    else if (firstVisit() && !/about=off/.test(location.hash) && !/^#[a-z][a-z-]*-view$/.test(location.hash)) openAbout();
   });
   window.__sim = { get S() { return S; }, tick, render, openViz, openChooser, openAbout, openCourse, openStudyView, start, set tab(v) { tab = v; }, set sel(v) { sel = v; } };
 })();

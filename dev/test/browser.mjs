@@ -13,6 +13,11 @@
 // --all also fetches every built study on study.builder's list (needs the
 // network) and makes the same check at each study's last review. A study
 // with no ALT or no bilirubin must say so in words where the chart would be.
+//
+// Then it opens every study.machine view at its own address (#<id>-view), in
+// light and dark, at 1280 by 800 and 390 by 844: each must draw, with no console
+// error and no request outside the test server. Then the views' history: links,
+// Back, reload, Close, Escape, an unknown view, and the made-up trial.
 
 import { createRequire } from 'module';
 import path from 'path';
@@ -193,6 +198,7 @@ try {
     const hp = await newPage({ viewport: { width: 1280, height: 800 } });
     await hp.goto(server.url + '#training');
     check(await hp.waitForSelector('#panel #courseTally', { timeout: 60000 }).then(() => true).catch(() => false) && await hp.evaluate(() => document.getElementById('tab-train').getAttribute('aria-selected') === 'true'), 'training: the address #training opens the tab');
+    check(await hp.evaluate(() => !document.querySelector('.smv') && !!window.SimStudy.views && window.SimStudy.views.mounted === null), 'training: the address #training opens no view panel');
     await hp.close();
   }
   // ---- the scenario, played through from its address with the right answers ----
@@ -220,6 +226,7 @@ try {
       sp.on('pageerror', (e) => errors.push(tag + e.message));
       await sp.goto(server.url + '#scenario=' + CASE.id);
       await sp.waitForSelector('#scnGo:not([disabled])', { timeout: 60000 });
+      check(await sp.evaluate(() => !document.querySelector('.smv')), `${tag}the address opens no view panel`);
       const ready = await sp.evaluate(() => ({ day: window.__sim.S.day, date: window.__sim.S.gsm.date, play: document.getElementById('play').disabled, tabs: getComputedStyle(document.getElementById('tabs')).display, notice: document.querySelector('.scn-notice').textContent, status: (document.querySelector('.scn-status') || {}).textContent || '' }));
       check(ready.day === CASE.day && ready.date === CASE.date, `${tag}the clock stops on day ${ready.day}, review of ${ready.date}`);
       check(ready.play && ready.tabs === 'none', `${tag}Play is held and the step panel has taken the tabs' place`);
@@ -320,6 +327,133 @@ try {
       check(true, `${tag}listed beside its study in the Study menu`);
       await shot(sp, CASE.id + '-8-menu');
       await sp.close();
+    }
+  }
+  // ---- study.machine's views, each at its own address (#<id>-view) ----
+  {
+    const own = new URL(server.url).origin;
+    // A page that records what must not happen on it: an error in the console or the page, and a request to anywhere
+    // but the test server (seen even when --offline cuts it).
+    const watched = async (options) => {
+      const p = await newPage(options);
+      const seen = { console: [], page: [], outside: [] };
+      p.on('console', (m) => { if (m.type() === 'error') seen.console.push(m.text()); });
+      p.on('pageerror', (e) => seen.page.push(e.message));
+      p.on('request', (r) => { const u = r.url(); if (!/^(data|blob):/.test(u) && new URL(u).origin !== own) seen.outside.push(u); });
+      return { p, seen };
+    };
+    const clean = (seen) => seen.console.length === 0 && seen.page.length === 0 && seen.outside.length === 0;
+    const told = (seen) => [...seen.console.map((t) => 'console: ' + t), ...seen.page.map((t) => 'page: ' + t), ...seen.outside.map((t) => 'request: ' + t)].join(' | ').slice(0, 400);
+    const mounted = (p, id) => p.waitForFunction((v) => window.SimStudy && window.SimStudy.views && window.SimStudy.views.mounted === v, id, { timeout: 30000 }).then(() => true).catch(() => false);
+    const frames = (p, n = 10) => p.evaluate((k) => new Promise((r) => { const f = () => (k-- > 0 ? requestAnimationFrame(f) : r()); f(); }), n);
+    // What a view left on its stage: canvas pixels that differ from the corner one, or SVG shapes (flow draws SVG).
+    const drawn = (p) => p.evaluate(() => {
+      let ink = 0;
+      for (const c of document.querySelectorAll('.smv canvas')) {
+        if (!c.width || !c.height) continue;
+        const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        for (let i = 4; i < px.length; i += 4) if (px[i] !== px[0] || px[i + 1] !== px[1] || px[i + 2] !== px[2] || px[i + 3] !== px[3]) ink++;
+      }
+      const shapes = document.querySelectorAll('.smv svg circle, .smv svg rect, .smv svg path, .smv svg line, .smv svg polygon').length;
+      return { ink, shapes, ok: ink > 500 || shapes > 20 };
+    });
+    const ids = await page.evaluate(() => window.SimStudy && window.SimStudy.views ? [...window.SimStudy.views.ids] : []);
+    check(ids.join(',') === 'classic,under-city,subway,flow,factory,tree', `views: study.machine lists ${ids.length} views (${ids.join(', ')})`);
+    const SIZES = [{ width: 1280, height: 800 }, { width: 390, height: 844 }];
+    for (const id of ids) for (const colorScheme of ['light', 'dark']) for (const viewport of SIZES) {
+      const tag = `view #${id}-view, ${colorScheme}, ${viewport.width} by ${viewport.height}: `;
+      const { p, seen } = await watched({ colorScheme, viewport });
+      // No about=off: a first visit through a view address must not open About behind the panel.
+      await p.goto(server.url + '#' + id + '-view');
+      const up = await mounted(p, id);
+      await p.waitForFunction(() => window.__sim && window.__sim.S && window.__sim.S.cfg, null, { timeout: 60000 }).catch(() => {});
+      await frames(p);
+      const got = await p.evaluate((v) => {
+        const panel = document.querySelector(`.smv[data-view="${v}"]`), r = panel && panel.getBoundingClientRect();
+        const stage = document.querySelector('.smv .sm-stage'), sb = stage ? stage.getBoundingClientRect() : { width: 0, height: 0 };
+        return { panel: !!panel && r.width > 0 && r.height > 0, hash: location.hash, about: !document.getElementById('viz').hidden && document.getElementById('vizTitle').textContent === 'What is simstudy?',
+          label: (document.querySelector('.smv-label') || {}).textContent || '', share: (document.querySelector('.smv-share') || {}).value, copy: !!document.querySelector('.smv-copy'),
+          scroll: document.documentElement.scrollWidth, inner: innerWidth, sw: sb.width, sh: sb.height, cfg: !!(window.__sim.S && window.__sim.S.cfg),
+          own: !!document.querySelector('.smv-stage') && !document.querySelector('.smv-stage').closest('.ss') && !document.querySelector('.smv-stage .ss') };
+      }, id);
+      const ink = await drawn(p);
+      check(up && got.panel && got.hash === '#' + id + '-view' && got.cfg, `${tag}the view is mounted in its panel, the address kept, the page started under it`);
+      check(!got.about && /sim\.data/.test(got.label) && /Simulated/.test(got.label), `${tag}About stays shut, and the panel says the study is sim.data's simulated one`);
+      check(got.share === server.url + '#' + id + '-view' && got.copy, `${tag}the share field holds the view's address, with a Copy link button`);
+      check(got.own, `${tag}the page's own button look does not reach the view's stage (no .ss around or inside it)`);
+      check(ink.ok, `${tag}the view drew (${ink.ink} pixels of ink, ${ink.shapes} SVG shapes)`);
+      if (viewport.width < 500) check(got.scroll <= got.inner && got.sw >= 340 && got.sh > 0, `${tag}nothing runs off the side (${got.scroll} of ${got.inner}), and the stage is ${Math.round(got.sw)} by ${Math.round(got.sh)}`);
+      check(clean(seen), `${tag}no console error, no page error, no outside request` + (clean(seen) ? '' : ` (${told(seen)})`));
+      if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `view-${id}-${colorScheme}-${viewport.width}.png`) });
+      await p.close();
+    }
+    // History: the header link, the panel's links, Back, reload, Close, Escape, and Space kept from the page behind.
+    {
+      const { p, seen } = await watched({ viewport: { width: 1280, height: 800 } });
+      await p.goto(server.url + '#about=off');
+      await p.waitForFunction(() => window.__sim && window.__sim.S && window.__sim.S.cfg);
+      const study = await p.evaluate(() => window.__sim.S.cfg.id);
+      await p.click('#viewsLink');
+      check(await mounted(p, 'classic') && await p.evaluate(() => location.hash) === '#classic-view', 'views: the Views link in the bar opens #classic-view');
+      await p.click('.smv-links a[href="#tree-view"]');
+      const tree = await mounted(p, 'tree');
+      await p.click('.smv-links a[href="#flow-view"]');
+      const flow = await mounted(p, 'flow');
+      check(tree && flow && await p.evaluate(() => document.querySelectorAll('.smv').length === 1 && document.querySelectorAll('.smv .sm-stage-frame').length === 1), 'views: a link in the panel switches the view, and the old one is taken down');
+      await p.goBack(); const back1 = await mounted(p, 'tree');
+      await p.goBack(); const back2 = await mounted(p, 'classic');
+      check(back1 && back2, 'views: Back goes to the view before, one step at a time');
+      await p.goBack();
+      await p.waitForFunction(() => !document.querySelector('.smv'), null, { timeout: 5000 }).catch(() => {});
+      check(await p.evaluate((s) => !document.querySelector('.smv') && location.hash === '#about=off' && window.__sim.S.cfg.id === s && window.SimStudy.views.mounted === null, study), 'views: Back from the first view closes the panel, and the page is as it was');
+      await p.goto(server.url + '#subway-view'); await mounted(p, 'subway');
+      await p.reload();
+      check(await mounted(p, 'subway'), 'views: a reload on #subway-view opens the subway view again');
+      await p.click('.smv-close');
+      check(await p.evaluate(() => !document.querySelector('.smv') && location.hash === ''), 'views: Close takes the panel away and the view out of the address');
+      await p.goBack();
+      check(await mounted(p, 'subway'), 'views: Back after Close opens the view again');
+      await frames(p);
+      const before = await p.evaluate(() => document.getElementById('play').textContent);
+      await p.keyboard.press('Space'); await frames(p, 5);
+      const after = await p.evaluate(() => document.getElementById('play').textContent);
+      check(before === after && await p.evaluate(() => !!document.querySelector('.smv')), `views: Space in the panel does not play the page behind it ("${before}" stays "${after}")`);
+      let kept = true;
+      for (let i = 0; i < 40; i++) { await p.keyboard.press('Tab'); if (!await p.evaluate(() => !!document.activeElement && !!document.activeElement.closest('.smv'))) { kept = false; break; } }
+      await p.keyboard.press('Space'); await frames(p, 5);
+      const after2 = await p.evaluate(() => document.getElementById('play').textContent);
+      check(kept && before === after2, `views: Tab keeps focus in the panel, and Space there still does not play the page ("${before}" stays "${after2}")`);
+      await p.evaluate(() => document.querySelector('.smv').focus()); // Space may have pinned a card in the view, which Escape would put down first
+      await p.keyboard.press('Escape');
+      check(await p.evaluate(() => !document.querySelector('.smv') && location.hash === ''), 'views: Escape closes the panel');
+      // The panel's own clock: the slider moves the view's day.
+      await p.goto(server.url + '#factory-view'); await mounted(p, 'factory');
+      await p.evaluate(() => { const r = document.querySelector('.smv-day'); r.value = '40'; r.dispatchEvent(new Event('input', { bubbles: true })); });
+      check(await p.evaluate(() => /Day 40$/.test(document.querySelector('.smv-readout').textContent)), 'views: the slider sets the view\'s day');
+      check(clean(seen), 'views: no console error, no page error, no outside request while moving between views' + (clean(seen) ? '' : ` (${told(seen)})`));
+      await p.close();
+    }
+    // An address that names no view: the panel says so and lists the views; nothing is logged as an error.
+    {
+      const { p, seen } = await watched({ viewport: { width: 1280, height: 800 } });
+      await p.goto(server.url + '#nope-view');
+      await p.waitForSelector('.smv .smv-msg');
+      await frames(p);
+      const t = await p.evaluate(() => ({ msg: document.querySelector('.smv .smv-msg').textContent, links: document.querySelectorAll('.smv-links a').length }));
+      check(/No view called nope/.test(t.msg) && t.links === 6 && clean(seen), `views: #nope-view says "${t.msg.slice(0, 40)}…", lists ${t.links} views, logs no error`);
+      await p.close();
+    }
+    // The made-up trial on the page does not stop the views: they draw their own study.
+    {
+      const { p, seen } = await watched({ viewport: { width: 1280, height: 800 } });
+      await p.goto(server.url + '#study=made-up&about=off');
+      await p.waitForFunction(() => window.__sim && window.__sim.S && window.__sim.S.cfg);
+      const made = await p.evaluate(() => window.__sim.S.cfg.id);
+      await p.evaluate(() => window.SimStudy.views.open('classic'));
+      const up = await mounted(p, 'classic'); await frames(p);
+      const ink = await drawn(p);
+      check(up && ink.ok && made === 'ORG-301' && clean(seen), `views: with the made-up trial (${made}) on the page, the classic view still draws sim.data's study (${ink.ink} pixels)`);
+      await p.close();
     }
   }
   check(errors.length === 0, errors.length ? 'page errors: ' + errors.join(' | ') : 'no page errors');
