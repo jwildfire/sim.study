@@ -30,6 +30,9 @@ if (NEEDS.some((p) => !existsSync(path.join(ROOT, p)))) {
 }
 
 const pg = await import(pathToFileURL(HELPER).href);
+const { stripComments } = await import(pathToFileURL(path.join(SKILL, 'scripts', 'source.js')).href);
+// the maintainers' tool that writes data-notes/pilot.md; it runs the pilot's scripts with node:vm, the helper never does
+const notesTool = await import(pathToFileURL(path.join(SKILL, 'tools', 'pilot-notes.mjs')).href);
 const rules = await import(pathToFileURL(path.join(SKILL, 'scripts', 'view-rules.js')).href);
 const { PLAYGROUND_NAME, HOST, CSP } = pg;
 const ALLOWED_BASH = 'Bash(node "${CLAUDE_SKILL_DIR}/scripts/playground.mjs" *)';
@@ -176,10 +179,11 @@ test('the skill folder holds the skill, its helper, the host page, the example a
   assert.deepEqual(readdirSync(path.join(ROOT, '.claude')), ['skills'], 'no settings or hooks next to the skill');
   assert.deepEqual(readdirSync(path.join(ROOT, '.claude', 'skills')), ['sim.study.viz']);
   assert.deepEqual(listing(SKILL), [
-    'SKILL.md', 'examples', 'examples/swimmer', 'examples/swimmer/README.md', 'examples/swimmer/index.js', 'examples/swimmer/swimmer.css',
+    'SKILL.md', 'data-notes', 'data-notes/pilot.md', 'examples', 'examples/swimmer', 'examples/swimmer/README.md', 'examples/swimmer/index.js', 'examples/swimmer/swimmer.css',
     'host', 'host/host.css', 'host/host.js', 'host/index.html',
     'scripts', 'scripts/playground.mjs', 'scripts/source.js', 'scripts/view-rules.js',
     'templates', 'templates/CHECKLIST.md.txt', 'templates/view.test.js.txt',
+    'tools', 'tools/pilot-notes.mjs',
   ].map((p) => p.split('/').join(path.sep)));
   const home = new RegExp(['/', '(?:Users|home)', '/[^/\\s]+'].join(''));
   for (const p of [...listing(SKILL).map((r) => path.join(SKILL, r)), fileURLToPath(import.meta.url)]) {
@@ -208,17 +212,18 @@ test('the host page carries the server\'s policy, with no inline script, style o
 
 test('the helper uses Node built-ins only: no child processes, outbound network, environment or opener', () => {
   const src = readFileSync(HELPER, 'utf8');
-  for (const m of src.matchAll(/^import\b[^;]*?from '([^']+)';/gms)) assert.match(m[1], /^node:(?:http|crypto|fs|path|url|vm|zlib)$/, m[1]);
-  // the one other place it runs code: the pilot study's two fixed scripts, in a context of their own
-  assert.deepEqual(Array.from(src.matchAll(/\brunInContext\(([^,]+),/g), (m) => m[1]), ['readFileSync(join(repo', "'var window = this;'"]);
-  assert.deepEqual(Array.from(src.matchAll(/\brun\(([^)]+)\);/g), (m) => m[1]), ['`${SB}/study.builder.js`', 'PILOT_FILE']);
-  assert.match(src, /createContext\(\{ TextEncoder, TextDecoder, crypto: Object\.freeze\(\{ subtle: webcrypto\.subtle \}\) \}\)/);
+  for (const m of src.matchAll(/^import\b[^;]*?from '([^']+)';/gms)) assert.match(m[1], /^node:(?:http|crypto|fs|path|url)$/, m[1]);
+  // it runs no code but its own and the fixed modules below: no vm, eval, Function or require
+  for (const word of [/\bvm\b/, /node:vm/, /\bFunction\b/, /\brequire\b/, /runInContext|createContext|runInNewContext|compileFunction/]) assert.doesNotMatch(src, word, String(word));
+  assert.deepEqual(src.match(/\beval\b/g), ['eval'], "eval only as a word in the list of reserved words an id's import name may not be");
+  assert.match(src, /'throw true try typeof var void while with yield await eval arguments undefined'/);
+  const code = stripComments(src, { strings: 'blank' });
+  for (const word of [/\bvm\b/, /\beval\b/, /\bFunction\b/, /\brequire\b/]) assert.doesNotMatch(code, word, `${word} in the helper's code`);
   // it loads code in one place, three fixed files; the other import( is text it writes for the browser
   const loads = Array.from(src.matchAll(/\bimport\s*\(([^)]*\))?/g), (m) => m[0]).filter((m) => !m.startsWith("import('node:")); // JSDoc types
   assert.deepEqual(loads, [
     "import(pathToFileURL(join(SKILL_DIR, 'scripts', 'view-rules.js')",
     "import(pathToFileURL(join(repo, SM, 'adapter', 'datasim.js')",
-    "import(pathToFileURL(join(repo, SM, 'adapter', 'studybuilder.js')",
     "import(pathToFileURL(join(repo, SM, 'core', 'study.js')",
     'import(${q(`../views/${v.id}/index.js`)',
   ], loads.join(' | '));
@@ -1177,8 +1182,8 @@ test('init copies the pilot study and study.builder\'s script; DATA.md describes
     ['pilot/cdisc-pilot-protocol.study.js', 'data/cdisc-pilot-protocol.study.js'],
   ]) assert.equal(sha(path.join(root, to)), sha(path.join(ROOT, from)), to);
   assert.equal(sha(path.join(root, 'adapter', 'studybuilder.js')), sha(path.join(ROOT, 'vendor/study.machine/adapter/studybuilder.js')));
-  // opened as Sim Study's page opens it: study.builder's openStudy, then Study Machine's study.builder adapter
-  const { study } = await pg.readPilot(c);
+  // opened as Sim Study's page opens it (by the maintainers' tool, not the helper)
+  const study = await notesTool.openPilot(c);
   const { validateStudy } = await import(pathToFileURL(path.join(root, 'core', 'study.js')).href);
   assert.deepEqual(validateStudy(study), []);
   assert.equal(study.meta.sourceInfo.name, 'study.builder');
@@ -1187,7 +1192,7 @@ test('init copies the pilot study and study.builder\'s script; DATA.md describes
   assert.equal(study.meta.endDay, 182);
   assert.ok(study.tables.Raw_AE && study.tables.Raw_AE.dayColumn === 'row_dt');
   const notes = readFileSync(path.join(root, 'DATA.md'), 'utf8');
-  for (const must of ["## 1. sim.data's example study (the default)", '## 2. The CDISC pilot study', '## How the two studies differ',
+  for (const must of ["## 1. sim.data's example study (the default)", '## 2. The CDISC pilot study', "## How the pilot study differs from sim.data's example study",
     '- Participants: 120;', 'to 182', 'Tables only in the example: ', 'Raw_QUERY', 'has no event log', '`test/fixtures/tiny-built-study.js`', '`row_dt`']) {
     assert.ok(notes.includes(must), `DATA.md says ${must}`);
   }
@@ -1230,6 +1235,36 @@ test('the host page offers both studies, opens the pilot with no fetch, and pass
   assert.match(ex, /select\(target\) \{/);
   const skill = readFileSync(path.join(SKILL, 'SKILL.md'), 'utf8');
   assert.match(skill, /select\(target\) \{ +\/\/ the host's site; never sends select/);
+});
+
+test('the pilot\'s notes are a file of the skill, current for this clone, and init copies them into DATA.md, running nothing', async () => {
+  const committed = readFileSync(path.join(SKILL, 'data-notes', 'pilot.md'), 'utf8');
+  assert.equal(committed, await notesTool.pilotNotesText(ROOT), 'data-notes/pilot.md is what tools/pilot-notes.mjs writes for these files');
+  for (const rel of ['data/cdisc-pilot-protocol.study.js', 'vendor/study.builder/study.builder.js', 'vendor/study.machine/adapter/studybuilder.js', 'vendor/sim.data/prebuilt.json']) {
+    assert.ok(committed.includes(`sha256 ${sha(path.join(ROOT, rel))} ${rel}\n`), `the notes record ${rel}`);
+  }
+  const skillText = readFileSync(path.join(SKILL, 'SKILL.md'), 'utf8');
+  assert.doesNotMatch(skillText, /tools\/|pilot-notes/, 'SKILL.md does not point the agent at the tool');
+  assert.doesNotMatch(readFileSync(HELPER, 'utf8'), /tools\/|pilot-notes\.mjs/, 'the helper does not run the tool');
+  // current: copied as they are, with no warning
+  const c = clone();
+  await pg.initPlayground(at(c));
+  const notes = readFileSync(path.join(c, PLAYGROUND_NAME, 'DATA.md'), 'utf8');
+  const body = committed.slice(committed.indexOf('-->\n') + 4);
+  assert.ok(notes.includes(body.replace(/\n+$/, '')), 'DATA.md holds the notes');
+  assert.doesNotMatch(notes, /may be out of date/);
+  assert.doesNotMatch(notes, /sha256 [0-9a-f]{64}/, 'the header stays out of DATA.md');
+  // a pilot file that differs: the notes all the same, and one line saying so
+  writeFileSync(path.join(c, 'data', 'cdisc-pilot-protocol.study.js'), readFileSync(path.join(c, 'data', 'cdisc-pilot-protocol.study.js'), 'utf8') + '\n');
+  await pg.initPlayground(at(c));
+  const stale = readFileSync(path.join(c, PLAYGROUND_NAME, 'DATA.md'), 'utf8');
+  assert.equal(stale.match(/may be out of date/g).length, 1);
+  assert.ok(stale.includes(body.replace(/\n+$/, '')));
+  // the same for study.builder's script
+  const c2 = clone();
+  writeFileSync(path.join(c2, 'vendor', 'study.builder', 'study.builder.js'), '// another version\n');
+  await pg.initPlayground(at(c2));
+  assert.match(readFileSync(path.join(c2, PLAYGROUND_NAME, 'DATA.md'), 'utf8'), /The notes on the pilot study below may be out of date/);
 });
 
 // --- run ---------------------------------------------------------------------------------------------------

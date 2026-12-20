@@ -159,7 +159,7 @@ Decide, and keep it simple:
   (a site's marks, or its participants' lanes); otherwise, or for an id or kind the view does not
   know, do nothing. Every handle must have it: Study Machine 0.2.0's `checkHandle` asks for it.
 - Both studies: the view must work on sim.data's example study and on the pilot study, and the
-  host page's Study menu switches between them. They differ (see the end of `DATA.md`): the pilot
+  host page's Study menu switches between them. They differ (see `DATA.md`): the pilot
   has no event log of its own (Study Machine's study.builder adapter makes the events from the
   dated rows, as on Sim Study's page), fewer tables (no queries, data entry or deaths table), other
   columns in tables of the same name, a row's day from its own date, and 182 days instead of a
@@ -426,5 +426,8 @@ folder, and the reader uses the newest.
 - Going back to an earlier day does not give the earlier picture: something carries over from the
   day before. Compute everything in `render()` from `day` and `followId`.
 - The page says it could not load the sim.data study, or the pilot study: run `init` again.
-- The view works on one study and not the other: compare the two in `DATA.md` ("How the two
-  studies differ"); look tables and columns up by name and skip what is missing.
+- The view works on one study and not the other: compare the two in `DATA.md` ("How the pilot
+  study differs from sim.data's example study"); look tables and columns up by name and skip
+  what is missing.
+- `DATA.md` says the notes on the pilot study may be out of date: this clone's pilot files are
+  not the ones the notes were written from. Use them as a guide, and check in the browser.

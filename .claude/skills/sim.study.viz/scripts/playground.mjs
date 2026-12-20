@@ -13,8 +13,9 @@
 // Rules this file keeps:
 // - Node 20 or later, built-in modules only.
 // - It never loads or runs a view's code, or any file in the playground. The
-//   only code it loads is fixed files of this clone (see repoModule and
-//   readPilot).
+//   only modules it loads are fixed files of this clone (see repoModule). It
+//   runs no other code: the pilot study's notes are a file shipped with the
+//   skill (data-notes/pilot.md), compared by sha256, never worked out here.
 // - It reads only from this clone (vendor/ and the skill's own folder) and the
 //   playground folder.
 // - It writes only inside ./study-machine-playground/ in the clone's top folder:
@@ -26,9 +27,7 @@
 //   browser opened. The server listens on 127.0.0.1 only and answers GET and HEAD.
 
 import { createServer } from 'node:http';
-import { createHash, randomBytes, webcrypto } from 'node:crypto';
-import { createContext, runInContext } from 'node:vm';
-import { gunzipSync } from 'node:zlib';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   constants as fsConstants,
   copyFileSync,
@@ -68,9 +67,12 @@ export const CSP =
 /** Where Sim Study keeps its pinned copies. */
 const SM = 'vendor/study.machine';
 const SD = 'vendor/sim.data';
-const SB = 'vendor/study.builder';
+export const SB = 'vendor/study.builder';
 /** The study Sim Study's page plays first (the CDISC pilot study), as the page loads it: a script that sets window.SIM_STUDY_FILE. */
-const PILOT_FILE = 'data/cdisc-pilot-protocol.study.js';
+export const PILOT_FILE = 'data/cdisc-pilot-protocol.study.js';
+/** The pilot study's notes for DATA.md, shipped with the skill, and the clone's files they were written from. */
+export const PILOT_NOTES = 'data-notes/pilot.md';
+export const PILOT_SOURCES = Object.freeze([PILOT_FILE, `${SB}/study.builder.js`, `${SM}/adapter/studybuilder.js`, `${SD}/prebuilt.json`]);
 /** Where the playground keeps the study the host page loads. */
 const DATA_PATH = 'study/prebuilt.json';
 /** A view id: lower-case letters in words joined by single dashes, as Study Machine's import rule allows. */
@@ -132,12 +134,11 @@ const NEEDED = [
  * always a fixed path inside the clone, never anything in the playground.
  *
  * @param {string} repo  The clone's top folder.
- * @param {'adapter'|'built'|'study'|'rules'} which
+ * @param {'adapter'|'study'|'rules'} which
  */
 function repoModule(repo, which) {
   if (which === 'rules') return import(pathToFileURL(join(SKILL_DIR, 'scripts', 'view-rules.js')).href);
   if (which === 'adapter') return import(pathToFileURL(join(repo, SM, 'adapter', 'datasim.js')).href);
-  if (which === 'built') return import(pathToFileURL(join(repo, SM, 'adapter', 'studybuilder.js')).href);
   if (which === 'study') return import(pathToFileURL(join(repo, SM, 'core', 'study.js')).href);
   throw new Error(`not a module of this clone: ${which}`);
 }
@@ -496,37 +497,21 @@ async function readPrebuilt(repo, file) {
 }
 
 /**
- * Open the clone's pilot study as Sim Study's page does: built.js opens
- * data/cdisc-pilot-protocol.study.js with study.builder's openStudy, and
- * views-stage.js turns it into a study with Study Machine's study.builder
- * adapter, titled with the protocol's name. The two scripts are fixed files of
- * this clone, run in a context of their own that holds only TextEncoder,
- * TextDecoder and crypto.subtle (no require, process, fetch or file access).
+ * The pilot study's notes for DATA.md: the skill's data-notes/pilot.md, read
+ * as text, with whether the clone's files it was written from still have the
+ * sha256 it records. Nothing is run: the notes were written beforehand, from
+ * those files, by the skill's maintainers.
  *
  * @param {string} repo
- * @returns {Promise<{study: object}>}
+ * @returns {{body: string, current: boolean}}
  */
-export async function readPilot(repo = REPO_ROOT) {
-  const context = createContext({ TextEncoder, TextDecoder, crypto: Object.freeze({ subtle: webcrypto.subtle }) });
-  const run = (rel) => runInContext(readFileSync(join(repo, rel), 'utf8'), context, { filename: rel, timeout: 20000 });
-  let opened;
-  try {
-    run(`${SB}/study.builder.js`);
-    runInContext('var window = this;', context);
-    run(PILOT_FILE);
-    const file = context.SIM_STUDY_FILE;
-    if (!file || typeof file.gz !== 'string') throw new Error('it sets no SIM_STUDY_FILE with a gz field');
-    const text = gunzipSync(Buffer.from(file.gz, 'base64'), { maxOutputLength: MAX_DATA_BYTES }).toString('utf8');
-    opened = await context.StudyBuilder.openStudy(JSON.parse(text));
-  } catch (err) {
-    throw new Error(`${PILOT_FILE} could not be opened with ${SB}/study.builder.js (${err.message})`);
-  }
-  const [adapter, core] = await Promise.all([repoModule(repo, 'built'), repoModule(repo, 'study')]);
-  const title = (opened.protocol && (opened.protocol.name || opened.protocol.title)) || opened.id || 'pilot';
-  const study = adapter.fromStudyBuilder(opened, { title: String(title) });
-  const problems = core.validateStudy(study);
-  if (problems.length) throw new Error(`the pilot study does not pass the study rules: ${problems.slice(0, 5).join('; ')}`);
-  return { study };
+export function pilotNotes(repo = REPO_ROOT) {
+  const text = readFileSync(join(SKILL_DIR, PILOT_NOTES), 'utf8');
+  const end = text.indexOf('-->\n');
+  if (!text.startsWith('<!--') || end < 0) throw new Error(`${PILOT_NOTES} has no header`);
+  const recorded = new Map(Array.from(text.slice(0, end).matchAll(/^sha256 ([0-9a-f]{64}) (\S+)$/gm), (m) => [m[2], m[1]]));
+  const current = PILOT_SOURCES.every((rel) => recorded.get(rel) === sha256(join(repo, rel)));
+  return { body: text.slice(end + 4).replace(/^\n+/, ''), current };
 }
 
 /** What the host page calls the study. */
@@ -567,7 +552,7 @@ const plainName = (v) => (typeof v === 'string' && /^[A-Za-z0-9_.-]{1,40}$/.test
  * bare only when it is a plain short name, so nothing in the file can pass for
  * the helper's own words.
  */
-function studyNotes(study, heading, source) {
+export function studyNotes(study, heading, source) {
   const name = plainName;
   const count = (list, key) => list.reduce((m, x) => m.set(x[key] ?? '(none)', (m.get(x[key] ?? '(none)') || 0) + 1), new Map());
   const fmt = (m) => [...m].map(([k, v]) => `${k === '(none)' ? k : name(k)} ${v}`).join(', ');
@@ -609,14 +594,14 @@ function studyNotes(study, heading, source) {
   return lines;
 }
 
-/** What differs between the two studies, worked out from them, for DATA.md. */
-function studyDifferences(example, pilot) {
+/** How the pilot differs from sim.data's example study, worked out from the two, for the pilot's notes. */
+export function studyDifferences(example, pilot) {
   const tablesOf = (s) => new Set(Object.keys(s.tables));
   const typesOf = (s) => new Set(s.events.map((e) => e.type));
   const only = (a, b) => [...a].filter((x) => !b.has(x)).map(plainName).join(', ') || 'none';
   const [et, pt, ee, pe] = [tablesOf(example), tablesOf(pilot), typesOf(example), typesOf(pilot)];
   return [
-    '## How the two studies differ',
+    "## How the pilot study differs from sim.data's example study",
     '',
     "The view contract is the same for both: the same study object, the same handle (`setDay`, `follow`, `select`,",
     "`on`, `destroy`). The data differ, as they do on Sim Study's own page (`views-stage.js` draws the pilot study",
@@ -640,8 +625,8 @@ function studyDifferences(example, pilot) {
 
 /**
  * DATA.md: the study the host page loads by default (sim.data's example, or the
- * reader's file), the pilot study, how they differ, and Study Machine's two
- * test fixtures.
+ * reader's file), worked out from its file; the pilot study and how it differs,
+ * from the skill's notes (see pilotNotes); and Study Machine's two test fixtures.
  */
 function dataNotes(study, source, pilot) {
   const lines = [
@@ -658,8 +643,11 @@ function dataNotes(study, source, pilot) {
     "the column with the row's own day.",
     '',
     ...studyNotes(study, `1. ${source.heading} (the default)`, source.from),
-    ...studyNotes(pilot, '2. The CDISC pilot study', `Sim Study's ${PILOT_FILE}, opened with study.builder (${SB}/study.builder.js) and Study Machine's study.builder adapter, as Sim Study's page opens it`),
-    ...studyDifferences(study, pilot),
+    ...(pilot.current
+      ? []
+      : ['The notes on the pilot study below may be out of date: this clone\'s pilot files differ from the ones they were written from.', '']),
+    pilot.body.replace(/\n+$/, ''),
+    '',
     "## Study Machine's test fixtures",
     '',
     "Study Machine's tests also run every view on two made-up fixtures. Look tables and columns up by name and",
@@ -778,11 +766,11 @@ async function refresh(repo, root, log = () => {}) {
   writeInside(root, 'host/reader-views.js', registrySource(views, rec.label));
   writeInside(root, 'index.html', indexPage(builtIns, views));
   const source = rec.data.source === 'reader' ? `your file ${rec.data.file.replace(/[^A-Za-z0-9._/-]/g, '_')}` : "sim.data's example study (vendor/sim.data/prebuilt.json)";
-  const pilot = await readPilot(repo);
+  const pilot = pilotNotes(repo);
   const heading = rec.data.source === 'reader' ? 'Your sim.data study' : "sim.data's example study";
-  writeInside(root, 'DATA.md', dataNotes(read.study, { heading, from: source }, pilot.study));
+  writeInside(root, 'DATA.md', dataNotes(read.study, { heading, from: source }, pilot));
   log(`Data: ${source}: ${read.study.participants.length} participants, ${Object.keys(read.study.tables).length} tables, days 0 to ${read.study.meta.endDay}.`);
-  log(`Also: the CDISC pilot study (${PILOT_FILE}): ${pilot.study.participants.length} participants, ${Object.keys(pilot.study.tables).length} tables, days 0 to ${pilot.study.meta.endDay}.`);
+  log(`Also: the CDISC pilot study (${PILOT_FILE}), described from the skill's notes${pilot.current ? '' : ', which may be out of date: this clone\'s pilot files differ from the ones they were written from'}.`);
   log(`Your views: ${views.length ? views.map((v) => v.id).join(', ') : 'none yet'}. Study Machine's own: ${builtIns.map((b) => b.folder).join(', ')}.`);
 }
 
