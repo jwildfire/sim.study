@@ -14,10 +14,14 @@
 // network) and makes the same check at each study's last review. A study
 // with no ALT or no bilirubin must say so in words where the chart would be.
 //
-// Then it opens every study.machine view at its own address (#<id>-view), in
-// light and dark, at 1280 by 800 and 390 by 844: each must draw, with no console
-// error and no request outside the test server. Then the views' history: links,
-// Back, reload, Close, Escape, an unknown view, and the made-up trial.
+// Then study.machine's views. Each view at its own address (#<id>-view) for the
+// pilot study, in the city's place: at 1280 by 800 in light and dark and at 390 by
+// 844, it must draw, follow the page's clock, and log no error and make no request
+// outside the test server. Then the Views menu, Play, a study switch, selection
+// both ways, a chart over the view, the data's last day, Back and City; a link and
+// a reload; a study the views cannot read; the made-up trial's panel over the page
+// on sim.data's example study (its links, Back, Close, Escape, Space, Tab, clock);
+// an unknown view. --all also draws one built study from study.builder's list.
 
 import { createRequire } from 'module';
 import path from 'path';
@@ -329,7 +333,7 @@ try {
       await sp.close();
     }
   }
-  // ---- study.machine's views, each at its own address (#<id>-view) ----
+  // ---- study.machine's views: in the city's place for a built study, in a panel for the made-up trial ----
   {
     const own = new URL(server.url).origin;
     // A page that records what must not happen on it: an error in the console or the page, and a request to anywhere
@@ -344,93 +348,217 @@ try {
     };
     const clean = (seen) => seen.console.length === 0 && seen.page.length === 0 && seen.outside.length === 0;
     const told = (seen) => [...seen.console.map((t) => 'console: ' + t), ...seen.page.map((t) => 'page: ' + t), ...seen.outside.map((t) => 'request: ' + t)].join(' | ').slice(0, 400);
+    const ready = (p) => p.waitForFunction(() => window.__sim && window.__sim.S && window.__sim.S.cfg && window.SimStudy && window.SimStudy.views, null, { timeout: 60000 });
+    // The view in the panel (the made-up trial's fallback), and the view in the city's place.
     const mounted = (p, id) => p.waitForFunction((v) => window.SimStudy && window.SimStudy.views && window.SimStudy.views.mounted === v, id, { timeout: 30000 }).then(() => true).catch(() => false);
+    const staged = (p, id) => p.waitForFunction((v) => window.SimStudy && window.SimStudy.views && window.SimStudy.views.stage.mounted === v && window.SimStudy.views.stage.day !== null, id, { timeout: 30000 }).then(() => true).catch(() => false);
     const frames = (p, n = 10) => p.evaluate((k) => new Promise((r) => { const f = () => (k-- > 0 ? requestAnimationFrame(f) : r()); f(); }), n);
-    // What a view left on its stage: canvas pixels that differ from the corner one, or SVG shapes (flow draws SVG).
-    const drawn = (p) => p.evaluate(() => {
+    const play = (p, days) => p.evaluate((n) => { const sim = window.__sim, to = sim.S.day + n; let k = 0; while (sim.S.day < to && !sim.S.done && k++ < 3000) sim.tick(); }, days);
+    // What a view left in `sel`: canvas pixels that differ from the corner one, or SVG shapes (flow draws SVG).
+    const drawn = (p, sel) => p.evaluate((root) => {
       let ink = 0;
-      for (const c of document.querySelectorAll('.smv canvas')) {
+      for (const c of document.querySelectorAll(root + ' canvas')) {
         if (!c.width || !c.height) continue;
         const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
         for (let i = 4; i < px.length; i += 4) if (px[i] !== px[0] || px[i + 1] !== px[1] || px[i + 2] !== px[2] || px[i + 3] !== px[3]) ink++;
       }
-      const shapes = document.querySelectorAll('.smv svg circle, .smv svg rect, .smv svg path, .smv svg line, .smv svg polygon').length;
+      const shapes = document.querySelectorAll(root + ' svg circle, ' + root + ' svg rect, ' + root + ' svg path, ' + root + ' svg line, ' + root + ' svg polygon').length;
       return { ink, shapes, ok: ink > 500 || shapes > 20 };
-    });
+    }, sel);
     const ids = await page.evaluate(() => window.SimStudy && window.SimStudy.views ? [...window.SimStudy.views.ids] : []);
     check(ids.join(',') === 'classic,under-city,subway,flow,factory,tree', `views: study.machine lists ${ids.length} views (${ids.join(', ')})`);
-    const SIZES = [{ width: 1280, height: 800 }, { width: 390, height: 844 }];
-    for (const id of ids) for (const colorScheme of ['light', 'dark']) for (const viewport of SIZES) {
-      const tag = `view #${id}-view, ${colorScheme}, ${viewport.width} by ${viewport.height}: `;
-      const { p, seen } = await watched({ colorScheme, viewport });
-      // No about=off: a first visit through a view address must not open About behind the panel.
+    check(await page.evaluate(() => { const s = document.getElementById('viewPick'); return !!s && s.tagName === 'SELECT' && /^Views/.test(s.getAttribute('aria-label') || '') && [...s.options].map((o) => o.value).join(',') === 'city,classic,under-city,subway,flow,factory,tree' && s.value === 'city'; }), 'views: the Views menu in the bar is a select with a name, City first and chosen, then the six views');
+
+    // Each view, for the pilot study, in the city's place, from its address, mid-study.
+    const SIZES = [{ width: 1280, height: 800, colorScheme: 'light' }, { width: 1280, height: 800, colorScheme: 'dark' }, { width: 390, height: 844, colorScheme: 'light' }];
+    for (const id of ids) for (const { width, height, colorScheme } of SIZES) {
+      const tag = `stage #${id}-view, ${colorScheme}, ${width} by ${height}: `;
+      const { p, seen } = await watched({ colorScheme, viewport: { width, height } });
+      // No about=off: a first visit through a view address must not open About over the stage.
       await p.goto(server.url + '#' + id + '-view');
-      const up = await mounted(p, id);
-      await p.waitForFunction(() => window.__sim && window.__sim.S && window.__sim.S.cfg, null, { timeout: 60000 }).catch(() => {});
-      await frames(p);
+      await ready(p);
+      const up = await staged(p, id);
+      await play(p, 90); await frames(p);
       const got = await p.evaluate((v) => {
-        const panel = document.querySelector(`.smv[data-view="${v}"]`), r = panel && panel.getBoundingClientRect();
-        const stage = document.querySelector('.smv .sm-stage'), sb = stage ? stage.getBoundingClientRect() : { width: 0, height: 0 };
-        return { panel: !!panel && r.width > 0 && r.height > 0, hash: location.hash, about: !document.getElementById('viz').hidden && document.getElementById('vizTitle').textContent === 'What is simstudy?',
-          label: (document.querySelector('.smv-label') || {}).textContent || '', share: (document.querySelector('.smv-share') || {}).value, copy: !!document.querySelector('.smv-copy'),
-          scroll: document.documentElement.scrollWidth, inner: innerWidth, sw: sb.width, sh: sb.height, cfg: !!(window.__sim.S && window.__sim.S.cfg),
-          own: !!document.querySelector('.smv-stage') && !document.querySelector('.smv-stage').closest('.ss') && !document.querySelector('.smv-stage .ss') };
+        const wrap = document.getElementById('cityWrap').getBoundingClientRect(), sv = document.querySelector('#cityWrap > .sv'), r = sv ? sv.getBoundingClientRect() : {};
+        const frame = document.querySelector('.sv .sm-stage-frame'), f = frame ? frame.getBoundingClientRect() : { width: 0, height: 0 }, cap = document.querySelector('.sv-cap').getBoundingClientRect();
+        const gone = (id) => getComputedStyle(document.getElementById(id)).display === 'none';
+        return { study: window.__sim.S.cfg.id, day: window.__sim.S.day, shown: window.SimStudy.views.stage.day, hash: location.hash, pick: document.getElementById('viewPick').value,
+          panel: !!document.querySelector('.smv'), about: !document.getElementById('viz').hidden, name: sv && sv.getAttribute('aria-label'), role: sv && sv.getAttribute('role'),
+          inside: !!sv && r.left >= wrap.left - 1 && r.right <= wrap.right + 1 && r.top >= wrap.top - 1 && r.bottom <= wrap.bottom + 1,
+          fits: f.width > 0 && f.height > 0 && f.top >= cap.bottom - 1 && f.bottom <= wrap.bottom + 1, fw: Math.round(f.width), fh: Math.round(f.height),
+          city: gone('city') && gone('phase') && gone('hint'), scroll: document.documentElement.scrollWidth, inner: innerWidth,
+          ss: !!sv && !sv.closest('.ss') && !sv.querySelector('.ss') };
       }, id);
-      const ink = await drawn(p);
-      check(up && got.panel && got.hash === '#' + id + '-view' && got.cfg, `${tag}the view is mounted in its panel, the address kept, the page started under it`);
-      check(!got.about && /sim\.data/.test(got.label) && /Simulated/.test(got.label), `${tag}About stays shut, and the panel says the study is sim.data's simulated one`);
-      check(got.share === server.url + '#' + id + '-view' && got.copy, `${tag}the share field holds the view's address, with a Copy link button`);
-      check(got.own, `${tag}the page's own button look does not reach the view's stage (no .ss around or inside it)`);
+      const ink = await drawn(p, '.sv');
+      check(up && got.study === 'PILOT-PROTOCOL' && got.hash === '#' + id + '-view' && got.pick === id && !got.panel && !got.about, `${tag}the view is in the city's place for ${got.study}, the address and the Views menu name it, no panel and no About over it`);
+      check(got.shown === got.day && got.day >= 89, `${tag}the view shows the page's day (${got.shown} of ${got.day})`);
+      check(got.inside && got.fits && got.city && got.ss, `${tag}the view fills the stage (${got.fw} by ${got.fh}) under its caption, the city, its phase and its hint are hidden, and the page's button look stays out`);
+      check(got.role === 'region' && /view of PILOT-PROTOCOL/.test(got.name || ''), `${tag}the stage view has a name ("${got.name}")`);
       check(ink.ok, `${tag}the view drew (${ink.ink} pixels of ink, ${ink.shapes} SVG shapes)`);
-      if (viewport.width < 500) check(got.scroll <= got.inner && got.sw >= 340 && got.sh > 0, `${tag}nothing runs off the side (${got.scroll} of ${got.inner}), and the stage is ${Math.round(got.sw)} by ${Math.round(got.sh)}`);
+      if (width < 500) check(got.scroll <= got.inner, `${tag}nothing runs off the side (${got.scroll} of ${got.inner})`);
       check(clean(seen), `${tag}no console error, no page error, no outside request` + (clean(seen) ? '' : ` (${told(seen)})`));
-      if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `view-${id}-${colorScheme}-${viewport.width}.png`) });
+      if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `stage-${id}-${colorScheme}-${width}.png`) });
       await p.close();
     }
-    // History: the header link, the panel's links, Back, reload, Close, Escape, and Space kept from the page behind.
+
+    // The page's clock drives the view; the Views menu; a study switch; selection both ways; back to the city.
     {
       const { p, seen } = await watched({ viewport: { width: 1280, height: 800 } });
       await p.goto(server.url + '#about=off');
-      await p.waitForFunction(() => window.__sim && window.__sim.S && window.__sim.S.cfg);
-      const study = await p.evaluate(() => window.__sim.S.cfg.id);
-      await p.click('#viewsLink');
-      check(await mounted(p, 'classic') && await p.evaluate(() => location.hash) === '#classic-view', 'views: the Views link in the bar opens #classic-view');
+      await ready(p);
+      await p.selectOption('#viewPick', 'classic');
+      check(await staged(p, 'classic') && await p.evaluate(() => location.hash === '#classic-view' && !document.querySelector('.smv')), 'stage: choosing Classic city in the Views menu draws it in the city\'s place, and the address says #classic-view');
+      const d0 = await p.evaluate(() => window.SimStudy.views.stage.day);
+      await play(p, 30); await frames(p);
+      const d1 = await p.evaluate(() => ({ day: window.SimStudy.views.stage.day, page: window.__sim.S.day, cap: document.querySelector('.sv-cap').textContent }));
+      check(d1.day === d1.page && d1.day >= d0 + 29 && new RegExp('day ' + d1.day + '$').test(d1.cap), `stage: 30 days on the page's clock move the view from day ${d0} to day ${d1.day} ("${d1.cap}")`);
+      await p.click('#play');
+      await p.waitForFunction((d) => window.SimStudy.views.stage.day > d + 3, d1.day, { timeout: 10000 }).catch(() => {});
+      await p.click('#play');
+      const d2 = await p.evaluate(() => window.SimStudy.views.stage.day);
+      check(d2 > d1.day + 3, `stage: Play runs the view with the page (day ${d1.day} to ${d2})`);
+      // From the view to the page: a site's key in the view picks the site as a click in the city does.
+      const site = await p.evaluate(() => window.__sim.S.sites.find((s) => s.active).id);
+      // The view lists its sites' keys in the page's order (both by opening day, then file order), departments after.
+      const keyIx = await p.evaluate((sid) => window.__sim.S.sites.findIndex((x) => x.id === sid), site);
+      await p.focus(`.sv .sm-classic-key >> nth=${keyIx}`); await p.keyboard.press('Enter');
+      await frames(p, 3);
+      const picked = await p.evaluate(() => ({ sel: window.__sim.sel, id: window.__sim.sel === null ? null : window.__sim.S.sites[window.__sim.sel].id, tab: document.querySelector('#tabs [aria-selected="true"]').id, playing: document.getElementById('play').textContent }));
+      check(picked.id === site && picked.tab === 'tab-week', `stage: picking site ${site} in the view picks it on the page and opens Monitoring, as a click in the city does (${picked.id}, ${picked.tab})`);
+      // A department in the view opens its tab.
+      await p.focus('.sv .sm-classic-key >> text=/^Safety/'); await p.keyboard.press('Enter');
+      check(await p.evaluate(() => document.querySelector('#tabs [aria-selected="true"]').id === 'tab-safety'), 'stage: the Safety building in the view opens the Safety tab');
+      // From the page to the view: a site picked in the right panel is pressed in the view.
+      const other = await p.evaluate(() => { const sim = window.__sim, i = sim.S.sites.findIndex((s, k) => s.active && k !== sim.sel); sim.sel = i; return { id: sim.S.sites[i].id, i }; });
+      await frames(p, 3);
+      check(await p.evaluate((i) => { const keys = [...document.querySelectorAll('.sv .sm-classic-key')]; return keys[i].getAttribute('aria-pressed') === 'true' && keys.filter((b) => b.getAttribute('aria-pressed') === 'true').length === 1; }, other.i), `stage: a site picked on the page (${other.id}) is marked in the view`);
+      // A chart opens over the view, as over the city, and closing it shows the view again.
+      await p.evaluate(() => window.__sim.openViz('aeExplorer'));
+      const over = await p.evaluate(() => { const v = document.getElementById('viz'), r = v.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !v.hidden && v.contains(at) && !!document.querySelector('.sv'); });
+      await p.click('#vizClose');
+      check(over && await p.evaluate(() => document.getElementById('viz').hidden && window.SimStudy.views.stage.mounted === 'classic'), 'stage: a chart opens over the view, and Close shows the view again');
+      // Another view, then a study switch: the choice is kept.
+      await p.selectOption('#viewPick', 'tree');
+      await staged(p, 'tree');
+      await p.evaluate(() => window.__sim.start('built'));
+      const kept = await staged(p, 'tree');
+      check(kept && await p.evaluate(() => window.__sim.S.day <= 0 && window.SimStudy.views.stage.day === 0 && document.querySelectorAll('.sv').length === 1 && document.querySelectorAll('.sv .sm-stage-frame').length === 1), 'stage: opening the study again keeps the Christmas tree, drawn again from day 0, once');
+      // Past the last day of the data the view holds, and the caption says so.
+      await play(p, 400); await frames(p);
+      const end = await p.evaluate(() => ({ day: window.__sim.S.day, shown: window.SimStudy.views.stage.day, cap: document.querySelector('.sv-cap').textContent }));
+      const last = +((/the data end on day (\d+)/.exec(end.cap) || [])[1]);
+      check(end.day > last && end.shown === end.day && /so the view holds there$/.test(end.cap), `stage: past the data's last day the view holds ("${end.cap.slice(-55)}")`);
+      // Back goes to the view before; City gives the city back and takes the view out of the address.
+      await p.goBack();
+      check(await staged(p, 'classic'), 'stage: Back goes to the view before');
+      await p.selectOption('#viewPick', 'city');
+      await frames(p, 3);
+      const city = await p.evaluate(() => { const cv = document.getElementById('city'); return { hash: location.hash, sv: !!document.querySelector('.sv'), shown: getComputedStyle(cv).display !== 'none' && cv.clientWidth > 0, phase: getComputedStyle(document.getElementById('phase')).display !== 'none', on: window.__sim.stage.on }; });
+      const cityInk = await drawn(p, '#cityWrap');
+      check(city.hash === '' && !city.sv && city.shown && city.phase && !city.on && cityInk.ok, `stage: City takes the view away, the address has no view, and the city draws again (${cityInk.ink} pixels)`);
+      await p.goBack();
+      check(await staged(p, 'classic'), 'stage: Back after City shows the view again');
+      check(clean(seen), 'stage: no console error, no page error, no outside request while playing, picking and switching' + (clean(seen) ? '' : ` (${told(seen)})`));
+      await p.close();
+    }
+
+    // A link to a view lands in the stage for the pilot study, and so does a reload.
+    {
+      const { p, seen } = await watched({ viewport: { width: 1280, height: 800 } });
+      await p.goto(server.url + '#subway-view');
+      await ready(p);
+      const a = await staged(p, 'subway');
+      await p.reload(); await ready(p);
+      const b = await staged(p, 'subway');
+      check(a && b && await p.evaluate(() => !document.querySelector('.smv') && window.__sim.S.cfg.id === 'PILOT-PROTOCOL' && document.getElementById('viewPick').value === 'subway'), 'stage: #subway-view, opened and reloaded, draws the pilot study in the city\'s place');
+      // How fast, for the record (not a check): converting the study, mounting a view, and setDay while playing.
+      await p.click('#speedBtn'); await p.click('[data-speed="30"]'); // a speed button also starts the clock
+      await p.waitForTimeout(3000);
+      await p.click('#play');
+      const t = await p.evaluate(() => { const T = window.SimStudy.views.stage.timing, s = T.setDay.slice().sort((x, y) => x - y), q = (k) => s.length ? s[Math.min(s.length - 1, Math.floor(k * s.length))] : NaN; return { convert: T.convert, mount: T.mount, n: s.length, median: q(0.5), p95: q(0.95), max: s[s.length - 1] }; });
+      console.log(`  note: pilot study, subway view: convert ${t.convert.toFixed(0)} ms, mount ${t.mount.toFixed(0)} ms; setDay while playing at a month a second: ${t.n} calls, median ${t.median.toFixed(2)} ms, 95th percentile ${t.p95.toFixed(2)} ms, longest ${t.max.toFixed(2)} ms`);
+      check(clean(seen), 'stage: no console error, no page error, no outside request on a view link and reload' + (clean(seen) ? '' : ` (${told(seen)})`));
+      await p.close();
+    }
+
+    // A vector view stays sharp when the stage grows past 960 pixels: its canvas is made again, at least as wide as shown.
+    {
+      const { p, seen } = await watched({ viewport: { width: 1280, height: 800 } });
+      await p.goto(server.url + '#classic-view');
+      await ready(p); await staged(p, 'classic');
+      const sharp = () => p.evaluate(() => { const c = document.querySelector('.sv canvas'), f = document.querySelector('.sv .sm-stage').getBoundingClientRect(); return { backing: c.width, shown: Math.round(f.width * devicePixelRatio) }; });
+      const small = await sharp();
+      await p.setViewportSize({ width: 2400, height: 1400 });
+      await p.waitForFunction(() => { const c = document.querySelector('.sv canvas'), f = document.querySelector('.sv .sm-stage'); if (!c || !f) return false; const w = f.getBoundingClientRect().width; return w > 1100 && c.width >= Math.round(w * devicePixelRatio); }, null, { timeout: 5000 }).catch(() => {});
+      await staged(p, 'classic');
+      const big = await sharp();
+      check(small.backing >= small.shown && big.shown > 1100 && big.backing >= big.shown && clean(seen), `stage: Classic city keeps its canvas at least as wide as it is shown (${small.backing} for ${small.shown}, then ${big.backing} for ${big.shown} pixels)`);
+      await p.close();
+    }
+    // A built study the views cannot read: a short message in the stage, and the city one click away.
+    {
+      const { p, seen } = await watched({ viewport: { width: 1280, height: 800 } });
+      await p.goto(server.url + '#classic-view');
+      await ready(p); await staged(p, 'classic');
+      await p.evaluate(async () => { const sim = window.__sim, o = sim.S.study, broken = Object.create(o); broken.layers = o.layers.filter((l) => l.id !== 'raw'); await sim.start('built', null, broken, 'no-raw-layer'); });
+      await p.waitForSelector('.sv .sv-msg');
+      const msg = await p.evaluate(() => document.querySelector('.sv .sv-msg').textContent);
+      await p.click('.sv .sv-msg button');
+      check(/cannot draw .*no raw layer/.test(msg) && await p.evaluate(() => !document.querySelector('.sv') && location.hash === '' && getComputedStyle(document.getElementById('city')).display !== 'none'), `stage: a study the views cannot read says so ("${msg.slice(0, 60)}…"), and "Show the city" gives the city back`);
+      check(clean(seen), 'stage: no console error, no page error for a study the views cannot read' + (clean(seen) ? '' : ` (${told(seen)})`));
+      await p.close();
+    }
+
+    // The made-up trial: the views fall back to the panel over the page, on sim.data's example study, and say so.
+    {
+      const { p, seen } = await watched({ viewport: { width: 1280, height: 800 } });
+      await p.goto(server.url + '#study=made-up&about=off');
+      await ready(p);
+      const made = await p.evaluate(() => window.__sim.S.cfg.id);
+      await p.selectOption('#viewPick', 'classic');
+      const up = await mounted(p, 'classic'); await frames(p);
+      const ink = await drawn(p, '.smv');
+      const got = await p.evaluate(() => ({ notice: (document.querySelector('.smv-notice') || {}).textContent || '', label: (document.querySelector('.smv-label') || {}).textContent || '', sv: !!document.querySelector('.sv'), hash: location.hash, share: (document.querySelector('.smv-share') || {}).value }));
+      check(up && ink.ok && made === 'ORG-301' && !got.sv && got.hash === '#classic-view', `panel: with the made-up trial (${made}), Classic city opens in the panel over the page (${ink.ink} pixels), not in the stage`);
+      check(got.notice === 'This is an example study, because the made-up trial cannot feed the views yet.' && /sim\.data/.test(got.label) && /Simulated/.test(got.label), `panel: it says "${got.notice}", and names sim.data's simulated study`);
+      check(got.share === server.url + '#classic-view', 'panel: the share field holds the view\'s address');
+      if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'panel-made-up-classic.png') });
+      // The panel's links, Back, Close, Escape, Space, Tab, and its own clock.
       await p.click('.smv-links a[href="#tree-view"]');
       const tree = await mounted(p, 'tree');
       await p.click('.smv-links a[href="#flow-view"]');
       const flow = await mounted(p, 'flow');
-      check(tree && flow && await p.evaluate(() => document.querySelectorAll('.smv').length === 1 && document.querySelectorAll('.smv .sm-stage-frame').length === 1), 'views: a link in the panel switches the view, and the old one is taken down');
+      check(tree && flow && await p.evaluate(() => document.querySelectorAll('.smv').length === 1 && document.querySelectorAll('.smv .sm-stage-frame').length === 1), 'panel: a link in the panel switches the view, and the old one is taken down');
       await p.goBack(); const back1 = await mounted(p, 'tree');
       await p.goBack(); const back2 = await mounted(p, 'classic');
-      check(back1 && back2, 'views: Back goes to the view before, one step at a time');
-      await p.goBack();
-      await p.waitForFunction(() => !document.querySelector('.smv'), null, { timeout: 5000 }).catch(() => {});
-      check(await p.evaluate((s) => !document.querySelector('.smv') && location.hash === '#about=off' && window.__sim.S.cfg.id === s && window.SimStudy.views.mounted === null, study), 'views: Back from the first view closes the panel, and the page is as it was');
-      await p.goto(server.url + '#subway-view'); await mounted(p, 'subway');
-      await p.reload();
-      check(await mounted(p, 'subway'), 'views: a reload on #subway-view opens the subway view again');
+      check(back1 && back2, 'panel: Back goes to the view before, one step at a time');
       await p.click('.smv-close');
-      check(await p.evaluate(() => !document.querySelector('.smv') && location.hash === ''), 'views: Close takes the panel away and the view out of the address');
+      check(await p.evaluate(() => !document.querySelector('.smv') && location.hash === '' && document.getElementById('viewPick').value === 'city' && window.__sim.S.cfg.id === 'ORG-301'), 'panel: Close takes the panel away, the view out of the address, and the Views menu back to City');
       await p.goBack();
-      check(await mounted(p, 'subway'), 'views: Back after Close opens the view again');
+      check(await mounted(p, 'classic'), 'panel: Back after Close opens the view again');
       await frames(p);
       const before = await p.evaluate(() => document.getElementById('play').textContent);
       await p.keyboard.press('Space'); await frames(p, 5);
       const after = await p.evaluate(() => document.getElementById('play').textContent);
-      check(before === after && await p.evaluate(() => !!document.querySelector('.smv')), `views: Space in the panel does not play the page behind it ("${before}" stays "${after}")`);
+      check(before === after && await p.evaluate(() => !!document.querySelector('.smv')), `panel: Space in the panel does not play the page behind it ("${before}" stays "${after}")`);
       let kept = true;
-      for (let i = 0; i < 40; i++) { await p.keyboard.press('Tab'); if (!await p.evaluate(() => !!document.activeElement && !!document.activeElement.closest('.smv'))) { kept = false; break; } }
-      await p.keyboard.press('Space'); await frames(p, 5);
-      const after2 = await p.evaluate(() => document.getElementById('play').textContent);
-      check(kept && before === after2, `views: Tab keeps focus in the panel, and Space there still does not play the page ("${before}" stays "${after2}")`);
-      await p.evaluate(() => document.querySelector('.smv').focus()); // Space may have pinned a card in the view, which Escape would put down first
-      await p.keyboard.press('Escape');
-      check(await p.evaluate(() => !document.querySelector('.smv') && location.hash === ''), 'views: Escape closes the panel');
-      // The panel's own clock: the slider moves the view's day.
-      await p.goto(server.url + '#factory-view'); await mounted(p, 'factory');
+      // Past the panel's last control, focus may go to the browser's own bar (the body here), never to the page behind.
+      for (let i = 0; i < 40; i++) { await p.keyboard.press('Tab'); if (!await p.evaluate(() => { const a = document.activeElement; return !a || a === document.body || !!a.closest('.smv'); })) { kept = false; break; } }
+      check(kept, 'panel: Tab never takes focus to the page behind the panel');
       await p.evaluate(() => { const r = document.querySelector('.smv-day'); r.value = '40'; r.dispatchEvent(new Event('input', { bubbles: true })); });
-      check(await p.evaluate(() => /Day 40$/.test(document.querySelector('.smv-readout').textContent)), 'views: the slider sets the view\'s day');
-      check(clean(seen), 'views: no console error, no page error, no outside request while moving between views' + (clean(seen) ? '' : ` (${told(seen)})`));
+      check(await p.evaluate(() => /Day 40$/.test(document.querySelector('.smv-readout').textContent)), 'panel: the slider sets the view\'s day');
+      await p.evaluate(() => document.querySelector('.smv').focus());
+      await p.keyboard.press('Escape');
+      check(await p.evaluate(() => !document.querySelector('.smv') && location.hash === ''), 'panel: Escape closes the panel');
+      // A view chosen on a built study goes to the panel when the made-up trial opens, and back to the stage after.
+      await p.evaluate(() => window.__sim.start('built'));
+      await p.selectOption('#viewPick', 'factory');
+      const inStage = await staged(p, 'factory');
+      await p.evaluate(() => window.__sim.start('arcade', 7));
+      const inPanel = await mounted(p, 'factory');
+      check(inStage && inPanel && await p.evaluate(() => !document.querySelector('.sv') && getComputedStyle(document.getElementById('city')).display !== 'none' && /made-up trial/.test(document.querySelector('.smv-notice').textContent)), 'panel: with Factory chosen, opening the made-up trial moves the view to the panel, with the notice, and gives the stage back to the city');
+      check(clean(seen), 'panel: no console error, no page error, no outside request' + (clean(seen) ? '' : ` (${told(seen)})`));
       await p.close();
     }
     // An address that names no view: the panel says so and lists the views; nothing is logged as an error.
@@ -439,20 +567,28 @@ try {
       await p.goto(server.url + '#nope-view');
       await p.waitForSelector('.smv .smv-msg');
       await frames(p);
-      const t = await p.evaluate(() => ({ msg: document.querySelector('.smv .smv-msg').textContent, links: document.querySelectorAll('.smv-links a').length }));
-      check(/No view called nope/.test(t.msg) && t.links === 6 && clean(seen), `views: #nope-view says "${t.msg.slice(0, 40)}…", lists ${t.links} views, logs no error`);
+      const t = await p.evaluate(() => ({ msg: document.querySelector('.smv .smv-msg').textContent, links: document.querySelectorAll('.smv-links a').length, sv: !!document.querySelector('.sv') }));
+      check(/No view called nope/.test(t.msg) && t.links === 6 && !t.sv && clean(seen), `views: #nope-view says "${t.msg.slice(0, 40)}…", lists ${t.links} views, logs no error`);
       await p.close();
     }
-    // The made-up trial on the page does not stop the views: they draw their own study.
-    {
+    // --all: one built study from study.builder's list, in the stage.
+    if (ALL) {
       const { p, seen } = await watched({ viewport: { width: 1280, height: 800 } });
-      await p.goto(server.url + '#study=made-up&about=off');
-      await p.waitForFunction(() => window.__sim && window.__sim.S && window.__sim.S.cfg);
-      const made = await p.evaluate(() => window.__sim.S.cfg.id);
-      await p.evaluate(() => window.SimStudy.views.open('classic'));
-      const up = await mounted(p, 'classic'); await frames(p);
-      const ink = await drawn(p);
-      check(up && ink.ok && made === 'ORG-301' && clean(seen), `views: with the made-up trial (${made}) on the page, the classic view still draws sim.data's study (${ink.ink} pixels)`);
+      await p.goto(server.url + '#tree-view');
+      await ready(p); await staged(p, 'tree');
+      const listed = await p.evaluate(async () => {
+        const SB = window.StudyBuilder, sim = window.__sim;
+        const entry = (await SB.listStudies('https://jwildfire.github.io/study.builder/studies/index.json')).find((e) => e.build && e.id !== 'preset:cdisc-pilot-protocol');
+        if (!entry) return null;
+        const opened = await SB.openListed(entry); await sim.start('built', null, opened.study, entry.id);
+        return { entry: entry.id, id: sim.S.cfg.id, kind: sim.S.kind };
+      }).catch((e) => ({ error: String(e.message || e) }));
+      const up = listed && !listed.error && await staged(p, 'tree');
+      if (up) { await play(p, 60); await frames(p); }
+      const ink = up ? await drawn(p, '.sv') : { ok: false, ink: 0 };
+      check(!!up && listed.kind === 'built' && ink.ok && await p.evaluate(() => window.SimStudy.views.stage.day === window.__sim.S.day && !window.SimStudy.views.stage.error), `stage, from study.builder's list: ${listed ? listed.entry || listed.error : 'no built study listed'} draws in the Christmas tree view (${ink.ink} pixels)`);
+      const quiet = { ...seen, outside: [] };
+      check(clean(quiet), 'stage, from study.builder\'s list: no console error, no page error (requests to study.builder\'s site are expected here)' + (clean(quiet) ? '' : ` (${told(quiet)})`));
       await p.close();
     }
   }
