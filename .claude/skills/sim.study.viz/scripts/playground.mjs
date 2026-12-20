@@ -1096,7 +1096,7 @@ export async function contributeView({ cwd = process.cwd(), repo = REPO_ROOT, id
     '',
   ].join('\n'));
   put('CHECKLIST.md', fill('CHECKLIST.md.txt', values));
-  log(`Wrote ${PLAYGROUND_NAME}/${out}/ (${written.length} files), a new folder${run > 1 ? `; the older ${id}-1 to ${id}-${run - 1} are left as they were` : ''}. Nothing was sent anywhere.`);
+  log(`Wrote ${PLAYGROUND_NAME}/${out}/ (${written.length} files), a new folder${run === 2 ? `; the older ${id}-1 is left as it was` : run > 2 ? `; the older ${id}-1 to ${id}-${run - 1} are left as they were` : ''}. Nothing was sent anywhere.`);
   log(`  Next: read every file of the view, then follow ${PLAYGROUND_NAME}/${out}/CHECKLIST.md in your own fork of Study Machine.`);
   return written;
 }
