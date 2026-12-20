@@ -4,7 +4,7 @@
 
 ## What's new
 
-- **A Claude Code skill, `/sim.study.viz`.** It explains how sim.data, study.machine and Sim Study fit together, then turns a plain-language prompt into a study.machine view of the simulated study, in a playground folder in your clone that git ignores. It checks the view's source and serves it at 127.0.0.1, on your computer only, on a small host page with a day slider, play and pause, a follow picker and the last click.
+- **A Claude Code skill, `/sim.study.viz` (experimental).** It explains how sim.data, study.machine and Sim Study fit together, then turns a plain-language prompt into a study.machine view of the simulated study, in a playground folder in your clone that git ignores. It checks the view's source and serves it at 127.0.0.1, on your computer only, on a small host page with a day slider, play and pause, a follow picker and the last click.
 - **Propose it to study.machine, if you like.** On request it writes the files a study.machine pull request needs (the view, a test, the lines for the registry, front page, README and provenance) and a checklist that lists every file. You open the pull request; the skill runs no git and sends nothing.
 - **What it does not promise.** Its source check is a lint, not a sandbox, and the page's content security policy does not stop a page from navigating away or opening a WebRTC connection. Read a view's code before you serve it or run study.machine's tests on it: they run it in Node with your rights.
 

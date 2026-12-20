@@ -231,12 +231,14 @@ own files: `python3 -m http.server` or any static server will do.
 | `tools/vendor-list.mjs` | Writes the study.machine and sim.data entries in `vendor/SOURCE.json` from the copies and their source |
 | `data/` | The pilot study file, as a script, so the page opens it with no fetch |
 | `vendor/` | Copies of study.builder, safety.viz, gsm.viz, study.machine and sim.data's study, byte for byte. `vendor/SOURCE.json` records where each came from, its size and its checksum |
-| `.claude/skills/sim.study.viz/` | The `/sim.study.viz` skill: make a study.machine view of the simulated study on your own computer |
+| `.claude/skills/sim.study.viz/` | The `/sim.study.viz` skill (experimental): make a study.machine view of the simulated study on your own computer |
 
 To play a different study, build one with study.builder (with `snapshots: 'all'`), save it as a
 study file, and put it in `data/` in place of the pilot.
 
-## Make your own view: /sim.study.viz
+## Make your own view: /sim.study.viz (experimental)
+
+Experimental: the skill is new, and how it works may change between releases.
 
 This repository carries a Claude Code skill. Clone it, open Claude Code in the clone, and type
 `/sim.study.viz` with what you want to see, for example

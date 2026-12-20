@@ -1,6 +1,6 @@
 ---
 name: sim.study.viz
-description: Make a new Study Machine view of Sim Study's simulated trial from a plain-language prompt, and run it on this computer. Use when someone in a sim.study clone asks to visualize, chart, plot or animate the simulated study (participants, sites, adverse events, visits, labs, queries) as a view that replays day by day, or asks how sim.data, Study Machine and Sim Study fit together. It sets up ./study-machine-playground/ in the clone, writes the view there, checks its source, serves it at 127.0.0.1, and on request prepares the files to propose the view to Study Machine.
+description: Experimental. Make a new Study Machine view of Sim Study's simulated trial from a plain-language prompt, and run it on this computer. Use when someone in a sim.study clone asks to visualize, chart, plot or animate the simulated study (participants, sites, adverse events, visits, labs, queries) as a view that replays day by day, or asks how sim.data, Study Machine and Sim Study fit together. It sets up ./study-machine-playground/ in the clone, writes the view there, checks its source, serves it at 127.0.0.1, and on request prepares the files to propose the view to Study Machine.
 argument-hint: <what you want to see, e.g. "a swimmer plot of participants colored by arm">
 allowed-tools:
   - Read
@@ -10,6 +10,8 @@ allowed-tools:
 ---
 
 # Make a view of the simulated study
+
+Experimental: this skill is new and may change. Say so to the reader once, at the start.
 
 The reader asked for: $ARGUMENTS
 
