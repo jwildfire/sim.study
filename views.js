@@ -6,12 +6,14 @@
 
    Where a view draws, and which study:
    - A study that study.builder built (the CDISC pilot study, and every study on study.builder's list): in the left
-     stage, in the city's place, on the page's own clock (views-stage.js). The Views menu in the top bar switches
-     between the city and the six views; the choice is kept when another study opens.
+     stage, in the city's place, on the page's own clock (views-stage.js). Classic city is shown when the address names
+     no view; the View menu on the line over the stage switches between the six views, and the choice is kept when
+     another study opens. Sim Study's own city drawing is shown only where the views cannot draw the study.
    - The made-up trial has no dated tables for the views to read. For it a view opens in a panel over the whole page,
      on sim.data's example study (DS-001, seed 1, simulated, copied unchanged into vendor/sim.data/), on the panel's
      own clock, and the panel says that this is an example study.
-   The address always names what is shown: #<id>-view for a view, no view address for the city, so it can be shared.
+   The address names what is shown: #<id>-view for a view; no view address for the default (Classic city for a built
+   study, the page's own city for the made-up trial), so it can be shared.
 
    What it loads, all from this page's own site: this file and the study.machine modules it imports, on every page
    load; a view's stylesheets the first time it is shown; vendor/sim.data/prebuilt.json only the first time the panel
@@ -20,7 +22,7 @@
 
 import { VIEW_IDS, listViews, mountView } from './vendor/study.machine/views/index.js';
 import { fromDatasimPrebuilt } from './vendor/study.machine/adapter/datasim.js';
-import { createStage } from './views-stage.js?v=0.8.0-stage';
+import { createStage } from './views-stage.js?v=0.8.0-bar';
 
 const VIEW_HASH = /^#([a-z][a-z-]*)-view$/;
 const STUDY_URL = new URL('vendor/sim.data/prebuilt.json?v=0.2.0', import.meta.url);
@@ -236,39 +238,46 @@ function leave() {
 
 // ---- which view, where: the address decides ------------------------------------------------------------------
 const sim = window.__sim;
-const stage = createStage({ sim, wrap: document.getElementById('cityWrap'), ensureStyles, views, still, toCity: () => choose('city') });
+const DEFAULT_VIEW = 'classic';
+const stage = createStage({ sim, wrap: document.getElementById('stageArea'), caption: document.getElementById('stageCap'), ensureStyles, views, still, toCity: () => choose('city') });
 
-// The Views menu in the top bar: the city, then each view. It always shows what the address names.
-const picker = document.getElementById('viewPick');
-if (picker) {
-  views.forEach((v) => picker.append(el('option', { value: v.id, textContent: v.name })));
-  picker.addEventListener('change', () => choose(picker.value));
-}
-function syncPicker(id) { if (picker) picker.value = id && byId.has(id) ? id : 'city'; }
+// The View menu on the line over the stage is the page's (ui.js); it lists the views and calls `choose`. Its button
+// always names what the stage shows. `cityPinned`: "Show the city" was pressed after a view failed, for this study.
+let cityPinned = false, shownId = null;
+function syncPicker(id) { shownId = id && byId.has(id) ? id : null; if (sim && sim.viewLabel) sim.viewLabel(shownId); }
+const drawsHere = () => !!(sim && sim.S && sim.S.kind === 'built' && stage.canDraw());
+if (sim && sim.views) Object.assign(sim.views, { list: views, current: () => shownId, choose, drawsHere });
 
-/** Show the city ("city") or a view, and put it in the address, so the address is a link to what is shown. */
+/** Show a view and put it in the address, so the address is a link to what is shown; "city" gives the stage back to the page's own city. */
 function choose(id) {
-  if (id === 'city' || !byId.has(id)) { if (parseViewHash(location.hash)) history.pushState(null, '', location.pathname + location.search); route(); }
-  else if (location.hash !== '#' + id + '-view') location.hash = id + '-view'; // hashchange routes
-  else route();
+  if (id === 'city' || !byId.has(id)) { cityPinned = true; if (parseViewHash(location.hash)) history.pushState(null, '', location.pathname + location.search); route(); }
+  else { cityPinned = false; if (location.hash !== '#' + id + '-view') location.hash = id + '-view'; else route(); } // hashchange routes
 }
 
 /** Do what the address says, for the study on the page. Called on load, on hashchange and when a study opens. */
 function route() {
   const id = parseViewHash(location.hash);
-  syncPicker(id);
-  if (!id) { stage.hide(); if (panel) closeView(); return; }
-  if (!byId.has(id)) { stage.hide(); openView(id); return; }
+  if (id && !byId.has(id)) { stage.hide(); syncPicker(null); openView(id); return; }
   const S = sim && sim.S;
-  if (!S) return; // the study is still opening; the page calls route again when it is open
-  if (S.kind === 'built') { if (panel) closeView(); if (stage.mounted !== id || stage.error) stage.show(id); }
-  else { stage.hide(); openView(id); }
+  if (!S) { syncPicker(id); return; } // the study is still opening; the page calls route again when it is open
+  if (S.kind === 'built') {
+    if (panel) closeView();
+    // No view in the address: Classic city, unless the views cannot read this study or the city was asked for.
+    const want = id || (cityPinned || !stage.canDraw() ? null : DEFAULT_VIEW);
+    syncPicker(want);
+    if (!want) { stage.hide(); return; }
+    if (stage.mounted !== want || stage.error) stage.show(want);
+  } else {
+    // The made-up trial: the page's own city on the stage; a view in the address opens in the panel over the page.
+    stage.hide(); syncPicker(id);
+    if (id) openView(id); else if (panel) closeView();
+  }
 }
 
 window.addEventListener('hashchange', route);
 // A study opened on the page: a view that is up is taken down and drawn again for the new study (or, for the made-up
 // trial, opened in the panel).
-if (sim && sim.stage) sim.stage.study = () => { if (stage.on) stage.hide(); route(); };
+if (sim && sim.stage) sim.stage.study = () => { cityPinned = false; if (stage.on) stage.hide(); route(); };
 // A key pressed with nothing focused (the page body) while the panel is open does not reach the page behind it.
 window.addEventListener('keydown', (e) => {
   if (!panel || (e.target !== document.body && e.target !== document.documentElement)) return;
