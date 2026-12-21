@@ -7,7 +7,9 @@
    up to the lock and the analysis; the view holds still on the last day of the data.
 
    The page (ui.js, a classic script) and this module meet only through window.__sim: `stage` (on, frame, study),
-   `S`, `sel`, `pickSite(id)` and `openDept(building)`. views.js decides when a view is shown here. */
+   `S`, `sel`, `pickSite(id)`, `openDept(building)` and `caption()`. views.js decides when a view is shown here. The line
+   over the stage (its caption, the View menu, Full screen) is the page's; this module writes the caption while a view
+   is up. */
 
 import { mountView } from './vendor/study.machine/views/index.js';
 import { createStage as createViewStage, computeFit, STAGE_WIDTH, STAGE_HEIGHT } from './vendor/study.machine/core/stage.js';
@@ -27,9 +29,10 @@ export function studyKey(S) { return 'study:' + ((S.cfg && S.cfg.listed) || 'pil
 
 /**
  * The stage. `sim` is window.__sim, `wrap` the element the city is in (#cityWrap), `ensureStyles(urls)` links a
- * view's stylesheets once, `views` is study.machine's list, `toCity()` is what "Show the city" in a message does.
+ * view's stylesheets once, `views` is study.machine's list, `toCity()` is what "Show the city" in a message does,
+ * `caption` the page's caption element over the stage (one is made in the view's box when none is given).
  */
-export function createStage({ sim, wrap, ensureStyles, views, still, toCity }) {
+export function createStage({ sim, wrap, ensureStyles, views, still, toCity, caption: pageCaption }) {
   const byId = new Map(views.map((v) => [v.id, v]));
   const cache = new Map(); // study key -> { study, ms } or { error }
   let box = null, caption = null, host = null, handle = null, viewId = null, token = 0, error = null;
@@ -54,10 +57,10 @@ export function createStage({ sim, wrap, ensureStyles, views, still, toCity }) {
     if (box) return;
     box = el('section', { className: 'sv' });
     box.setAttribute('role', 'region');
-    caption = el('p', { className: 'sv-cap' });
+    caption = pageCaption || el('p', { className: 'sv-cap' });
     caption.setAttribute('aria-live', 'off');
     host = el('div', { className: 'sv-host' });
-    box.append(caption, host);
+    if (pageCaption) box.append(host); else box.append(caption, host);
     wrap.append(box);
   }
 
@@ -133,6 +136,7 @@ export function createStage({ sim, wrap, ensureStyles, views, still, toCity }) {
     unmountView();
     if (observer) { observer.disconnect(); observer = null; clearTimeout(regrow); }
     if (box) { box.remove(); box = null; caption = null; host = null; }
+    if (pageCaption && sim.caption && sim.S) pageCaption.textContent = sim.caption();
     error = null;
     wrap.classList.remove('staged');
     sim.stage.on = false;
@@ -152,7 +156,7 @@ export function createStage({ sim, wrap, ensureStyles, views, still, toCity }) {
       }
       const i = sim.sel, site = i === null || i === undefined ? null : (S.sites[i] || {}).id || null;
       if (site !== shown.sel) { shown.sel = site; handle.select(site ? { kind: 'site', id: site } : null); }
-      const text = byId.get(viewId).name + ' · ' + S.cfg.id + ' · ' + cap(S.phase) + ' · day ' + day +
+      const text = (sim.caption ? sim.caption() : byId.get(viewId).name + ' · ' + S.cfg.id + ' · ' + cap(S.phase) + ' · day ' + day) +
         (day > end ? ' · the data end on day ' + end + ', so the view holds there' : '');
       if (text !== shown.text) { shown.text = text; caption.textContent = text; }
     } catch (e) {
@@ -160,8 +164,11 @@ export function createStage({ sim, wrap, ensureStyles, views, still, toCity }) {
     }
   }
 
+  /** Whether the views can read the study on the page (it is converted, once, to find out). */
+  function canDraw() { const S = sim.S; return !!S && S.kind === 'built' && !convert(S).error; }
+
   return {
-    show, hide,
+    show, hide, canDraw,
     get mounted() { return viewId; },
     get day() { return handle ? shown.day : null; },
     get error() { return error; },
