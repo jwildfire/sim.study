@@ -5,3 +5,10 @@
 3. Add portfolio.js and portfolio.css. Group by area, order with a stable seed and assign equal blocks of hexes per study on a winding path. Consecutive blocks share edges. Outline exposed edges and fly one banner per country. Keep the map scrollable at small sizes.
 4. Wire views.js, views-stage.js, index.html and ui.js for links and the existing clock. Wrap Classic in portfolio-city.js with a banner, queue and stats. Forward its selections. Keep the made-up trial outside the map.
 5. Exercise local and fixture feeds in Chromium, check the original suite and pinned files, and update README and NEWS.
+
+## Second review
+
+- Keep the calendar and cache. Spread the cities along staggered, uneven bands and grow hex territories from connected paths through each country. Paint coasts, relief, forests and roads in portfolio-art.js.
+- Fit the world in the available stage. Add country banners that zoom to a therapeutic area and filter the turn totals. Let the reader pan and zoom independently and return from a city to the same place.
+- Draw new houses, farms and defenses from cumulative enrollment and site openings. Show arrivals from the last week and animate the landscape. Respect reduced motion.
+- Build the new portfolio city on Classic's public layout, scene and replay helpers. Give the campus and sites their own illustrated buildings in portfolio-town.js. Preserve selections, departments, the queue and the original Classic menu view.
