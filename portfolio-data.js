@@ -58,7 +58,10 @@ export function summarize(engine, csv) {
     if (engine.gsm?.day === d) {
       reviews.push({ day: d });
       const r = engine.reviews.at(-1);
-      latest = engine.sites.some(s => s.kri) ? { red: r.red, amber: r.amber } : null;
+      latest = engine.sites.some(s => s.kri) ? {
+        red: r.red, amber: r.amber,
+        bySite: new Map(engine.sites.filter(s => s.flag).map(s => [s.id, s.flag]))
+      } : null;
     }
     const daily = engine.daily.at(-1);
     days.push({

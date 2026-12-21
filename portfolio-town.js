@@ -43,6 +43,11 @@ function landscape(c,layout,id) {
       else tree(c,x,y,.9+r()*.9,r()>.42);
     }
   }
+  // Irrigated strips on the river bank.
+  for (let k=0;k<9;k++) {
+    const y=90+21*k;
+    for (let i=0;i<2;i++) farm(c,river(y)+65+i*39,y+i*7,1.25,k+i);
+  }
   for (const [x,y,s] of layout.trees) {
     if (Math.max(Math.abs(x-9),Math.abs(y-9))>4) tree(c,...P(x,y),s*1.18,x<8);
   }
@@ -102,7 +107,7 @@ export function mount(el,city) {
   c.scale(2,2);
   const root=h('div',{class:'pf-valley'},ground,art);
   el.appendChild(root);
-  let state, selected, destroyed=false;
+  let state, selected, flags, destroyed=false;
   const keys=new Map();
   function pick(target) {
     if (destroyed) return;
@@ -163,13 +168,21 @@ export function mount(el,city) {
         }
         building(c,x,y,dense?.86:1.36,s.enrolled>=10?'tower':'house','#b7462b',1+Math.min(2,Math.floor(s.enrolled/5)));
       }
-      key('site',s.id,x,y,(dense?'':s.id+' · ')+(open?s.enrolled:'◇'),open,s.picked);
-      keys.get(s.id).setAttribute('title',s.label);
+      const risk=flags?.bySite.get(s.id);
+      const mark=risk===2?' !!':risk===1?' !':'';
+      key('site',s.id,x,y,(dense?'':s.id+' · ')+(open?s.enrolled:'◇')+mark,open,s.picked);
+      const button=keys.get(s.id);
+      button.setAttribute('data-risk',risk || 0);
+      if (dense) {
+        if (!button.lastChild || button.lastChild===button.firstChild) button.appendChild(h('em'));
+        button.lastChild.textContent=s.label;
+      }
     }
   }
   function setDay(day) {
     if (destroyed) return;
     state=replay.at(day);
+    flags=city.series.days[Math.min(city.series.analysis,day)]?.flags;
     paint();
   }
   setDay(0);

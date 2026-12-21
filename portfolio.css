@@ -189,3 +189,12 @@
   50% { transform:translate(0,4%) rotate(5deg); }
   100% { transform:translate(75%,80%) rotate(-4deg); }
 }
+.pf-valley .pf-site[data-risk="1"] span { border-color:#ffcb40; color:#ffe098; background:#6c430e; }
+.pf-valley .pf-site[data-risk="2"] span { border-color:#ff9980; color:#ffddd7; background:#8a2520; }
+.pf-valley .pf-site em { position:absolute; bottom:55%; background:#122634; padding:3px; white-space:nowrap; opacity:0; pointer-events:none; }
+.pf-valley .pf-site:hover, .pf-valley .pf-site:focus-visible { z-index:2; }
+.pf-valley .pf-site:hover em, .pf-valley .pf-site:focus-visible em { opacity:1; }
+.pf-valley .pf-site[aria-pressed=true] span { outline:2px solid white; box-shadow:0 0 12px #ffdb66; }
+.pf-cart:before,.pf-cart:after { content:""; position:absolute; height:.42cqw; width:.42cqw; border-radius:50%; background:#573122; top:80%; }
+.pf-cart:before { left:-10%; }
+.pf-cart:after { right:-10%; }
