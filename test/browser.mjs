@@ -27,6 +27,18 @@
 // menus (mouse and keyboard); the bar on one line at 1280; the finished state;
 // Restart; Back one day, which must give exactly what stepping forward gives, for
 // the pilot study and for the made-up trial; where New trial and Autopilot went.
+//
+// Then the day bar (the readout as a slider): N for the pilot study and the
+// made-up trial against a fresh copy stepped to its end, and N worked out again
+// when Autopilot is switched; "Day X of N", the bar's width against day/N, the
+// date in the tooltip, the colors' contrast; dragging the handle forward and back,
+// a click and a tap that jump, a touch drag; each key; nothing moving before
+// day 0; the tab kept through a drag past the end; a drag a pixel at a time
+// across a phase change that never goes back; no phase while a day is aimed at;
+// that a seek back then forward shows what stepping shows (the HQ tab, the news,
+// the counts, the view); the bar held during a guided case; the seek times
+// (printed; the pilot's under a second); and the bar at 1280 in light and dark, on
+// one line, and at 390 by 844 and 360 by 780, every phase whole.
 // --all also draws one built study from study.builder's list.
 
 import { createRequire } from 'module';
@@ -687,10 +699,10 @@ try {
       const l2 = await oneLine();
       check(l2.rows === 1 && l2.h === l1.h && l2.cut && l2.right, `bar: at 1280 one line with a ${l2.name.length}-character study name, cut short with an ellipsis`);
       await p.evaluate(() => { window.__sim.S.cfg.listedName = null; window.__sim.render(); });
-      // The readout: day, date and phase in one display; the rest of the old second display is in the HQ tab.
+      // The readout: the day of N and the phase in one display (the date is in its tooltip); the rest of the old second display is in the HQ tab.
       await play(p, 98 - await p.evaluate(() => window.__sim.S.day)); await p.evaluate(() => window.__sim.render());
       const rd = await p.evaluate(() => ({ text: document.getElementById('readout').textContent, clock: (document.getElementById('clockLine') || {}).textContent || '' }));
-      check(/^Day 98 · \d+ \w+ \d{4} · Enrolling$/.test(rd.text) && /day 98 · week 15 · \d+ of 120 enrolled$/.test(rd.clock), `bar: one readout ("${rd.text}"); the weekday, week and enrolled count are in the HQ tab ("${rd.clock}")`);
+      check(/^Day 98 of 219 · Enrolling$/.test(rd.text) && /day 98 · week 15 · \d+ of 120 enrolled$/.test(rd.clock), `bar: one readout, day of N and phase ("${rd.text}"); the weekday, week and enrolled count are in the HQ tab ("${rd.clock}")`);
       // The speed key: a menu of the speeds with the current one checked; picking one plays at it.
       await p.click('#speedBtn');
       const sm = await p.evaluate(() => { const m = document.getElementById('pickMenu').getBoundingClientRect(), k = document.getElementById('speedBtn').getBoundingClientRect(); return { rows: [...document.querySelectorAll('#pickMenu [data-speed]')].map((r) => r.querySelector('b').textContent + (r.querySelector('i').textContent ? '[' + r.querySelector('i').textContent + ']' : '')).join(','), right: Math.abs(m.right - k.right) < 3, below: m.top >= k.bottom, open: document.getElementById('speedBtn').getAttribute('aria-expanded'), focus: document.activeElement.dataset.speed }; });
@@ -731,7 +743,7 @@ try {
       // Restart: day 0 of the same study, Back and Restart grey at the start.
       await p.click('#restart'); await frames(p, 3);
       const r0 = await p.evaluate(() => ({ day: window.__sim.S.day, id: window.__sim.S.cfg.id, readout: document.getElementById('readout').textContent, back: document.getElementById('back').disabled, restart: document.getElementById('restart').disabled }));
-      check(r0.day === -1 && r0.id === 'PILOT-PROTOCOL' && /^Day 0 · /.test(r0.readout) && r0.back && r0.restart, `restart: back to day 0 of the same study ("${r0.readout}"), with Back and Restart grey there`);
+      check(r0.day === -1 && r0.id === 'PILOT-PROTOCOL' && /^Day 0 of 219 · /.test(r0.readout) && r0.back && r0.restart, `restart: back to day 0 of the same study ("${r0.readout}"), with Back and Restart grey there`);
       await p.click('#stepBtn');
       check(await p.evaluate(() => window.__sim.S.day === 0 && document.getElementById('back').disabled && !document.getElementById('restart').disabled), 'back: grey on day 0, Restart live');
       // Finished: Play is a grey stop square, Forward is grey; Restart, Back and Speed stay live.
@@ -776,6 +788,338 @@ try {
       const quiet = { ...seen, outside: [], console: seen.console.filter((t) => !/ERR_FAILED|net::/.test(t)) };
       check(clean(quiet), 'back: no page error on the made-up trial' + (clean(quiet) ? '' : ` (${told(quiet)})`));
       await p.close();
+    }
+    // ---- the day bar: the readout is a slider over the whole run, "Day X of N" over a bar of the share gone by ----
+    {
+      const SHOTS = process.env.SHOTS || '';
+      // A picture of the top bar alone, a little taller than it is.
+      const barShot = async (p, name) => { if (!SHOTS) return; const r = await p.evaluate(() => { const b = document.getElementById('bar').getBoundingClientRect(); return { x: 0, y: Math.max(0, b.top - 2), width: innerWidth, height: b.height + 6 }; }); await p.screenshot({ path: path.join(SHOTS, name + '.png'), clip: r }); };
+      // Everything the bar says about itself, and where its fill and handle are as a share of the track.
+      const bar = (p) => p.evaluate(() => {
+        const t = document.getElementById('rdTrack'), r = t.getBoundingClientRect(), f = document.getElementById('rdFill').getBoundingClientRect(), g = document.getElementById('rdGrip').getBoundingClientRect();
+        return { day: window.__sim.S.day, end: window.__sim.end, phase: window.__sim.S.phase, done: window.__sim.S.done, text: document.getElementById('readout').textContent, title: document.getElementById('readout').title,
+          role: t.getAttribute('role'), label: t.getAttribute('aria-label'), min: t.getAttribute('aria-valuemin'), max: t.getAttribute('aria-valuemax'), now: t.getAttribute('aria-valuenow'), vt: t.getAttribute('aria-valuetext'),
+          off: t.getAttribute('aria-disabled'), tab: t.tabIndex, cls: t.className, grip: getComputedStyle(document.getElementById('rdGrip')).display,
+          share: (f.width - 2) / (r.width - 4), at: (g.left + g.width / 2 - r.left - 2) / (r.width - 4), width: r.width,
+          play: document.getElementById('play').getAttribute('aria-label'), said: document.getElementById('rdSay').textContent, seek: window.__sim.lastSeek };
+      });
+      // The x of day `d` on the bar (the fill's edge runs from 2 pixels in to 2 short of the end), and the bar's middle line.
+      const xOf = (p, d) => p.evaluate((day) => { const r = document.getElementById('rdTrack').getBoundingClientRect(); return { x: r.left + 2 + (r.width - 4) * day / window.__sim.end, y: r.top + r.height / 2 }; }, d);
+      // The handle's notches against the words: the notches (top and bottom, their height from the CSS) must stay clear of
+      // the glyphs of "Day 0123456789 of", descender included, measured in the words' own font, by at least half a pixel
+      // (fonts differ a little from one system to the next).
+      const notchClear = (p) => p.evaluate(() => {
+        const t = document.getElementById('rdDay'), c = document.createElement('canvas').getContext('2d'); c.font = getComputedStyle(t).font;
+        const m = c.measureText('Day 0123456789 of'), r = t.getBoundingClientRect(), base = r.top + (r.height - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent;
+        const g = document.getElementById('rdGrip').getBoundingClientRect(), h = +(/([\d.]+)px/.exec(getComputedStyle(document.getElementById('rdGrip')).backgroundSize) || [0, 99])[1];
+        const top = base - m.actualBoundingBoxAscent, bottom = base + m.actualBoundingBoxDescent;
+        const above = top - g.top - h, below = g.bottom - h - bottom;
+        return { ok: Math.min(above, below) >= 0.5, gap: Math.min(above, below).toFixed(1), above: above.toFixed(1), below: below.toFixed(1), h };
+      });
+      const gripAt = (p) => p.evaluate(() => { const g = document.getElementById('rdGrip').getBoundingClientRect(); return { x: g.left + g.width / 2, y: g.top + g.height / 2 }; });
+      // The study as the page shows it: the clock, the readout, the line over the stage, the news, the counts and the HQ tab.
+      const state = (p) => p.evaluate(() => { const S = window.__sim.S; window.__sim.tab = 'over'; window.__sim.render(); return JSON.stringify({ day: S.day, phase: S.phase, done: S.done, readout: document.getElementById('readout').textContent, cap: document.getElementById('stageCap').textContent, news: S.news.map((n) => n.day + ' ' + n.kind + ' ' + n.text), shown: [...document.querySelectorAll('#news li')].map((li) => li.textContent), counts: [S.nRand, S.nScreened, S.aes.length, S.spent, S.openQ, S.pending, S.cuts.length, S.snapshots.length, (S.reviews || []).length, S.milestones.length], sites: S.sites.map((x) => [x.active, x.rand, x.screened, x.flag, x.monitor, x.aeN, x.visitsBy, x.found]), panel: document.getElementById('panel').textContent }); });
+
+      // Steps the clock (as Play does, a day at a time) to day `d`.
+      const playTo = (p, d) => p.evaluate((to) => { const sim = window.__sim; let k = 0; while (sim.S.day < to && !sim.S.done && k++ < 3000) sim.tick(); sim.render(); }, d);
+      // The pilot study, 1280 by 800.
+      {
+        const { p, seen } = await watched({ viewport: { width: 1280, height: 800 } });
+        await p.goto(server.url + '#about=off');
+        await ready(p); await staged(p, 'classic');
+        // N: the clock's last day, read from the study without stepping, is where a fresh copy stepped to its end stops.
+        const N = await p.evaluate(async () => { const o = await window.SimStudy.openFile(window.SIM_STUDY_FILE), x = window.SimStudy.fromBuilt(o, window.SIM_STUDY_FILE); let n = 0; while (!x.done && n++ < 5000) x.step(); return { end: window.__sim.end, day: x.day, last: x.last, date: x.dateOf(x.day).toISOString().slice(0, 10), phase: x.phase }; });
+        check(N.end === 219 && N.day === 219 && N.date === '2012-09-06' && N.phase === 'analyzed' && N.last === 182, `day bar: N for the pilot study is ${N.end}, the day a fresh copy stepped to its end stops on (${N.date}, ${N.phase}; the data end on day ${N.last})`);
+        const b0 = await bar(p);
+        check(b0.text === 'Day 0 of 219 · Start-up' && Math.abs(b0.share) < 0.005 && Math.abs(b0.at) < 0.005, `day bar: at the start it reads "${b0.text}", with no fill and the handle at the left`);
+        check(b0.role === 'slider' && b0.label === 'Day of the study' && b0.min === '0' && b0.max === '219' && b0.now === '0' && b0.vt === 'Day 0 of 219, Start-up' && b0.tab === 0 && b0.off === 'false', `day bar: a slider named "${b0.label}", 0 to ${b0.max}, now ${b0.now}, "${b0.vt}", in the tab order`);
+        check(/31 Jan 2012/.test(b0.title) && /week 1 /.test(b0.title) && /Start-up/.test(b0.title) && !/2012/.test(b0.text), `day bar: the date left the words and is in the tooltip with the week and the phase ("${b0.title.slice(0, 48)}…")`);
+        await barShot(p, 'daybar-0-day0');
+        // From day -1 (a fresh page, or after Restart) a press for day 0 or before moves nothing: no step, no news.
+        const atStart = async (when) => {
+          const n0 = await p.evaluate(() => window.__sim.S.news.length);
+          await p.focus('#rdTrack');
+          for (const k of ['Home', 'ArrowLeft', 'PageDown']) { await p.keyboard.press(k); await frames(p, 3); }
+          const g = await gripAt(p); await p.mouse.move(g.x, g.y); await p.mouse.down(); await frames(p, 3); await p.mouse.up(); await frames(p, 3);
+          const s = await p.evaluate(() => ({ day: window.__sim.S.day, news: window.__sim.S.news.length, text: document.getElementById('readout').textContent, seek: window.__sim.lastSeek }));
+          check(s.day === -1 && s.news === n0, `day bar: ${when}, Home, ArrowLeft, Page Down and a press on the handle leave the clock before day 0 (day ${s.day}, ${n0} news items before and ${s.news} after, "${s.text}")`);
+        };
+        await atStart('on a fresh page');
+        // The colors: the green words stand 4.5:1 or more on the fill and on the empty track, and the fill 3:1 off the track.
+        const colors = await p.evaluate(() => {
+          const rgb = (s) => s.match(/[\d.]+/g).slice(0, 3).map(Number), lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+          const L = (s) => { const [r, g, b] = rgb(s); return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b); }, cr = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+          const ink = getComputedStyle(document.getElementById('rdDay')).color, fill = getComputedStyle(document.getElementById('rdFill')).backgroundColor, track = getComputedStyle(document.getElementById('rdTrack')).backgroundColor, field = getComputedStyle(document.getElementById('readout')).backgroundColor, ph = getComputedStyle(document.getElementById('rdPhase')).color;
+          const grip = (/rgba?\([^)]*\)/.exec(getComputedStyle(document.getElementById('rdGrip')).backgroundImage) || [''])[0];
+          return { onFill: cr(ink, fill), onTrack: cr(ink, track), fillTrack: cr(fill, track), phase: cr(ph, field), fill, track, grip, gripFill: grip ? cr(grip, fill) : 0, gripTrack: grip ? cr(grip, track) : 0 };
+        });
+        check(colors.onFill >= 4.5 && colors.onTrack >= 4.5 && colors.fillTrack >= 3 && colors.phase >= 4.5, `day bar: the words stand ${colors.onFill.toFixed(2)}:1 on the fill (${colors.fill}) and ${colors.onTrack.toFixed(2)}:1 on the empty track; the fill stands ${colors.fillTrack.toFixed(2)}:1 off the track`);
+        check(colors.gripFill >= 3 && colors.gripTrack >= 3, `day bar: the handle's notches (${colors.grip}) stand ${colors.gripFill.toFixed(2)}:1 off the fill and ${colors.gripTrack.toFixed(2)}:1 off the empty track`);
+        // Mid-study: the fill is the share of the run gone by.
+        await playTo(p, 98);
+        const b1 = await bar(p);
+        check(b1.text === 'Day 98 of 219 · Enrolling' && Math.abs(b1.share - 98 / 219) < 0.01 && Math.abs(b1.at - 98 / 219) < 0.01 && b1.now === '98' && b1.vt === 'Day 98 of 219, Enrolling', `day bar: on day 98 it reads "${b1.text}", filled ${(b1.share * 100).toFixed(1)}% (98/219 is ${(98 / 219 * 100).toFixed(1)}%), the handle at its edge`);
+        await barShot(p, 'daybar-1-mid');
+        // Dragging the handle forward: the words follow at once; on release the clock is on that day and the view follows.
+        const g1 = await gripAt(p), t150 = await xOf(p, 150);
+        await p.mouse.move(g1.x, g1.y); await p.mouse.down();
+        await p.mouse.move(t150.x, t150.y, { steps: 12 });
+        const mid = await bar(p);
+        await barShot(p, 'daybar-2-dragging');
+        await p.mouse.up(); await frames(p, 4);
+        const b2 = await bar(p);
+        const v2 = await p.evaluate(() => window.SimStudy.views.stage.day);
+        check(/^Day 150 of 219( · \w.*)?$/.test(mid.text) && b2.day === 150 && b2.now === '150' && Math.abs(b2.share - 150 / 219) < 0.01, `day bar: dragging the handle to day 150 shows "${mid.text}" while held, and the clock is on day ${b2.day} after`);
+        check(v2 === 150 && b2.said === 'Day 150 of 219, ' + b2.phase.charAt(0).toUpperCase() + b2.phase.slice(1), `day bar: the stage view follows to day ${v2}, and a screen reader is told "${b2.said}"`);
+        // Dragging it back.
+        const g2 = await gripAt(p), t40 = await xOf(p, 40);
+        await p.mouse.move(g2.x, g2.y); await p.mouse.down(); await p.mouse.move(t40.x, t40.y, { steps: 12 }); await p.mouse.up(); await frames(p, 4);
+        const b3 = await bar(p);
+        check(b3.day === 40 && b3.text === 'Day 40 of 219 · Enrolling' && Math.abs(b3.share - 40 / 219) < 0.01 && await p.evaluate(() => window.SimStudy.views.stage.day) === 40, `day bar: dragging the handle back lands on day ${b3.day} ("${b3.text}"), and the view follows`);
+        // A press elsewhere on the bar jumps there, and pauses play, as Back does.
+        await p.click('#play'); await p.waitForTimeout(300);
+        const t120 = await xOf(p, 120);
+        await p.mouse.click(t120.x, t120.y); await frames(p, 4);
+        const b4 = await bar(p);
+        check(b4.day === 120 && b4.seek.to === 120 && b4.play === 'Play', `day bar: a click elsewhere on the bar, while playing, jumps to that day (${b4.day}) and pauses (Play reads "${b4.play}")`);
+        // The keys, from the keyboard: Tab from Forward reaches the bar, with a ring.
+        await p.focus('#stepBtn'); await p.keyboard.press('Tab');
+        const ring = await p.evaluate(() => { const a = document.activeElement, s = getComputedStyle(a); return { id: a.id, visible: a.matches(':focus-visible'), outline: s.outlineStyle + ' ' + s.outlineWidth }; });
+        check(ring.id === 'rdTrack' && ring.visible && /^solid [1-9]/.test(ring.outline), `day bar: Tab from Forward one day reaches the bar, and its focus ring shows (${ring.outline})`);
+        const keys = [['ArrowRight', 121], ['ArrowLeft', 120], ['ArrowUp', 121], ['ArrowDown', 120], ['PageUp', 127], ['PageDown', 120], ['Home', 0], ['End', 219]];
+        const got = [];
+        for (const [k, want] of keys) { await p.keyboard.press(k); await frames(p, 3); const b = await bar(p); got.push(k + '→' + b.day); check(b.day === want && b.now === String(want), `day bar: ${k} goes to day ${want} (${b.day}, aria-valuenow ${b.now})`); if (k === 'ArrowRight') await barShot(p, 'daybar-3-focused'); }
+        const b5 = await bar(p);
+        check(b5.done && b5.text === 'Day 219 of 219 · Analyzed' && Math.abs(b5.share - 1) < 0.005 && await p.evaluate(() => document.getElementById('play').disabled && document.querySelector('#tabs [aria-selected="true"]').id === 'tab-csr'), `day bar: End is the study's end ("${b5.text}"), finished, with the results tab open as playing there opens it`);
+        await barShot(p, 'daybar-4-end');
+        // A key pauses play, as Back does.
+        await p.keyboard.press('Home'); await frames(p, 3);
+        await p.click('#play'); await p.waitForTimeout(400);
+        await p.focus('#rdTrack'); await p.keyboard.press('ArrowRight'); await frames(p, 3);
+        const b6 = await bar(p);
+        check(b6.play === 'Play' && String(b6.day) === b6.now, `day bar: a key while playing pauses the clock (on day ${b6.day})`);
+        await p.click('#restart'); await frames(p, 3);
+        await atStart('after Restart');
+        // A drag that passes the last day and comes back to mid-study leaves the tab as it was (here Monitoring): the
+        // results tab opens only when the clock settles on the last day.
+        await p.click('#tab-week');
+        await p.evaluate(() => window.__sim.seek(100)); await frames(p, 3);
+        {
+          const g = await gripAt(p), t100 = await xOf(p, 100), beyond = await p.evaluate(() => { const r = document.getElementById('rdTrack').getBoundingClientRect(); return { x: r.right + 30, y: r.top + r.height / 2 }; });
+          await p.mouse.move(g.x, g.y); await p.mouse.down();
+          await p.mouse.move(beyond.x, beyond.y, { steps: 8 }); await frames(p, 4);
+          const passed = await p.evaluate(() => ({ done: window.__sim.S.done, tab: document.querySelector('#tabs [aria-selected="true"]').id }));
+          await p.mouse.move(t100.x, t100.y, { steps: 8 }); await frames(p, 4); await p.mouse.up(); await frames(p, 4);
+          const t = await p.evaluate(() => ({ day: window.__sim.S.day, tab: document.querySelector('#tabs [aria-selected="true"]').id }));
+          check(passed.done && passed.tab === 'tab-week' && t.day === 100 && t.tab === 'tab-week', `day bar: on Monitoring, a drag past the end (the clock finished under it, the tab still ${passed.tab}) and back to day ${t.day} leaves Monitoring open (${t.tab})`);
+        }
+        // A drag forward a pixel at a time across day 182, where the pilot goes from Enrolling to Cleaning: the bar does
+        // not move under the pointer, so the day never goes back.
+        await p.evaluate(() => window.__sim.seek(170)); await frames(p, 3);
+        {
+          const g = await gripAt(p), end = await xOf(p, 195), seen1 = [];
+          await p.mouse.move(g.x, g.y); await p.mouse.down();
+          for (let x = g.x + 1; x <= end.x; x += 1) {
+            await p.mouse.move(x, g.y); await frames(p, 2);
+            seen1.push(await p.evaluate(() => [window.__sim.S.day, +document.getElementById('rdTrack').getAttribute('aria-valuenow'), window.__sim.S.phase, Math.round(document.getElementById('rdTrack').getBoundingClientRect().left * 10) / 10]));
+            if (seen1[seen1.length - 1][2] === 'cleaning' && seen1[seen1.length - 2] && seen1[seen1.length - 2][2] !== 'cleaning') await barShot(p, 'daybar-7-phase-change-1280');
+          }
+          await p.mouse.up(); await frames(p, 3);
+          const back = seen1.filter((v, i) => i && (v[0] < seen1[i - 1][0] || v[1] < seen1[i - 1][1])).length, lefts = new Set(seen1.map((v) => v[3]));
+          const phases = [...new Set(seen1.map((v) => v[2]))].join(' to ');
+          check(back === 0 && lefts.size === 1 && seen1[0][0] <= 182 && seen1[seen1.length - 1][0] >= 190 && /enrolling.*cleaning/.test(phases), `day bar: a drag forward a pixel at a time from day 170 (${seen1.length} moves, ${phases}, to day ${seen1[seen1.length - 1][0]}) never goes back, and the bar stays put`);
+        }
+        // While a day is aimed at and the clock is not on it yet, the words, the tooltip and the spoken value leave the
+        // phase out; once the clock is there, it is back.
+        {
+          const pend = await p.evaluate(() => { const t = document.getElementById('rdTrack'); t.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true })); return { text: document.getElementById('readout').textContent, vt: t.getAttribute('aria-valuetext'), title: document.getElementById('readout').title, day: window.__sim.S.day, aim: window.__sim.aim }; });
+          await frames(p, 3);
+          const after = await bar(p);
+          check(pend.aim === pend.day + 7 && pend.text === `Day ${pend.aim} of 219` && pend.vt === `Day ${pend.aim} of 219` && !/Start-up|Enrolling|Treatment|Cleaning|Analysis|Analyzed/.test(pend.title) && after.day === pend.aim && after.text === `Day ${pend.aim} of 219 · ${after.phase.charAt(0).toUpperCase() + after.phase.slice(1)}` && after.vt === `Day ${pend.aim} of 219, ${after.phase.charAt(0).toUpperCase() + after.phase.slice(1)}`, `day bar: aimed at day ${pend.aim} before the clock gets there it reads "${pend.text}", no phase in the tooltip or the spoken value; then "${after.text}"`);
+        }
+        // Back, then forward: what is shown is what stepping gives. Day 150 forward, back to 60, forward to 120.
+        await p.evaluate(() => { const s = window.__sim; s.seek(150); s.seek(60); s.seek(120); });
+        await frames(p, 4);
+        const viaBar = await state(p), vb = JSON.parse(viaBar);
+        const viewDay = await p.evaluate(() => window.SimStudy.views.stage.day);
+        await p.evaluate(() => window.__sim.start('built')); await staged(p, 'classic'); await play(p, 121); await frames(p, 4);
+        const stepped = await state(p);
+        check(vb.day === 120 && viaBar === stepped && viewDay === 120, `day bar: forward to 150, back to 60 and forward to 120 equals stepping to day 120 (${vb.counts[0]} enrolled, ${vb.news.length} news items, the HQ tab, the view on day ${viewDay})`);
+        // And to the end: the bar's End against playing to the finish.
+        await p.evaluate(() => window.__sim.seek(219)); await frames(p, 4);
+        const endBar = await state(p);
+        await p.evaluate(() => window.__sim.start('built')); await staged(p, 'classic'); await play(p, 2000); await frames(p, 4);
+        check(endBar === await state(p) && JSON.parse(endBar).done, 'day bar: seeking to the end equals playing to the end');
+        // How long a seek takes on the pilot study, for the record.
+        const tm = await p.evaluate(() => {
+          const s = window.__sim, out = { fwd: [], back: [], far: [], farBack: [] };
+          for (let i = 0; i < 5; i++) { s.seek(0); s.seek(100); out.fwd.push(s.lastSeek.ms); s.seek(60); out.back.push(s.lastSeek.ms); s.seek(219); out.far.push(s.lastSeek.ms); s.seek(0); out.farBack.push(s.lastSeek.ms); }
+          const med = (a) => a.slice().sort((x, y) => x - y)[2];
+          return { fwd: med(out.fwd), back: med(out.back), far: med(out.far), farBack: med(out.farBack), max: Math.max(...out.fwd, ...out.back, ...out.far, ...out.farBack) };
+        });
+        console.log(`  note: pilot study seeks, median of 5 (each with its render): day 0 to 100 ${tm.fwd.toFixed(1)} ms, 100 back to 60 ${tm.back.toFixed(1)} ms, 60 to 219 ${tm.far.toFixed(1)} ms, 219 back to 0 ${tm.farBack.toFixed(1)} ms; longest ${tm.max.toFixed(1)} ms`);
+        check(tm.max < 1000, `day bar: every seek on the pilot study took under a second (longest ${tm.max.toFixed(0)} ms)`);
+        check(clean(seen), 'day bar: no console error, no page error, no outside request' + (clean(seen) ? '' : ` (${told(seen)})`));
+        await p.close();
+      }
+      // The day bar is held, and looks it, while a guided case runs.
+      {
+        const { p, seen } = await watched({ viewport: { width: 1280, height: 800 } });
+        await p.goto(server.url + '#scenario=hys-law-first-look');
+        await p.waitForSelector('#scnGo:not([disabled])', { timeout: 60000 });
+        const s0 = await p.evaluate(() => { const t = document.getElementById('rdTrack'); return { day: window.__sim.S.day, off: t.getAttribute('aria-disabled'), tab: t.tabIndex, cls: t.className, grip: getComputedStyle(document.getElementById('rdGrip')).display, back: document.getElementById('back').disabled, text: document.getElementById('readout').textContent }; });
+        if (process.env.SHOTS) { const c = await p.evaluate(() => { const b = document.getElementById('bar').getBoundingClientRect(); return { x: 0, y: 0, width: innerWidth, height: b.bottom + 4 }; }); await p.screenshot({ path: path.join(process.env.SHOTS, 'daybar-5-disabled.png'), clip: c }); }
+        const r = await p.evaluate(() => { const r = document.getElementById('rdTrack').getBoundingClientRect(); return { x: r.left + 6, y: r.top + r.height / 2 }; });
+        await p.mouse.click(r.x, r.y);
+        await p.evaluate(() => document.getElementById('rdTrack').focus()); await p.keyboard.press('Home'); await p.keyboard.press('End'); await frames(p, 4);
+        const s1 = await p.evaluate(() => ({ day: window.__sim.S.day, seek: window.__sim.lastSeek }));
+        check(s0.off === 'true' && s0.tab === -1 && /\boff\b/.test(s0.cls) && s0.grip === 'none' && s0.back && s1.day === s0.day && s1.seek === null, `day bar: during a guided case it is held as Back is (aria-disabled, out of the tab order, no handle, grey fill); a click and Home and End leave the clock on day ${s1.day} ("${s0.text}")`);
+        await p.click('#scnLeave').catch(() => {});
+        await p.waitForFunction(() => window.SimStudy.scenarios.on === null, null, { timeout: 5000 }).catch(() => {});
+        check(await p.evaluate(() => document.getElementById('rdTrack').getAttribute('aria-disabled') === 'false' && document.getElementById('rdTrack').tabIndex === 0), 'day bar: leaving the case frees it again');
+        check(clean(seen), 'day bar: no console error, no page error, no outside request in a guided case' + (clean(seen) ? '' : ` (${told(seen)})`));
+        await p.close();
+      }
+      // The made-up trial: its end depends on its seed, Autopilot and the monitors sent, so N is found by stepping a fresh copy.
+      {
+        const { p, seen } = await watched({ viewport: { width: 1280, height: 800 } });
+        await p.goto(server.url + '#study=made-up&about=off');
+        await ready(p);
+        const stepTo = () => p.evaluate(() => { const z = window.SimStudy.Sim(301); let n = 0; while (!z.done && n++ < 100000) z.step(); return z.day; });
+        const n0 = await stepTo(), t0 = await p.evaluate(() => ({ end: window.__sim.end, text: document.getElementById('readout').textContent }));
+        check(t0.end === n0 && t0.text === `Day 0 of ${n0} · Start-up`, `made-up trial: N is ${t0.end}, where seed 301 stepped to its end stops ("${t0.text}")`);
+        const mstate = () => p.evaluate(() => { const S = window.__sim.S; window.__sim.tab = 'over'; window.__sim.render(); return JSON.stringify({ day: S.day, phase: S.phase, readout: document.getElementById('readout').textContent, news: S.news.map((n) => n.day + ' ' + n.kind + ' ' + n.text), shown: [...document.querySelectorAll('#news li')].map((li) => li.textContent), counts: [S.nRand, S.nScreened, S.aes.length, S.spent, S.openQ, S.pending, S.cuts.length, S.snapshots.length], sites: S.sites.map((x) => [x.active, x.rand, x.flag, x.monitor, x.visitsBy, x.found]), panel: document.getElementById('panel').textContent }); });
+        await p.focus('#rdTrack');
+        for (let i = 0; i < 15; i++) await p.keyboard.press('PageUp'); // to day 105
+        await frames(p, 3);
+        await p.evaluate(() => window.__sim.seek(50)); await frames(p, 3);
+        const a = await mstate();
+        await p.evaluate(() => window.__sim.start('arcade', 301)); await play(p, 51);
+        check(JSON.parse(a).day === 50 && a === await mstate(), `made-up trial: forward to day 105 by Page Up, back to 50, equals stepping to day 50 ("${JSON.parse(a).readout}")`);
+        // Autopilot turned off on day 50 changes where the trial ends: N is worked out again, with it turned off on the same day.
+        await p.evaluate(() => window.__sim.setAuto(false));
+        const n1 = await p.evaluate(() => { const z = window.SimStudy.Sim(301); let n = 0; while (z.day < 50 && n++ < 1000) z.step(); z.auto = false; while (!z.done && n++ < 100000) z.step(); return z.day; });
+        const t1 = await p.evaluate(() => { window.__sim.render(); return { end: window.__sim.end, text: document.getElementById('readout').textContent }; });
+        check(n1 !== n0 && t1.end === n1 && t1.text === `Day 50 of ${n1} · Enrolling`, `made-up trial: with Autopilot turned off on day 50, N is ${t1.end} (it was ${n0}), as a fresh copy turned off on that day gives`);
+        await p.keyboard.press('End'); await frames(p, 3);
+        const t2 = await p.evaluate(() => ({ day: window.__sim.S.day, done: window.__sim.S.done, end: window.__sim.end, text: document.getElementById('readout').textContent }));
+        check(t2.day === n1 && t2.done && t2.end === n1, `made-up trial: End lands on the trial's last day, finished ("${t2.text}")`);
+        // Back to before the switch: it is undone, and N is the first one again.
+        await p.keyboard.press('Home'); await frames(p, 3);
+        check(await p.evaluate(() => window.__sim.end) === n0, `made-up trial: back to day 0 the switch is undone, and N is ${n0} again`);
+        await p.evaluate(() => window.__sim.setAuto(true));
+        const tm = await p.evaluate(() => { const s = window.__sim, f = [], b = []; for (let i = 0; i < 5; i++) { s.seek(0); s.seek(200); f.push(s.lastSeek.ms); s.seek(100); b.push(s.lastSeek.ms); } const med = (a) => a.slice().sort((x, y) => x - y)[2]; return { f: med(f), b: med(b) }; });
+        console.log(`  note: made-up trial seeks, median of 5: day 0 to 200 ${tm.f.toFixed(1)} ms, 200 back to 100 ${tm.b.toFixed(1)} ms`);
+        const quiet = { ...seen, outside: [], console: seen.console.filter((t) => !/ERR_FAILED|net::/.test(t)) };
+        check(clean(quiet), 'made-up trial: no page error with the day bar' + (clean(quiet) ? '' : ` (${told(quiet)})`));
+        await p.close();
+      }
+      // The bar at 1280 in light and dark, and at 390 by 844 with touch: drawn, usable, and the top bar on one line at 1280.
+      for (const { width, height, colorScheme } of [{ width: 1280, height: 800, colorScheme: 'light' }, { width: 1280, height: 800, colorScheme: 'dark' }, { width: 390, height: 844, colorScheme: 'light' }, { width: 360, height: 780, colorScheme: 'light' }]) {
+        const tag = `day bar, ${colorScheme}, ${width} by ${height}: `, narrow = width < 500;
+        const { p, seen } = await watched({ viewport: { width, height }, colorScheme, hasTouch: narrow });
+        await p.goto(server.url + '#about=off');
+        await ready(p); await staged(p, 'classic');
+        await playTo(p, 98);
+        const g = await p.evaluate(() => { const t = document.getElementById('rdTrack').getBoundingClientRect(), l = document.getElementById('readout').getBoundingClientRect(), d = document.getElementById('rdDay').getBoundingClientRect(), kids = [...document.getElementById('bar').children].filter((c) => c.getBoundingClientRect().height > 0 && getComputedStyle(c).display !== 'none'); return { w: Math.round(t.width), h: Math.round(t.height), inView: l.left >= 0 && l.right <= innerWidth, words: d.right <= t.right && d.left >= t.left, rows: new Set(kids.map((c) => { const r = c.getBoundingClientRect(); return Math.round(r.top + r.height / 2); })).size, scroll: document.documentElement.scrollWidth, text: document.getElementById('readout').textContent }; });
+        check(g.inView && g.words && g.w >= (narrow ? 90 : 130) && g.h >= 18 && g.text === 'Day 98 of 219 · Enrolling', `${tag}the bar is ${g.w} by ${g.h} pixels, its words inside it, in view ("${g.text}")`);
+        if (!narrow) check(g.rows === 1, `${tag}the top bar stays one line`);
+        else check(g.scroll <= width, `${tag}nothing runs off the side (${g.scroll} of ${width})`);
+        const nc = await notchClear(p);
+        check(nc.ok, `${tag}the handle's ${nc.h}-pixel notches stay clear of the words' glyphs (${nc.above} pixels to spare above, ${nc.below} below)`);
+        if (!narrow) {
+          await p.evaluate(() => { window.__sim.S.cfg.listedName = 'A made-up name as long as the longest on the list, so long that the button has to cut it short at the end'; window.__sim.render(); });
+          check(await p.evaluate(() => { const kids = [...document.getElementById('bar').children].filter((c) => c.getBoundingClientRect().height > 0 && getComputedStyle(c).display !== 'none'); return new Set(kids.map((c) => { const r = c.getBoundingClientRect(); return Math.round(r.top + r.height / 2); })).size === 1; }), `${tag}one line with a long study name too`);
+          await p.evaluate(() => { window.__sim.S.cfg.listedName = null; window.__sim.render(); });
+        } else {
+          // A tap elsewhere on the bar jumps there; a touch drag of the handle moves it.
+          const t = await xOf(p, 150);
+          await p.touchscreen.tap(t.x, t.y); await frames(p, 4);
+          const tapped = await p.evaluate(() => window.__sim.S.day);
+          const cdp = await p.context().newCDPSession(p), g1 = await gripAt(p), t60 = await xOf(p, 60);
+          const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+          await touch('touchStart', g1.x, g1.y);
+          for (let i = 1; i <= 10; i++) await touch('touchMove', g1.x + (t60.x - g1.x) * i / 10, g1.y);
+          await touch('touchEnd'); await frames(p, 4);
+          const dragged = await p.evaluate(() => window.__sim.S.day);
+          check(tapped === 150 && dragged === 60, `${tag}a tap on the bar jumps to day ${tapped}, and a touch drag of the handle back to day ${dragged}`);
+          // Every phase of the pilot study, and the made-up trial's longest, "Ready to submit", fit whole beside the bar.
+          const fit = async () => p.evaluate(() => { const whole = (e) => { const rg = document.createRange(), cs = getComputedStyle(e); rg.selectNodeContents(e); return rg.getBoundingClientRect().width <= e.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 0.01; }; const ph = document.querySelector('#readout .rd-ph'), r = ph.getBoundingClientRect(), l = document.getElementById('readout').getBoundingClientRect(); return { whole: whole(ph) && r.right <= l.right && l.right <= document.getElementById('speedBtn').getBoundingClientRect().left, phase: document.getElementById('rdPhase').textContent }; });
+          const pilotFit = await p.evaluate(() => { const whole = (e) => { const rg = document.createRange(), cs = getComputedStyle(e); rg.selectNodeContents(e); return rg.getBoundingClientRect().width <= e.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 0.01; }; const s = window.__sim, out = []; s.restart(); s.render(); const one = () => { const ph = document.querySelector('#readout .rd-ph'), l = document.getElementById('readout').getBoundingClientRect(); out.push([document.getElementById('rdPhase').textContent, whole(ph) && ph.getBoundingClientRect().right <= l.right && l.right <= document.getElementById('speedBtn').getBoundingClientRect().left]); }; one(); let was = s.S.phase; while (!s.S.done) { s.tick(); if (s.S.phase !== was) { was = s.S.phase; s.render(); one(); } } return out; });
+          check(pilotFit.length >= 5 && pilotFit.every((x) => x[1]), `${tag}every phase of the pilot study fits whole, inside the readout (${pilotFit.map((x) => x[0]).join(', ')})`);
+          // A drag held across day 182 (Enrolling to Cleaning), for the picture.
+          if (process.env.SHOTS) {
+            await p.evaluate(() => window.__sim.seek(178)); await frames(p, 3);
+            const h = await gripAt(p), to = await xOf(p, 188);
+            await touch('touchStart', h.x, h.y);
+            for (let i = 1; i <= 6; i++) { await touch('touchMove', h.x + (to.x - h.x) * i / 6, h.y); await frames(p, 2); }
+            await p.screenshot({ path: path.join(process.env.SHOTS, `daybar-7-phase-change-${width}.png`) });
+            await touch('touchEnd'); await frames(p, 3);
+          }
+          await p.evaluate(() => window.__sim.start('arcade', 301)); await p.evaluate(() => window.__sim.seek(window.__sim.end)); await frames(p, 3);
+          const ready = await fit();
+          check(ready.phase === 'Ready to submit' && ready.whole, `${tag}the made-up trial's "${ready.phase}" fits whole, inside the readout`);
+          if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `daybar-8-made-up-end-${width}.png`) });
+          await p.evaluate(() => window.__sim.start('built')); await staged(p, 'classic'); await playTo(p, 98);
+        }
+        check(clean(seen), `${tag}no console error, no page error, no outside request` + (clean(seen) ? '' : ` (${told(seen)})`));
+        if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `daybar-6-${colorScheme}-${width}.png`) });
+        await p.close();
+      }
+      // At 761 wide (the widest one-line top bar but one), the pilot's deck is no wider than 0.8.1's was: its readout read
+      // "Day X · <date> · <phase>" in the same font, and the phase box now fits a built study's longest phase only.
+      {
+        const { p, seen } = await watched({ viewport: { width: 761, height: 800 } });
+        await p.goto(server.url + '#about=off');
+        await ready(p); await staged(p, 'classic');
+        const widths = [];
+        for (const d of [0, 98, 219]) {
+          await playTo(p, d);
+          widths.push(await p.evaluate(() => {
+            const S = window.__sim.S, d = Math.max(0, S.day), l = document.getElementById('readout'), deck = document.querySelector('#bar .deck').getBoundingClientRect().width, c = document.createElement('canvas').getContext('2d');
+            c.font = getComputedStyle(l).font;
+            const old = 'Day ' + d + ' · ' + S.dateOf(d).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' + S.phase.charAt(0).toUpperCase() + S.phase.slice(1);
+            const was = deck - l.getBoundingClientRect().width + c.measureText(old).width + 16 + 4;
+            return { d, deck: Math.round(deck), was: Math.round(was), name: document.querySelector('#pick .t').clientWidth, ok: deck <= was + 2 };
+          }));
+        }
+        check(widths.every((w) => w.ok), `day bar, 761 wide: the pilot's deck is no wider than 0.8.1's readout made it (${widths.map((w) => 'day ' + w.d + ': ' + w.deck + ' against ' + w.was).join(', ')} pixels; the study's name has ${widths[0].name})`);
+        if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'daybar-9-761.png'), clip: { x: 0, y: 0, width: 761, height: 60 } });
+        check(clean(seen), 'day bar, 761 wide: no console error, no page error, no outside request' + (clean(seen) ? '' : ` (${told(seen)})`));
+        await p.close();
+      }
+      // At 761 and 1280 wide, every phase of the pilot study and the made-up trial's "Ready to submit" fit whole: the text
+      // itself, measured to the fraction of a pixel, is no wider than the phase box (no ellipsis).
+      for (const width of [761, 1280]) {
+        const { p, seen } = await watched({ viewport: { width, height: 800 } });
+        await p.goto(server.url + '#about=off');
+        await ready(p); await staged(p, 'classic');
+        const run = () => p.evaluate(() => {
+          const whole = (e) => { const rg = document.createRange(), cs = getComputedStyle(e); rg.selectNodeContents(e); return rg.getBoundingClientRect().width <= e.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 0.01; };
+          const s = window.__sim, out = [], one = () => { const ph = document.querySelector('#readout .rd-ph'); out.push([document.getElementById('rdPhase').textContent, whole(ph) && ph.getBoundingClientRect().right <= document.getElementById('readout').getBoundingClientRect().right]); };
+          s.restart(); s.render(); one(); let was = s.S.phase; while (!s.S.done) { s.tick(); if (s.S.phase !== was) { was = s.S.phase; s.render(); one(); } } return out; });
+        const pilot = await run();
+        await p.evaluate(() => window.__sim.start('arcade', 301));
+        const arcade = await run();
+        check(pilot.length >= 5 && pilot.every((x) => x[1]) && arcade.length >= 4 && arcade.every((x) => x[1]) && arcade[arcade.length - 1][0] === 'Ready to submit', `day bar, ${width} wide: every phase fits whole, with no ellipsis (pilot study: ${pilot.map((x) => x[0]).join(', ')}; made-up trial: ${arcade.map((x) => x[0]).join(', ')})`);
+        check(clean(seen), `day bar, ${width} wide, every phase: no console error, no page error, no outside request` + (clean(seen) ? '' : ` (${told(seen)})`));
+        await p.close();
+      }
+      // At 320 wide the made-up trial's "Ready to submit" cannot fit whole: it ends in an ellipsis inside the readout,
+      // clear of the speed key, and the handle's notches stay clear of the words.
+      {
+        const { p, seen } = await watched({ viewport: { width: 320, height: 700 }, hasTouch: true });
+        await p.goto(server.url + '#study=made-up&about=off');
+        await ready(p);
+        await p.evaluate(() => window.__sim.seek(window.__sim.end)); await frames(p, 3);
+        const r = await p.evaluate(() => { const ph = document.querySelector('#readout .rd-ph'), a = ph.getBoundingClientRect(), l = document.getElementById('readout').getBoundingClientRect(), sp = document.getElementById('speedBtn').getBoundingClientRect(); return { inside: a.right <= l.right && l.right <= sp.left, cut: ph.scrollWidth > ph.clientWidth, ellipsis: getComputedStyle(ph).textOverflow, phase: document.getElementById('rdPhase').textContent, scroll: document.documentElement.scrollWidth }; });
+        check(r.inside && r.ellipsis === 'ellipsis' && r.phase === 'Ready to submit' && r.scroll <= 320, `day bar, 320 wide: the made-up trial's "${r.phase}" stays inside the readout, clear of the speed key${r.cut ? ', ending in an ellipsis' : ''}`);
+        const nc = await notchClear(p);
+        check(nc.ok, `day bar, 320 wide: the handle's notches stay clear of the words' glyphs (${nc.above} pixels to spare above, ${nc.below} below)`);
+        if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'daybar-9-320.png') });
+        check(clean(seen), 'day bar, 320 wide: no console error, no page error, no outside request' + (clean(seen) ? '' : ` (${told(seen)})`));
+        await p.close();
+      }
     }
     // An address that names no view: the panel says so and lists the views; nothing is logged as an error.
     {
