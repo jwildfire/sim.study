@@ -311,8 +311,8 @@ read, write and run, its source rules, its local server, and the files it prepar
 ## Checks
 
 `node --test test/portfolio.mjs` checks the map layout, feed, offsets, status and growth.
-Run `test/portfolio-browser.mjs` with the same Playwright and Chromium settings below.
-It checks the offline map, country zoom, city links, gestures, site and department picks, reduced motion, plans and missing files with local fixtures.
+The offline browser run includes `test/portfolio-browser.mjs`. You can also run it alone with the same Playwright and Chromium settings below.
+It checks the offline map, day bar, country zoom, city links, gestures, site and department picks, reduced motion, plans and missing files with local fixtures.
 
 `test/browser.mjs` opens the page in a real browser, plays the pilot study to its fourth monthly review and
 checks that the Hepatic Safety Explorer shows every participant. Then it plays each scenario through from its

@@ -83,6 +83,22 @@ try {
       });
       assert.equal(await map(), direct);
       assert.equal(await art(), grown);
+      // RC1's day bar controls the portfolio turn, including while a city is open.
+      const slider = p.getByRole('slider', { name: 'Day of the portfolio' });
+      const grip = await p.locator('#rdGrip').boundingBox();
+      const track = await slider.boundingBox();
+      await p.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+      await p.mouse.down();
+      await p.mouse.move(track.x + track.width + 5, track.y + track.height / 2, { steps: 4 });
+      await p.mouse.up();
+      await p.waitForFunction(() => window.SimStudy.views.stage.day === window.__sim.end);
+      assert.match(await p.locator('.pf-city').textContent(), /Analysis done/);
+      await slider.press('Home');
+      await p.waitForFunction(() => window.SimStudy.views.stage.day === 0);
+      assert.equal(await map(), start);
+      await p.evaluate(() => window.__sim.seek(40));
+      await p.waitForFunction(() => window.SimStudy.views.stage.day === 40);
+      assert.equal(await map(), direct);
     }
     const turn = await p.locator('.pf-bar b').first().textContent();
     await p.click('.pf-city');
@@ -92,6 +108,16 @@ try {
     assert.equal(await p.locator('#tab-week').getAttribute('aria-selected'), 'true');
     await p.locator(".pf-department").filter({ hasText: "Safety" }).click();
     assert.equal(await p.locator("#tab-safety").getAttribute("aria-selected"), "true");
+    if (width === 1280 && color === 'light') {
+      const slider = p.locator('#rdTrack');
+      await slider.press('PageUp');
+      await p.waitForFunction(() => window.SimStudy.views.stage.day === 47);
+      assert.match(await p.locator('.pf-head span').textContent(), /Turn 47 · Day 47/);
+      assert.equal(await p.evaluate(() => window.__sim.S.day), 47);
+      await slider.press('PageDown');
+      await p.waitForFunction(() => window.SimStudy.views.stage.day === 40);
+      assert.equal(await p.evaluate(() => window.__sim.S.day), 40);
+    }
     if (width === 390) {
       await p.click(".pf-record");
       assert.ok(await p.locator(".pf-queue").isVisible());

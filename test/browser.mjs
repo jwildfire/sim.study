@@ -1155,5 +1155,8 @@ try {
   check(errors.length === 0, errors.length ? 'page errors: ' + errors.join(' | ') : 'no page errors');
 } finally { await browser.close(); server.close(); }
 
+// Run the portfolio fixtures in the required offline job, after closing this browser.
+if (OFFLINE) await import('./portfolio-browser.mjs');
+
 console.log(failed ? `\n${failed} check(s) failed.` : '\nAll checks passed.');
 process.exit(failed ? 1 : 0);
