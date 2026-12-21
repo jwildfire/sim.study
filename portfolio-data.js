@@ -86,21 +86,61 @@ export function seed(key) {
   return n >>> 0;
 }
 
-/** Walk a serpentine grid. Consecutive blocks always touch, including across row ends. */
+/** Stagger the settlements along alternating bands, then flood the hex mesh
+ * from a connected spine through each country. The jitter is tied to study IDs. */
 export function layout(cities) {
-  const columns = Math.min(cities.length, Math.ceil(Math.sqrt(cities.length * 1.15)));
-  const groups = new Map();
+  const columns = Math.max(1, Math.round(Math.sqrt(cities.length * 1.42)));
+  const rows = Math.ceil(cities.length / columns);
+  const width = columns*252 + 108, height = rows*230 + 84;
+  const groups = new Map(), blocks = [];
+  const order = (a,b) => seed(a)-seed(b) || (a < b ? -1 : a > b ? 1 : 0);
   for (const city of cities) {
     if (!groups.has(city.country)) groups.set(city.country, []);
     groups.get(city.country).push(city);
   }
-  const blocks = [];
-  const order = (a, b) => seed(a) - seed(b) || (a < b ? -1 : a > b ? 1 : 0);
-  [...groups.keys()].sort(order).forEach((country, color) => {
-    groups.get(country).sort((a, b) => order(a.id, b.id)).forEach(({ id }, i) => {
-      const y = Math.floor(blocks.length / columns), x = blocks.length % columns;
-      blocks.push({ id, country, color, banner: i === 0, x: y % 2 ? columns - 1 - x : x, y });
+  let index = 0;
+  [...groups.keys()].sort(order).forEach((country,color) => {
+    groups.get(country).sort((a,b) => order(a.id,b.id)).forEach(({ id },i) => {
+      const band = Math.floor(index/columns), k = index++ % columns;
+      const n = Math.min(columns,cities.length-band*columns);
+      const slot = band%2 ? n-1-k : k;
+      const x = width/2 + (slot-(n-1)/2)*252 + (columns===1 ? 0 : (band%2 ? 32 : -32) + seed(id+'x')%42-21);
+      const y = band*230 + 150 + (rows===1 ? 0 : 30*Math.sin(slot*2.5+band*1.8) + seed(id+'y')%23-11);
+      blocks.push({ id, country, color, banner:i===0, x, y });
     });
   });
-  return { columns, rows: Math.ceil(blocks.length / columns), blocks };
+  const mesh = new Map(), queue = [];
+  for (let j=1; j*21<height-8; j++) {
+    for (let i=1; i*24<width-12; i++) {
+      const x=i*24+(j%2)*12, y=j*21;
+      mesh.set(x+','+y, { x,y, noise:seed(x+':'+y)%100 });
+    }
+  }
+  function claim(tile,b,distance) {
+    if (!tile || tile.block) return;
+    tile.block=b;
+    tile.distance=distance;
+    queue.push(tile);
+  }
+  blocks.forEach((b,i) => {
+    const a = b.banner ? b : blocks[i-1];
+    const steps = Math.max(1, Math.ceil(Math.hypot(a.x-b.x,a.y-b.y)/6));
+    for (let k=0;k<=steps;k++) {
+      const x=a.x+(b.x-a.x)*k/steps, y=a.y+(b.y-a.y)*k/steps;
+      const j=Math.round(y/21), dx=(j%2)*12;
+      claim(mesh.get((Math.round((x-dx)/24)*24+dx)+','+j*21),b,0);
+    }
+  });
+  for (const tile of queue) {
+    tile.neighbors = [[12,-21],[24,0],[12,21],[-12,21],[-24,0],[-12,-21]].map(([dx,dy]) => {
+      const near=mesh.get((tile.x+dx)+','+(tile.y+dy));
+      if (near && (tile.distance < 3 + near.noise/32 || (tile.distance < 5 && Math.sin(near.x/60+near.y/87) > .45))) claim(near,tile.block,tile.distance+1);
+      return near;
+    });
+  }
+  const tiles = queue.map(t => ({
+    x:t.x, y:t.y, color:t.block.color, noise:t.noise,
+    edges:t.neighbors.map(n => n?.block?.color ?? -1)
+  }));
+  return { width,height,blocks,tiles };
 }

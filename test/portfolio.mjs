@@ -8,12 +8,18 @@ test('placement is deterministic, proportional and connected through row turns',
   assert.deepEqual(layout(cities.reverse()), map);
   assert.equal(new Set(map.blocks.map(b => [b.x, b.y].join())).size, cities.length);
   assert.equal(map.blocks.filter(b => b.banner).length, 5);
-  map.blocks.forEach((b, i) => {
-    if (b.banner) return;
-    const a = map.blocks[i - 1];
-    assert.equal(a.country, b.country);
-    assert.equal(Math.abs(a.x - b.x) + Math.abs(a.y - b.y), 1);
-  });
+  for (const color of new Set(map.blocks.map(b => b.color))) {
+    const tiles = map.tiles.filter(t => t.color === color);
+    const left = new Map(tiles.map(t => [[t.x,t.y].join(), t]));
+    const queue = [tiles[0]];
+    for (const {x,y} of queue) {
+      for (const [dx,dy] of [[12,-21],[24,0],[12,21],[-12,21],[-24,0],[-12,-21]]) {
+        const k = [x+dx,y+dy].join();
+        if (left.has(k)) { queue.push(left.get(k)); left.delete(k); }
+      }
+    }
+    assert.equal(left.size, 0);
+  }
 });
 test('calendar includes leap day and the last analysis, skips plans', () => {
   const cal = calendar([{ id: 'a', series: { start: Date.parse('2024-03-01'), analysis: 21 } },
