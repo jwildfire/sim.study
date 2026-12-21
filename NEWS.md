@@ -1,8 +1,8 @@
-# sim.study v0.9.0
+# sim.study v0.10.0 (unreleased)
 
 **Portfolio map** puts the studies on one clock. Choose it in View or open `#portfolio-view`.
 Press Play to watch the cities grow. A country groups studies in one therapeutic area.
-The turn bar counts active studies, people enrolled, sites open and sites flagged.
+Drag the day bar to move every study together. The turn bar counts active studies, people enrolled, sites open and sites flagged.
 
 Choose a country to see its totals. Watch houses, fields and towers fill in. The green
 numbers show enrollment over the last week. Zoom into a town for a new city drawing built
@@ -12,6 +12,35 @@ press Back to return to the same place and turn. A link can go straight to one c
 The copied pilot works offline. Plans have no rows to play. A file that cannot open gets
 a message in its own city. All the data are synthetic.
 
+# sim.study v0.9.0
+
+**See it move:** [Sim Study](https://jwildfire.github.io/sim.study/): grab the right edge of the green readout and drag.
+
+The readout in the top bar is now a day bar: "Day X of N" over a bar of the run gone by, with a handle to drag to any day.
+
+## What's new
+
+- **The day bar.** The readout reads "Day X of N" and the phase, for example "Day 98 of 219 · Enrolling". Behind the words a bar fills with the share of the run gone by, day X over N, and its right edge is a handle: two pale notches on the track's top and bottom edges, clear of the words.
+- **N, the last day the clock reaches.** For the CDISC pilot study it is day 219 (6 Sep 2012), when the analysis is out, past the data's last day (day 182, 31 Jul 2012); a study from study.builder's list knows its own the same way, nine days after its lock. The made-up trial's end depends on its seed, on Autopilot and on the monitors you send, so the page steps a fresh copy to its end, out of sight, with what you have done so far, and does it again when that changes (a few milliseconds). Seed 301 ends on day 272.
+- **Drag, press or use the keys.** Drag the handle, or press anywhere on the bar to jump there, with a mouse or a finger. With the bar focused (Tab from Forward one day), the arrow keys move a day, Page Up and Page Down a week, Home and End go to day 0 and day N. Space still plays and pauses. Before day 0 (a fresh page, or after Restart), Home, the left arrow, Page Down or a press on the handle leave the clock where it is.
+- **What you see is what playing shows.** Going back makes the study afresh and replays it, monitors you sent included, as Back one day does; going forward steps the study on, out of sight and without the vans. The clock pauses, and the stage's view, the departments and the news follow. On the pilot study a seek takes about 20 ms back and a few forward, so the clock follows the handle while you drag; where going back has been slower than 50 ms (a large study made afresh), the words follow at once and the clock on release. Until the clock is on the day you aimed at, the words leave the phase out, so a day is never shown with another day's phase. A drag that passes the end and comes back leaves the tab you were on: the results open, and an open chart closes, only when the clock settles.
+- **The date moved to the tooltip.** Point at the readout for the date, the week and the phase. The weekday, the week and the enrolled count stay at the top of the HQ tab.
+- **For the keyboard and screen readers.** The bar is a slider named "Day of the study", 0 to N, its value read as "Day 98 of 219, Enrolling", with a focus ring. After a drag or a press, a screen reader is told the day it landed on.
+- **Held as Back is.** While a guided case runs the bar is held: grey, with no handle, out of the tab order.
+- **The colors.** The fill is a steel blue under the green words (4.98:1), the empty track a shade darker than the readout (15.65:1), and the fill stands 3.14:1 off the track. The handle's notches are a pale green (#e8ffe0) that stands 5.91:1 off the fill and 18.55:1 off the track, and no letter ever sits on them.
+- **The bar stays put.** The phase has the width of the longest one the study shown can reach ("Treatment" for a built study, "Ready to submit" for the made-up trial), so the bar does not move when the phase changes, and a built study's top bar is no wider than in 0.8.1, and a drag reads the bar's place from when it was pressed. On a phone the keys and the words are a little smaller and the phase drops its dot, so the whole phase fits beside the bar at 360 wide; narrower still, the made-up trial's "Ready to submit" ends in an ellipsis inside the readout.
+
+## Network and storage
+
+- Nothing new: no new request, site, font, tracker or storage. The page still has no content security policy; the bar adds no inline script and no style attribute (its width is set from script).
+- Every script's version moved to 0.9.0, so a browser fetches them together.
+
+## Tests
+
+- `test/browser.mjs --offline`: N for the pilot study and the made-up trial against a fresh copy stepped to its end, and N again after Autopilot is switched; "Day X of N" and the bar's width against day/N; the tooltip; the colors' contrast, the handle's included, and its notches clear of the words; dragging the handle forward and back, a click and a tap that jump, a touch drag; each key; a key pauses play; nothing moves before day 0, on a fresh page and after Restart; a drag past the end and back keeps the tab; a drag a pixel at a time across a phase change never goes back; no phase while a day is aimed at; a seek forward, back and forward again, and a seek to the end, against stepping (the day, the HQ tab, the news, the counts, the view); the bar held in a guided case and freed after; the bar at 1280 by 800 in light and dark (the top bar on one line, with a long study name too), and at 390 by 844 and 360 by 780, where every phase of the pilot study and the made-up trial's "Ready to submit" fit whole; at 320 wide, where "Ready to submit" stays inside the readout; at 761 wide, where the pilot's top bar is no wider than 0.8.1's; and at 761 and 1280 wide, where every phase of both studies fits whole, with no ellipsis. The run prints the seek times.
+- One older check, of the readout on day 98, looked for the date in its words; it now looks for "Day 98 of 219". The Restart check, which looked for the readout to start with "Day 0 · ", now looks for "Day 0 of 219".
+- `node test/vendor.mjs` and `node test/viz-skill.mjs` pass as before.
+- Not checked: real phones, Safari, Firefox, a screen reader in use, and the seek times on the largest study on study.builder's list (the run that reaches it needs the network).
 # sim.study v0.8.1
 
 **See it move:** [the pilot study's flow chart](https://jwildfire.github.io/sim.study/#flow-view), live: press Play and watch every table's bar fill.
