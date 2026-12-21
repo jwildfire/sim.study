@@ -111,3 +111,35 @@
 .pf-board[data-size=tiny] .pf-city .pf-row span,.pf-board[data-size=tiny] .pf-city small,
 .pf-board[data-size=tiny] .pf-city .pf-gain,.pf-board[data-size=tiny] .pf-city strong { display:none; }
 .pf-board[data-size=tiny] .pf-banner { top:-7%; padding:1px 2px; max-width:140%; font:700 8px/1.1 sans-serif; }
+.pf-field { container-type:size; background:#182d2c; }
+.pf-valley { position:absolute; left:50%; top:50%; width:min(100%,174.194cqh); aspect-ratio:1080/620; transform:translate(-50%,-50%); container-type:inline-size; overflow:hidden; }
+.pf-valley canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.pf-valley .sm-classic-key {
+  position:absolute; transform:translate(-50%,-72%); height:6.5cqw; padding:0; display:flex; align-items:end;
+  color:#fff8db; font:bold clamp(7px,1.52cqw,21px)/1.2 var(--mono);
+  background:transparent; border:0; border-radius:0; pointer-events:auto;
+}
+.pf-valley .sm-classic-key span {
+  background:#162432f5; border:1px solid #efcf90; box-shadow:0 2px 3px #22191280;
+  border-radius:2px; padding:1px .32em; white-space:nowrap;
+}
+.pf-valley .pf-department span { background:#582b22; }
+.pf-valley .pf-site[data-lit=false] span { background:#43473eed; border:1px dashed #c7c8a9; }
+.pf-valley .sm-classic-key:hover span,.pf-valley .sm-classic-key[aria-pressed=true] span { background:#ffe595; color:#271a12; }
+.pf-valley[data-dense=true] .pf-site { height:3.2cqw; min-width:2cqw; }
+.pf-sites { position:absolute; left:5px; top:5px; font:600 11px var(--mono); color:#ffe8bc; border:1px solid #e9ce85; background:#172431; padding:3px; }
+.pf-cart { position:absolute; width:1.1cqw; height:.7cqw; border-radius:2px; background:#ffdf8a; border:1px solid #542d14; box-shadow:0 2px #22171a; pointer-events:none; }
+@media (prefers-reduced-motion:no-preference) {
+  .pf-cart { animation:pf-ride 4s linear infinite; }
+}
+@keyframes pf-ride { 0%,100% { opacity:0; } 10%,90% { opacity:1; } 100% { transform:translate(var(--dx),var(--dy)); } }
+.pf-record { display:none; }
+@container (max-width:620px) {
+  .pf-head .pf-record { display:block; }
+  .pf-screen:not([data-expanded=true]) .pf-bottom { display:none; }
+  .pf-screen[data-expanded=true] .pf-land { display:none; }
+  .pf-screen[data-expanded=true] .pf-bottom { flex:1; flex-direction:column; padding:6px 10px; font-size:11px; }
+  .pf-screen[data-expanded=true] .pf-queue progress { width:42%; }
+  .pf-sites { font-size:9px; width:58px; top:2px; left:2px; }
+  .pf-valley .sm-classic-key { font-size:clamp(5px,1.7cqw,10px); }
+}

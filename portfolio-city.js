@@ -1,21 +1,27 @@
-import { mount as classic } from './vendor/study.machine/views/classic/index.js';
+import { mount as town } from './portfolio-town.js';
 import { createDom } from './vendor/study.machine/core/dom.js';
 import { snapshot } from './portfolio-data.js';
 
-/** Wrap Classic without covering the canvas or changing its hit tests. */
+/** The portfolio city with a production queue and a live study ledger. */
 export function mount(el, city, { clock, back }) {
   const { h } = createDom(el.ownerDocument);
   const series = city.series;
   const readout = h('span'), stats = h('div', { class: 'pf-stats' });
   const field = h('div', { class: 'pf-field' }), notice = h('span', { class: 'pf-start' });
   const queue = h('div', { class: 'pf-queue' });
+  const toggle = h('button', { type:'button', class:'pf-record', 'aria-expanded':'false', on:{click:()=>{
+    const expand = toggle.getAttribute('aria-expanded') === 'false';
+    toggle.setAttribute('aria-expanded', String(expand));
+    root.setAttribute('data-expanded', String(expand));
+    toggle.textContent = expand ? 'City' : 'Stats & queue';
+  }}}, 'Stats & queue');
   const root = h('div', { class: 'pf-screen' },
     h('div', { class: 'pf-head' }, h('button', { type: 'button', on: { click: back } }, '‹ Back to the map'),
-      h('strong', { text: city.name + ' · ' + city.country }), readout),
+      h('strong', { text: city.name + ' · ' + city.country }), readout, toggle),
     h('div', { class: 'pf-land' }, field, notice),
     h('div', { class: 'pf-bottom' }, stats, queue));
   el.appendChild(root);
-  const view = classic(field, city.study, { day: 0, reducedMotion: true, banner: '' });
+  const view = town(field, city);
   const lines = ['Growth', 'Worked tiles', 'Unrest', 'Alerts'].map(title => {
     const value = h('span');
     stats.appendChild(h('div', {}, h('b', {}, title), value));
@@ -39,7 +45,7 @@ export function mount(el, city, { clock, back }) {
   function setDay(turn) {
     if (destroyed) return;
     const day = turn - clock.offsets.get(city.id), row = snapshot(series, day);
-    readout.textContent = '♟ ' + row.enrolled + ' · Turn ' + turn + ' · ' + (day < 0 ? 'Startup' : 'Day ' + day);
+    readout.textContent = '♟ ' + row.enrolled + ' · Turn ' + turn + ' · ' + (day < 0 ? 'Startup' : 'Day ' + day + ' · ' + row.status);
     field.style.setProperty('visibility', day < 0 ? 'hidden' : 'visible');
     notice.textContent = day < 0 ? 'First site opens ' + new Date(series.start).toISOString().slice(0, 10) : '';
     view.setDay(Math.max(0, day));

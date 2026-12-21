@@ -80,8 +80,15 @@ try {
     await p.click('.pf-city');
     await waitCity(p);
     assert.equal(await p.locator('.pf-queue progress').count(), 4);
-    await p.locator('.sm-classic-key').first().evaluate(b => b.click());
+    await p.locator(".pf-site").first().click();
     assert.equal(await p.locator('#tab-week').getAttribute('aria-selected'), 'true');
+    await p.locator(".pf-department").filter({ hasText: "Safety" }).click();
+    assert.equal(await p.locator("#tab-safety").getAttribute("aria-selected"), "true");
+    if (width === 390) {
+      await p.click(".pf-record");
+      assert.ok(await p.locator(".pf-queue").isVisible());
+      await p.click(".pf-record");
+    }
     await p.goBack();
     await waitMap(p);
     assert.equal(await p.locator('.pf-bar b').first().textContent(), turn);
