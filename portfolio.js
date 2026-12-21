@@ -13,10 +13,11 @@ const clamp = (n,min,max) => Math.max(min,Math.min(n,max));
 
 /** A camera lives only for this map and its drill-down. World coordinates
  * stay fixed during zoom, including the point under the pointer. */
-function camera(ocean, board, view) {
+function camera(ocean, board, view, enter) {
   let map, fit, scale, dx, dy, drag, moved = false;
   const fingers = new Map();
-  const size = () => ocean.getBoundingClientRect();
+  // The outer stage may be flying into a city. Measure the untransformed viewport.
+  const size = () => ({ width:ocean.clientWidth, height:ocean.clientHeight });
   function paint() {
     if (!map) return;
     const {width:w,height:h} = size();
@@ -31,7 +32,10 @@ function camera(ocean, board, view) {
     board.style.setProperty('transform','translate('+dx+'px,'+dy+'px)');
     board.setAttribute('data-size', scale<.32?'tiny':scale<.49?'small':scale>.96?'large':'normal');
   }
-  function focus(country) {
+  let flight;
+  function focus(country, animate = true) {
+    flight?.cancel();
+    const before=board.getBoundingClientRect();
     const group=map.blocks.filter(b=>b.country===country);
     view.country=group.length ? country : '';
     view.zoom=1; view.x=map.width/2; view.y=map.height/2;
@@ -43,18 +47,37 @@ function camera(ocean, board, view) {
         map.height/(Math.max(...ys)-Math.min(...ys)+255)),1.01,5);
     }
     paint();
+    const after=board.getBoundingClientRect();
+    if (animate && board.animate && before.width && after.width &&
+        !board.ownerDocument.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const start='translate('+(before.x-after.x+dx)+'px,'+(before.y-after.y+dy)+'px) scale('+before.width/after.width+')';
+      flight=board.animate([{transform:start},{transform:board.style.transform}],{
+        duration:460, easing:'cubic-bezier(.25,.12,.23,1)'
+      });
+    }
   }
   function zoom(factor, x, y) {
+    flight?.cancel();
     const r=size();
     x ??= r.width/2; y ??= r.height/2;
     view.zoom=clamp(view.zoom*factor,1,8);
     view.x=(x-dx)/scale+(r.width/2-x)/(fit*view.zoom);
     view.y=(y-dy)/scale+(r.height/2-y)/(fit*view.zoom);
     paint();
+    // Cross into the nearest playable settlement only when it fills much of the viewport.
+    if (factor>1 && view.zoom>1.35 && (210*scale >= Math.min(r.width*.57,r.height*.82) || view.zoom===8)) {
+      const candidates=map.blocks.filter(b=>!view.country || b.country===view.country);
+      const distance=b=>Math.hypot(b.x-(x-dx)/scale,b.y-(y-dy)/scale);
+      const nearest=candidates.sort((a,b)=>distance(a)-distance(b))[0];
+      if (nearest && distance(nearest)<104) {
+        fingers.clear();
+        enter(nearest.id);
+      }
+    }
   }
   ocean.addEventListener('wheel', e=>{
     e.preventDefault();
-    const r=size();
+    const r=ocean.getBoundingClientRect();
     zoom(Math.exp(-clamp(e.deltaY,-150,150)*.0025),e.clientX-r.left,e.clientY-r.top);
   },{passive:false});
   const span=()=> {
@@ -72,7 +95,7 @@ function camera(ocean, board, view) {
   ocean.addEventListener('pointermove',e=>{
     if (!fingers.has(e.pointerId)) return;
     if (fingers.size===2) {
-      const before=span(), r=size();
+      const before=span(), r=ocean.getBoundingClientRect();
       fingers.set(e.pointerId,e);
       const [a,b]=fingers.values();
       if (before) zoom(span()/before,(a.clientX+b.clientX)/2-r.left,(a.clientY+b.clientY)/2-r.top);
@@ -97,7 +120,7 @@ function camera(ocean, board, view) {
     map=data;
     if (view.key!==map.blocks.map(b=>b.id).join('|')) {
       view.key=map.blocks.map(b=>b.id).join('|');
-      focus('');
+      focus('',false);
     } else paint();
   }};
 }
@@ -169,7 +192,10 @@ export function mount(el,cities,options={}) {
     h('span',{class:'pf-amber'},'! Amber'),h('span',{class:'pf-red'},'!! Red'),note);
   const root=h('div',{class:'pf-map'},bar,nav,ocean,legend);
   el.appendChild(root);
-  const lens=camera(ocean,board,view), nodes=new Map();
+  const nodes=new Map();
+  const lens=camera(ocean,board,view,id=>{
+    if (!destroyed && cities.some(c=>c.id===id && c.series)) options.navigate?.(id);
+  });
   let signature, destroyed=false, day=options.day??0;
   function focus(country) {
     lens.focus(country);
@@ -187,6 +213,10 @@ export function mount(el,cities,options={}) {
     const map=layout(list), ground=h('canvas',{class:'pf-terrain','aria-hidden':'true'});
     atlas(ground,map);
     board.appendChild(ground);
+    for (let i=0;i<2;i++) {
+      const boat=h('span',{class:'pf-boat','aria-hidden':'true'},h('i'),h('b'));
+      board.appendChild(boat);
+    }
     scope.appendChild(h('option',{value:''},'All areas'));
     for (const b of map.blocks) {
       if (b.banner) scope.appendChild(h('option',{value:b.country,text:b.country}));
@@ -231,7 +261,11 @@ export function mount(el,cities,options={}) {
   }
   refresh(cities,'');
   setDay(day);
-  return {setDay,refresh,follow(){},select(){},on:emitter.on,destroy(){
+  function anchor(id) {
+    const node=nodes.get(id);
+    return node && !node.block.hidden ? node.block.getBoundingClientRect() : null;
+  }
+  return {root,anchor,setDay,refresh,follow(){},select(){},on:emitter.on,destroy(){
     if (destroyed) return;
     destroyed=true;
     emitter.clear(); lens.destroy(); nodes.clear();

@@ -42,8 +42,16 @@ async function pageFor(width, colorScheme, hash, fixture = false) {
   await page.goto(server.url + hash);
   return page;
 }
-const waitMap = p => p.waitForSelector('.pf-city:enabled');
-const waitCity = p => p.waitForSelector('.pf-field canvas');
+const settle = p => p.waitForFunction(() =>
+  [...document.querySelectorAll('.pf-map,.pf-screen,.pf-board')].every(el => !el.getAnimations().length));
+const waitMap = async p => {
+  await p.waitForSelector('.pf-map:not([inert]) .pf-city:enabled');
+  await settle(p);
+};
+const waitCity = async p => {
+  await p.waitForSelector('.pf-field canvas');
+  await settle(p);
+};
 try {
   for (const width of [1280, 390]) for (const color of ['light', 'dark']) {
     const p = await pageFor(width, color, '#portfolio-view');
@@ -92,6 +100,15 @@ try {
     await p.goBack();
     await waitMap(p);
     assert.equal(await p.locator('.pf-bar b').first().textContent(), turn);
+    if (width===1280 && color==='light') {
+      await p.hover('.pf-city');
+      await p.mouse.wheel(0,-150);
+      await waitCity(p);
+      await p.hover('.pf-field');
+      await p.mouse.wheel(0,150);
+      await waitMap(p);
+      assert.equal(await p.locator('.pf-bar b').first().textContent(), turn);
+    }
     await p.close();
     console.log('✓ offline map, Classic and Back', width, color);
   }
@@ -103,7 +120,10 @@ try {
   assert.match(await p.locator('.pf-map').textContent(), /Unreachable.*No file/s);
   assert.match(await p.locator('.pf-map').textContent(), /<future>.*8 sites · 30 people · 4 mo/s);
   assert.equal(await p.locator('.pf-city:enabled').count(), 2);
-  const width = () => p.locator('.pf-board').evaluate(el => el.getBoundingClientRect().width);
+  const width = async () => {
+    await settle(p);
+    return p.locator('.pf-board').evaluate(el => el.getBoundingClientRect().width);
+  };
   const fit = await width();
   await p.getByRole('button', { name:'Unassigned', exact:true }).click();
   assert.ok(await width() > fit);
@@ -131,6 +151,7 @@ try {
   const moved = await p.locator('.pf-board').boundingBox();
   assert.ok(moved.x > origin.x && moved.y > origin.y);
   await p.getByRole('button',{name:'Show whole world'}).click();
+  await settle(p);
   await p.emulateMedia({ reducedMotion: 'reduce' });
   assert.equal(await p.locator('.pf-board').evaluate(el => el.getAnimations({subtree:true}).length), 0);
   assert.equal(await p.evaluate(() => window.opens), 1);

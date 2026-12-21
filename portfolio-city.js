@@ -22,6 +22,36 @@ export function mount(el, city, { clock, back }) {
     h('div', { class: 'pf-bottom' }, stats, queue));
   el.appendChild(root);
   const view = town(field, city);
+  // An outward trackpad gesture or a pinch reverses the journey through the map.
+  const touches = new Map();
+  let wheel = 0, last = 0, returning = false;
+  function leave() {
+    if (returning || destroyed) return;
+    returning = true;
+    back();
+  }
+  field.addEventListener('wheel', e => {
+    e.preventDefault();
+    if (e.timeStamp-last>350 || e.deltaY<0) wheel=0;
+    last=e.timeStamp;
+    wheel+=Math.max(0,e.deltaY)*(e.deltaMode ? 24 : 1);
+    if (wheel>=110) leave();
+  },{passive:false});
+  const distance=()=>{
+    const [a,b]=touches.values();
+    return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+  };
+  let startSpan;
+  field.addEventListener('pointerdown',e=>{
+    touches.set(e.pointerId,e);
+    if (touches.size===2) startSpan=distance();
+  });
+  field.addEventListener('pointermove',e=>{
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId,e);
+    if (touches.size===2 && distance()<startSpan*.75) leave();
+  });
+  for (const type of ['pointerup','pointercancel']) field.addEventListener(type,e=>touches.delete(e.pointerId));
   const lines = ['Growth', 'Worked tiles', 'Unrest', 'Alerts'].map(title => {
     const value = h('span');
     stats.appendChild(h('div', {}, h('b', {}, title), value));
@@ -59,7 +89,7 @@ export function mount(el, city, { clock, back }) {
     tasks[3](day, [{ day: series.analysis }], series.lock);
   }
   setDay(clock.turn);
-  return { ...view, setDay, destroy() {
+  return { ...view, root, setDay, destroy() {
     if (destroyed) return;
     destroyed = true;
     view.destroy();

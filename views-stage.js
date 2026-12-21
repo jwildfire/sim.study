@@ -72,8 +72,8 @@ export function createStage({ sim, wrap, ensureStyles, views, still, toCity, nav
     return (window.devicePixelRatio || 1) * Math.max(1, Math.ceil(fit.scale * 4) / 4);
   };
 
-  function unmountView(keepClock = false) {
-    if (!keepClock) portfolio.hide();
+  function unmountView() {
+    portfolio.hide();
     if (handle) { const h = handle; handle = null; try { h.destroy(); } catch (e) { /* already gone */ } }
     if (own) { try { own.destroy(); } catch (e) { /* already gone */ } own = null; }
     if (host) host.replaceChildren();
@@ -101,8 +101,12 @@ export function createStage({ sim, wrap, ensureStyles, views, still, toCity, nav
   async function show(id, city = null) {
     const mine = ++token, S = sim.S, v = byId.get(id);
     if (!S || !v) return;
+    if (id === 'portfolio' && viewId === id) {
+      portfolio.show(host, city);
+      return;
+    }
     build();
-    unmountView(id === 'portfolio');
+    unmountView();
     error = null;
     wrap.classList.add('staged');
     sim.stage.frame = frame; sim.stage.on = true;

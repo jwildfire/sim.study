@@ -51,9 +51,50 @@ export function createPortfolio({ sim, convert, onSelect, navigate }) {
     await Promise.all([next(), next()]);
   }
 
+  // Keep the map mounted under a city, including its camera, scope and terrain.
+  let map, finish;
+  function travel(city, screen, entering) {
+    const point = map.anchor(city.id);
+    const rect = host.getBoundingClientRect();
+    const animations = [];
+    map.root.inert = entering;
+    screen.root.inert = !entering;
+    function done() {
+      if (finish !== done) return;
+      finish = null;
+      if (entering) map.root.hidden = true;
+      else screen.destroy();
+      for (const a of animations) a.cancel();
+    }
+    finish = done;
+    if (!point?.width || !screen.root.animate ||
+        host.ownerDocument.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      done();
+      return;
+    }
+    const x = point.x + point.width/2 - rect.x - rect.width/2;
+    const y = point.y + point.height/2 - rect.y - rect.height/2;
+    const scale = Math.max(1.45, Math.min(5, rect.width/point.width));
+    const timing = { duration: 560, easing: 'cubic-bezier(.38,.04,.17,1)', fill: 'both',
+      direction: entering ? 'normal' : 'reverse' };
+    animations.push(map.root.animate([
+      { transform: 'none', opacity: 1 },
+      { opacity: 1, offset: .5 },
+      { transform: 'scale('+scale+') translate('+(-x)+'px,'+(-y)+'px)', opacity: 0 }
+    ], timing));
+    animations.push(screen.root.animate([
+      { transform: 'translate('+x+'px,'+y+'px) scale('+(1/scale)+')', opacity: 0 },
+      { opacity: 0, offset: .18 },
+      { transform: 'none', opacity: 1 }
+    ], timing));
+    animations[1].onfinish = done;
+  }
+
   function clear() {
-    handle?.destroy();
-    handle = shown = lastDay = lastSite = null;
+    finish?.();
+    if (shown) handle.destroy();
+    map?.destroy();
+    map = handle = shown = lastDay = lastSite = null;
   }
 
   function update() {
@@ -63,18 +104,31 @@ export function createPortfolio({ sim, convert, onSelect, navigate }) {
     if (ready) clock.turn = Math.min(clock.turn, clock.end);
     api.setTimeline(clock);
     const city = cities.find(c => c.id === wanted);
+    const message = wanted && listed && !city ? 'Study absent from feed' : note;
+    if (!map) map = mountMap(host, cities, { clock, navigate, view });
+    map.refresh(cities, message || (ready ? '' : 'Loading studies…'));
     if (city?.series) {
       if (shown !== city) {
-        clear();
+        finish?.();
+        if (shown) handle.destroy();
+        map.root.hidden = false;
+        map.setDay(clock.turn);
         shown = city;
+        lastSite = null;
         if (api.nowId() !== city.id) api.enter(city);
         handle = mountCity(host, city, { clock, back: () => navigate(null) });
         handle.on('select', onSelect);
+        travel(city, handle, true);
       }
     } else {
-      const message = wanted && listed && !city ? 'Study absent from feed' : note;
-      if (!handle) handle = mountMap(host, cities, { clock, navigate, view });
-      handle.refresh(cities, message || (ready ? '' : 'Loading studies…'));
+      if (shown) {
+        finish?.();
+        map.root.hidden = false;
+        map.setDay(clock.turn);
+        travel(shown, handle, false);
+        shown = null;
+      }
+      handle = map;
     }
     lastDay = null;
     frame();
@@ -94,7 +148,6 @@ export function createPortfolio({ sim, convert, onSelect, navigate }) {
 
   return {
     show(el, id) {
-      clear();
       host = el;
       wanted = id;
       if (!clock) {
