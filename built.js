@@ -99,6 +99,9 @@
     const lastEnroll = days.reduce((a, d, i) => (d.ev.some((e) => e[0] === "enroll" && e[2]) ? i : a), 0);
     const history = (study.history || []).filter((h) => !h.problem).map((h) => ({ date: h.date, number: h.number, day: D(h.date) }));
     const lockDay = Math.max(D(STUDY.db_lock_dt) || 0, last + 7);
+    // The clock's last day: the analysis comes out nine days after the lock, and the study is done. The page's day bar
+    // reads it as the end of its track.
+    const endDay = lockDay + 9;
 
     const miss = (key, name, gap) => ({ key, name, status: "missing", day: null, count: 0, gap });
     const item = (key, name, status, day) => ({ key, name, status, day: day === undefined ? null : day, count: 0 });
@@ -195,7 +198,7 @@
         S.phase = "analysis"; mile("Database lock"); const x = deliv("lock"); x.status = "done"; x.day = d;
         ["cuts", "snaps", "reviews"].forEach((k) => { deliv(k).status = "done"; deliv(k).day = d; });
         timers.push([d + 1, () => { S.unblinded = true; say("Treatment codes released to the statisticians.", "mile"); }], [d + 3, () => finish("adam")], [d + 7, () => finish("analysis")],
-          [d + 9, () => { S.results = analyze(); mile("Analysis results"); S.done = true; S.phase = "analyzed"; S.banner = "LOCKED AND ANALYZED"; }]);
+          [endDay, () => { S.results = analyze(); mile("Analysis results"); S.done = true; S.phase = "analyzed"; S.banner = "LOCKED AND ANALYZED"; }]);
       }
       for (let k = timers.length - 1; k >= 0; k--) if (d >= timers[k][0]) { const f = timers[k][1]; timers.splice(k, 1); f(); }
       return cut;
@@ -204,7 +207,7 @@
     // rows for a chart, as the study stood at the latest monthly snapshot the clock has passed
     S.asOf = () => (S.gsm ? S.gsm.snap : null);
     S.rows = (layer, id) => { const snap = S.asOf(); if (!snap) return []; const rows = table(layer, id, snap); if (!S.unblinded) rows.forEach((r) => { if ("ARM" in r) r.ARM = "Blinded"; }); return rows; };
-    S.step = step; S.dispatch = () => false;
+    S.step = step; S.dispatch = () => false; S.end = endDay;
     S.dateOf = (d) => new Date(t0 + d * 864e5);
     S.utc = true;
     return S;

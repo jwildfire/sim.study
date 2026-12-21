@@ -12,14 +12,19 @@ the analysis comes out. It is drawn as a small city, with the sites around a spo
 
 *Orange shows you round: 44 seconds from the first site opening to the results by arm. The stickers of Orange the cat are from Jeremy Wildfire's [R/Pharma 2026 keynote](https://jwildfire.github.io/keynote/). The clip is recorded from the page itself by [`docs/demo/record.mjs`](docs/demo/record.mjs); only the cursor, the orange rings and the captions are drawn over it.*
 
-Status: v0.8.1, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
+Status: v0.9.0, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
 submission.
 
 ## What it does
 
 - **A clock.** A tape deck at the right of the top bar: Restart (day 0 of the same study), back one day, Play and
-  pause, forward one day, a green readout of the day, the date and the phase, and a speed key whose menu offers a day,
-  a week or a month per second. The weekday, the week and the enrolled count (or, in the made-up trial, the money
+  pause, forward one day, a green readout, and a speed key whose menu offers a day, a week or a month per second.
+- **The day bar.** The readout says "Day X of N" and the phase. N is the last day the clock reaches: for the pilot
+  study day 219, when the analysis is out; for the made-up trial the day it finishes, worked out again when you send a
+  monitor or switch Autopilot. Behind the words a bar fills with the share of the run gone by. Drag its right edge, or
+  press anywhere on it, to go to that day; with the bar focused, the arrow keys move a day, Page Up and Page Down a
+  week, Home and End to the start and the end. The clock pauses, and what you see is what playing to that day shows.
+  The bar is held, like Back, while a guided case runs. Its tooltip has the date, the week and the phase. The weekday, the week and the enrolled count (or, in the made-up trial, the money
   spent) are at the top of the HQ tab.
 - **A "What is simstudy?" panel.** The ⓘ button says what the project is and what it can and cannot do yet. It opens by itself on a first visit; the
   browser remembers that it has been seen, and nothing else is stored.
@@ -111,7 +116,7 @@ switches the left stage between its views, Classic city first and the default, a
 - **The study on the page, in the city's place.** For the CDISC pilot study and every study on study.builder's list,
   the chosen view draws that study in the left stage. study.machine's own adapter for study.builder turns the study
   into the views' shape once per study; Sim Study writes no data to make it fit.
-- **On the page's clock.** Play, the speed, single days (back or forward), Restart, a new study, a guided case: whatever
+- **On the page's clock.** Play, the speed, single days (back or forward), Restart, the day bar, a new study, a guided case: whatever
   moves the page's day moves the view's. The line above the view names the view in its menu button, then the study, the
   phase, the day and the enrollment. After the last day of the
   data the page goes on to the lock and the analysis, and the view holds on that last day and says so.
@@ -282,7 +287,11 @@ the test server. It checks the View menu (mouse and keyboard), Play and the data
 both ways, a chart over a view, Back and the default view, a link and a reload, a sharp canvas when the stage grows, a
 study the views cannot read, and the made-up trial's city and panel (its notice, links, Back, Close, Escape, Space, Tab
 and clock). It checks the top bar: the deck's keys and their names, the speed menu, one line at 1280, the finished
-state, Restart, and that Back one day gives exactly what stepping forward gives, for the pilot study and the made-up trial. With `--all` it also
+state, Restart, and that Back one day gives exactly what stepping forward gives, for the pilot study and the made-up trial. It checks the
+day bar: N for both studies against a fresh copy stepped to its end, "Day X of N" and the bar's width, dragging, a click and a tap, each key,
+a seek back then forward against stepping, nothing moving before day 0, the tab kept through a drag past the end, a drag that
+never goes back across a phase change, the bar held in a guided case, and the bar at 1280 in light and dark and at 390 and 360 wide, with
+every phase whole. With `--all` it also
 draws one built study from study.builder's list in the stage. It needs playwright-core and a Chromium:
 
 ```
