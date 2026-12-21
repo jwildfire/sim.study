@@ -1,3 +1,50 @@
+# sim.study v0.8.0
+
+**See it move:** [the pilot study as a Christmas tree](https://jwildfire.github.io/sim.study/#tree-view), live: press Play and watch it fill.
+
+study.machine's six views now draw the study you are playing, in the city's place, on the page's own clock. Sim Study calls study.machine and copies it unchanged; it does not draw the views itself.
+
+## What's new
+
+- **A new top bar.** The title with a small ⓘ for About, the study's name in the Study button, and at the right a tape deck: Restart, back one day, Play/Pause, forward one day, one green readout (day, date and phase) and a speed key with a menu. The keys are icons, each with a tooltip. The weekday, the week and the enrolled count (or the money spent, in the made-up trial) moved to the top of the HQ tab.
+- **Back one day and Restart.** Back steps to the day before, paused; Restart goes to day 0 of the same study, or the same made-up trial. Both replay the study from its start out of sight, so what you see is exactly what playing forward to that day gives, monitors you sent included.
+- **New trial and Autopilot** are in the Study menu, under the list, while the made-up trial is on.
+- **A View menu on the line over the stage.** Six views: Classic city, Under the city, Subway map, Flow chart, Factory and Christmas tree. Classic city is the default for every study the views can draw; Sim Study's own city drawing stays for the made-up trial and for a study the views cannot read. The departments, the news and the clock stay where they were.
+- **The study on the page.** The CDISC pilot study and every study on study.builder's list draw in the views, turned into study.machine's shape by its own study.builder adapter. Nothing is made up to fit.
+- **One clock.** Play, the speed, single days, a new study and the guided cases move the view with the page. The line over the view names the view in its menu button, then the study, the phase, the day and the enrollment. After the last day of the data the page goes on to the lock and the analysis, and the view holds on that day and says so.
+- **Picking goes both ways.** Pick a site in a view and the page picks it, as a click in the city does, with Monitoring open on it; a department building in a view opens its tab. A site picked on the page is marked in the views that draw sites.
+- **A link for every view.** [Classic city](https://jwildfire.github.io/sim.study/#classic-view), [Under the city](https://jwildfire.github.io/sim.study/#under-city-view), [Subway map](https://jwildfire.github.io/sim.study/#subway-view), [Flow chart](https://jwildfire.github.io/sim.study/#flow-view), [Factory](https://jwildfire.github.io/sim.study/#factory-view), [Christmas tree](https://jwildfire.github.io/sim.study/#tree-view). Choosing a view puts it in the address, and an address with no view shows Classic city, so the address is always a link to what you see. A reload keeps the view, Back goes to the one before, and the view stays chosen when you open another study.
+- **The made-up trial.** It has no dated tables for the views to read yet. With it on the page, a view opens in a panel over the whole page on sim.data's example study (DS-001, seed 1, all simulated), and the panel says so at the top. The panel has its own clock, links to the other views and a Copy link button; Close, Escape or Back gives the page back.
+- **Full screen.** The Full screen button, at the right end of the line over the stage, hides the sidebar and the footer so the stage fills the page; the top bar stays, so you can still press Play. Press it again (now an exit icon), or Escape, to bring them back. On a narrow screen it is an icon alone and the stage takes the whole height.
+
+## Also in this release
+
+- **Copies, checked.** study.machine 0.2.0's `core/`, `views/` and `adapter/` folders (now with its study.builder adapter), with its LICENSE, NOTICE and PROVENANCE.md, are copied byte for byte into `vendor/study.machine/`; sim.data 0.2.0's built study, LICENSE.md and NOTICE into `vendor/sim.data/`. `vendor/SOURCE.json` lists each file with its size, sha256 and source; its tag and commit fields name where it came from on GitHub once that tag exists, and `test/vendor.mjs` fails if one byte differs.
+- **`vendor/SOURCE.json` spells the key `license`**, and lists the pilot study script beside the file it carries.
+- **About stays shut** on a first visit that comes through a view's link.
+- A study the views cannot read says so in the stage, with a button back to the city.
+
+## Make your own view: `/sim.study.viz` (experimental)
+
+**Try it:** clone the repository, open Claude Code in it, and type `/sim.study.viz` with what you want to see. The skill is experimental: it is new, and how it works may change between releases.
+
+- **A Claude Code skill, `/sim.study.viz` (experimental).** It explains how sim.data, study.machine, study.builder and Sim Study fit together, then turns a plain-language prompt into a study.machine view, in a playground folder in your clone that git ignores. It checks the view's source and serves it at 127.0.0.1, on your computer only, on a small host page with a day slider, play and pause, a follow picker, a site picker that calls the view's `select`, and the last click.
+- **Both studies.** The host page's Study menu switches between sim.data's example study (through study.machine's datasim adapter) and the CDISC pilot study from `data/`, opened as the page opens it: study.builder's `openStudy`, then study.machine 0.2.0's study.builder adapter, as `views-stage.js` does. Nothing is fetched for the pilot. The skill tells the agent to try the view on both, and its `DATA.md` lists both studies' tables and how they differ (the pilot carries no event log of its own; the adapter makes one from the dated rows).
+- **Propose it to study.machine, if you like.** On request it writes the files a study.machine pull request needs (the view, a test that runs it on study.machine's two made-up fixtures and its datasim study, the lines for the registry, front page, README and provenance) and a checklist that lists every file. You open the pull request; the skill runs no git and sends nothing.
+- **What it does not promise.** Its source check is a lint, not a sandbox, and the page's content security policy does not stop a page from navigating away or opening a WebRTC connection. Read a view's code before you serve it or run study.machine's tests on it: they run it in Node with your rights.
+
+## Network and storage
+
+- New requests, all to this page's own site: on every page load, `views.js`, `views-stage.js` and the study.machine modules they import (37 files, about 750 KB before compression), whether or not a view is chosen; a view's stylesheets the first time it is shown; sim.data's study file (5.8 MB) only the first time the made-up trial's panel opens. No new site, font, tracker or storage. The page still has no content security policy, as before; the views would need nothing beyond `script-src 'self'; style-src 'self'; connect-src 'self'`.
+- The views do not open from a folder opened on disk (browsers do not run module scripts from files); the rest of the page does.
+
+## Tests and provenance
+
+- `node test/vendor.mjs`: every copied file against its size and sha256, and the views and both adapters the page imports among them.
+- `test/browser.mjs --offline`: each view for the pilot study from its address, at 1280 by 800 in light and dark and at 390 by 844, drawn in the city's place on the page's day, with no console error and no request outside the test server; the View menu by mouse and keyboard, Play, the data's last day, a study switch, picking both ways, a chart over a view, Back and Classic city as the default, a reload, a sharp canvas when the stage grows, a study the views cannot read; the made-up trial's city and panel, its notice, links, Back, Close, Escape, Space, Tab and clock. The top bar: the deck's order and names, the speed menu, one line at 1280 with the pilot study and with a long name, the finished state, Restart, and Back one day against stepping forward, for the pilot study and for the made-up trial. The checks from 0.7.2 pass, with their selectors moved to the new controls. With `--all`, also one built study from study.builder's list in the stage.
+- `node test/viz-skill.mjs` checks the `/sim.study.viz` skill (experimental) with no network: its instructions and allowed tools, what its helper may read, write and run, every way around the source rules a review found, its local server, the pilot study in its host page, and the files it prepares. It is not yet a step in GitHub's checks. The skill's source rules follow study.machine's `test/hygiene.test.js` and go further; its scanner, `scripts/source.js`, is study.machine's `test/helpers/source.js`, unchanged but for a note, under the same license.
+- Not checked: real phones, Safari, Firefox, the `/dev/` copy on GitHub Pages, a light look for the views (they are dark in both schemes), and what the added modules cost a page load that never shows a view. In a narrow window the stage is small and a view's labels are hard to read.
+
 # sim.study v0.7.2
 
 **See it move:** [Sim Study with the Training tab open](https://jwildfire.github.io/sim.study/#training), live: eleven cases to start.

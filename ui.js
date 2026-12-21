@@ -1,6 +1,7 @@
 /* Sim Study: the clock, the city and the panels.
    Two engines give it a study: built.js plays one that study.builder built; sim.js makes one up.
-   One network call, for study.builder's list of ready-made studies and a study picked from it. One thing is stored in the browser: that the About panel has been seen. */
+   One call to another site, for study.builder's list of ready-made studies and a study picked from it, made only when the Study menu opens.
+   study.machine's views (views.js) take the city's place through `stage` below, and may fetch files from this page's own site. One thing is stored in the browser: that the About panel has been seen. */
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -8,7 +9,7 @@
   const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const canBuild = !!(window.StudyBuilder && window.SIM_STUDY_FILE && window.DecompressionStream);
 
-  let held = false, S, mode = "arcade", opened = null, speed = 7, playing = false, acc = 0, sel = null, tab = "over", vans = [], widget = null, lastT = 0, dirty = true, lastRender = 0, newsN = -1, trainHtml = null;
+  let held = false, S, mode = "arcade", opened = null, speed = 7, playing = false, autoOn = true, remake = null, acts = [], lastRewind = null, acc = 0, sel = null, tab = "over", vans = [], widget = null, lastT = 0, dirty = true, lastRender = 0, newsN = -1, trainHtml = null;
   // a tab a department, each named for its building in the city: [tab, name, building]
   const TABS = [["over", "HQ", "hq"], ["today", "Data hub", "hub"], ["clean", "Data cleaning", "dm"], ["week", "Monitoring", "rbqm"], ["safety", "Safety", "safety"], ["csr", "Statistics", "stats"], ["sub", "Regulatory", "reg"]];
   const FORMS = [["DM", "Demographics"], ["VS", "Vital signs"], ["LB", "Laboratory"], ["EX", "Dosing"], ["AE", "Adverse events"], ["DS", "Disposition"], ["DV", "Protocol deviations"]];
@@ -23,6 +24,9 @@
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const esc = (s) => String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
   const locked = () => S.phase === "analysis" || S.phase === "reporting" || S.done;
+  // study.machine's views can take the city's place (views.js, a module, fills this in). While `on` is true the city is
+  // not drawn and `frame` is called each frame instead; `study` is called each time a study opens.
+  const stage = { on: false, frame: null, study: null };
 
   // ---------- the city ----------
   const G = 18, RING = [[2, 2], [6, 1], [11, 1], [15, 2], [16, 6], [16, 11], [15, 15], [11, 16], [6, 16], [2, 15], [1, 11], [1, 6]];
@@ -172,21 +176,77 @@
   const nowId = () => (mode === "arcade" ? MADE_UP.id : (S && S.cfg && S.cfg.listed) || PILOT);
   const casesOn = (id) => (SCN ? SCN.list.filter((def) => def.study && def.study.id === id) : []);
   const trainHere = () => !!(SCN && SCN.course && casesOn(nowId()).length);
-  // The list drops down from the Study button in the bar. The clock keeps its state while it is open.
-  function closeChooser() { const m = $("pickMenu"); m.hidden = true; m.textContent = ""; $("pick").setAttribute("aria-expanded", "false"); }
-  async function openChooser() {
-    const menu = $("pickMenu"), btn = $("pick");
-    if (!menu.hidden) return closeChooser();
-    const at = btn.getBoundingClientRect(), wide = Math.min(400, window.innerWidth - 16);
-    menu.style.width = wide + "px"; menu.style.top = Math.round(at.bottom + 2) + "px"; menu.style.left = Math.max(8, Math.min(at.left, window.innerWidth - wide - 8)) + "px";
+  // The menus that drop from the bar and the stage line (Study, Speed, View) are one element, #pickMenu, opened by one
+  // function: one is open at a time, a click outside or Escape closes it, and the arrow keys move along its rows.
+  let menuFrom = null;
+  function closeMenu(refocus) {
+    const m = $("pickMenu"), from = menuFrom; menuFrom = null;
+    m.hidden = true; m.textContent = "";
+    if (from) { from.setAttribute("aria-expanded", "false"); from.classList.remove("on"); if (refocus) from.focus(); }
+  }
+  const closeChooser = () => closeMenu(false);
+  // Opens the empty menu under `btn` (`width` wide, its right edge on the button's when `right`), or closes it if `btn` opened it.
+  function dropMenu(btn, width, right) {
+    const menu = $("pickMenu");
+    if (menuFrom === btn && !menu.hidden) { closeMenu(false); return null; }
+    closeMenu(false);
+    const at = btn.getBoundingClientRect(), wide = Math.min(width, window.innerWidth - 16);
+    menu.style.width = wide + "px"; menu.style.top = Math.round(at.bottom + 2) + "px";
+    menu.style.left = Math.max(8, Math.min(right ? at.right - wide : at.left, window.innerWidth - wide - 8)) + "px";
     menu.style.maxHeight = Math.max(160, window.innerHeight - at.bottom - 14) + "px";
-    menu.textContent = ""; menu.hidden = false; btn.setAttribute("aria-expanded", "true");
+    menu.textContent = ""; menu.hidden = false; menuFrom = btn; btn.setAttribute("aria-expanded", "true"); btn.classList.add("on");
+    return menu;
+  }
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+  // One row of a menu, in the Study menu's look: a name, a mark at the right, a line under it.
+  function menuRow(name, mark, line, on) {
+    const row = el("button", "prow" + (on ? " on" : "")); row.type = "button";
+    row.append(el("b", "", name), el("i", "", mark || ""), el("span", "", line || ""));
+    return row;
+  }
+  // A short menu of choices: a heading, one row each with a check mark on the current one, and what picking does.
+  function listMenu(btn, o) {
+    const menu = dropMenu(btn, o.width, o.right); if (!menu) return;
+    menu.appendChild(el("p", "pick-head", o.head));
+    const host = el("div", "pick-host"); host.setAttribute("role", "listbox"); host.setAttribute("aria-label", o.label); menu.appendChild(host);
+    o.rows.forEach((r) => {
+      const row = menuRow(r.name, r.on ? o.mark : "", r.line, r.on); row.setAttribute("role", "option"); row.setAttribute("aria-selected", String(!!r.on));
+      Object.keys(r.data || {}).forEach((k) => { row.dataset[k] = r.data[k]; });
+      row.addEventListener("click", () => { closeMenu(true); o.pick(r.key); }); host.appendChild(row);
+    });
+    if (o.note) menu.appendChild(el("p", "pick-note", o.note));
+    const first = host.querySelector(".on") || host.firstChild; if (first) first.focus();
+  }
+  // Up and down move along the rows of the open menu (in the cases beside a study when focus is there), Home and End to the ends.
+  $("pickMenu").addEventListener("keydown", (e) => {
+    if (!/^(ArrowDown|ArrowUp|Home|End)$/.test(e.key)) return;
+    const side = $("pickSide"), inSide = !!(side && side.contains(document.activeElement));
+    const rows = [...$("pickMenu").querySelectorAll("button.prow")].filter((b) => b.offsetParent !== null && (inSide ? side.contains(b) : !(side && side.contains(b))));
+    if (!rows.length) return;
+    const i = rows.indexOf(document.activeElement), n = rows.length;
+    const to = e.key === "Home" ? 0 : e.key === "End" ? n - 1 : i < 0 ? 0 : (i + (e.key === "ArrowDown" ? 1 : -1) + n) % n;
+    rows[to].focus(); e.preventDefault();
+  });
+  // The list drops down from the Study button in the bar. The clock keeps its state while it is open.
+  async function openChooser() {
+    const btn = $("pick"), menu = dropMenu(btn, 440, false);
+    if (!menu) return;
     const host = document.createElement("div"); host.className = "pick-host"; menu.appendChild(host);
     const note = document.createElement("p"); note.className = "pick-note"; note.setAttribute("aria-live", "polite"); menu.appendChild(note);
+    // The made-up trial's own controls, under the list while it is the study on the page: a new trial, and Autopilot.
+    if (mode === "arcade") {
+      const extra = el("div", "pick-extra"), group = el("div", "pick-host"); group.setAttribute("role", "group"); group.setAttribute("aria-label", "Made-up trial");
+      extra.append(el("p", "pick-head", "Made-up trial"), group);
+      const fresh = menuRow("New trial", "", "Start again with a different made-up trial"); fresh.id = "fresh"; fresh.title = "Start again with a different made-up trial";
+      fresh.addEventListener("click", () => { closeMenu(true); start("arcade", 1 + Math.floor(Math.random() * 99999)); });
+      const auto = menuRow("Autopilot", autoOn ? "✓ On" : "Off", "Send a monitor by itself when a site stays red for two weeks", autoOn); auto.id = "auto"; auto.setAttribute("aria-pressed", String(autoOn)); auto.title = "Send a monitor by itself when a site stays red for two weeks";
+      auto.addEventListener("click", () => { setAuto(!autoOn); auto.setAttribute("aria-pressed", String(autoOn)); auto.classList.toggle("on", autoOn); auto.querySelector("i").textContent = autoOn ? "✓ On" : "Off"; });
+      group.append(fresh, auto); menu.appendChild(extra);
+    }
     let listed = [];
     try { listed = await window.StudyBuilder.listStudies(SB_BASE + "studies/index.json"); }
     catch (e) { note.textContent = "The rest of study.builder's studies need the network, and this page cannot reach it from here. These two work without it."; }
-    if (menu.hidden) return;
+    if (menu.hidden || menuFrom !== btn) return;
     if (!listed.some((one) => one.id === PILOT)) listed = [COPIED].concat(listed);
     const waiting = listed.filter((one) => !one.build && one.id !== PILOT).length;
     if (waiting) note.textContent = waiting + " not built yet. They play here once study.builder has built them.";
@@ -198,7 +258,7 @@
       if (entry.id === PILOT && canBuild) { closeChooser(); return start("built"); }
       if (!entry.build) { note.textContent = entry.name + ": no data built yet, so there is nothing to play."; return; }
       note.textContent = "Fetching " + entry.name + "…";
-      try { const got = await SBL.openListed(entry); closeChooser(); closeViz(); start("built", null, got.study, entry.id); }
+      try { const got = await SBL.openListed(entry); closeChooser(); closeViz(); start("built", null, got.study, entry.id, false, entry.name); }
       catch (e) { note.textContent = String(e && e.message ? e.message : e); }
     };
     host.setAttribute("role", "listbox"); host.setAttribute("aria-label", "Studies to play");
@@ -234,7 +294,7 @@
       row.type = "button"; row.className = "prow" + (entry.id === now ? " on" : "") + (ready ? "" : " wait"); row.dataset.study = entry.id; row.setAttribute("role", "option"); row.setAttribute("aria-selected", String(entry.id === now));
       const name = document.createElement("b"); name.textContent = entry.name;
       const facts = document.createElement("span"); facts.textContent = entry.line || SBL.factsLine(entry) || "";
-      const mark = document.createElement("i"); mark.textContent = entry.id === MADE_UP.id ? "Game" : ready ? "Ready" : "Not built";
+      const mark = document.createElement("i"); mark.textContent = entry.id === now ? "✓ Shown" : entry.id === MADE_UP.id ? "Game" : ready ? "Ready" : "Not built";
       row.title = entry.name; row.append(name, mark, facts);
       if (cases.length) {
         const more = document.createElement("u"); more.className = "pcases"; more.textContent = cases.length + (cases.length === 1 ? " case ▸" : " cases ▸"); row.append(more); row.setAttribute("aria-haspopup", "true"); row.setAttribute("aria-keyshortcuts", "ArrowRight"); row.title = entry.name + " · right arrow key for its cases";
@@ -247,9 +307,46 @@
     side.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") { const row = side.previousElementSibling; hideSide(); if (row) row.focus(); e.preventDefault(); } });
     const first = host.querySelector(".on") || host.firstChild; if (first) first.focus();
   }
-  document.addEventListener("click", (e) => { const m = $("pickMenu"); if (!m.hidden && !m.contains(e.target) && !$("pick").contains(e.target)) closeChooser(); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("pickMenu").hidden) { closeChooser(); $("pick").focus(); } });
-  window.addEventListener("resize", () => { if (!$("pickMenu").hidden) closeChooser(); });
+  document.addEventListener("click", (e) => { const m = $("pickMenu"); if (!m.hidden && !m.contains(e.target) && !(menuFrom && menuFrom.contains(e.target))) closeMenu(false); });
+  // The speed key's menu, right under the key.
+  const SPEEDS = [[1, "1 day/s", "one study day a second"], [7, "1 wk/s", "one week a second"], [30, "1 mo/s", "one month a second"]];
+  const speedName = () => (SPEEDS.find((x) => x[0] === speed) || SPEEDS[1])[1];
+  function openSpeed() {
+    listMenu($("speedBtn"), { width: 210, right: true, head: "Speed", label: "Speed", mark: "✓ Now",
+      rows: SPEEDS.map(([k, name, line]) => ({ key: k, name, line, on: k === speed, data: { speed: String(k) } })),
+      pick: (k) => { speed = k; if (!held && S && !S.done) playing = true; closeViz(); render(); } });
+  }
+  // The View menu on the line over the stage. views.js tells the page which views there are and does the choosing
+  // (`views` below); without it (a page opened from a folder on disk) the stage is the city and the menu says why.
+  const views = { list: [], current: () => null, choose: null, drawsHere: () => false };
+  function openViews() {
+    const cur = views.current(), here = views.drawsHere();
+    listMenu($("viewPick"), { width: 300, head: "Views", label: "Views", mark: "✓ Shown",
+      rows: views.list.map((v) => ({ key: v.id, name: v.name, line: (v.id === "classic" && here ? "the default · " : "") + "#" + v.id + "-view", on: v.id === cur, data: { view: v.id } })),
+      note: !views.choose ? "The views need this page served from a web site; opened from a folder, the stage shows Sim Study's own city." :
+        here ? "" : mode === "arcade" ? "The made-up trial: the stage shows Sim Study's own city. A view opens over the page, on an example study." : "The views cannot draw this study, so the stage shows Sim Study's own city.",
+      pick: (id) => { if (views.choose) views.choose(id); } });
+  }
+  // What the View button says: the view on the stage, or the city.
+  function viewLabel(id) {
+    const v = views.list.find((x) => x.id === id), name = v ? v.name : "City", b = $("viewPick");
+    $("viewName").textContent = name; b.dataset.view = v ? v.id : "city"; b.setAttribute("aria-label", "View: " + name);
+  }
+  // Full screen: a class on the body that hides the sidebar and the footer (index.html). The stage's own size watching
+  // (a resize of the view's host, and the city's canvas read every frame) does the re-fit; nothing is stored or put in the address.
+  function setFull(on) {
+    document.body.classList.toggle("full", on); const b = $("full"), say = on ? "Exit full screen" : "Full screen";
+    b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", say); b.title = on ? "Exit full screen (Esc)" : "Full screen: hide the side panel and the news (Escape to leave)";
+    b.querySelector("use").setAttribute("href", on ? "#i-exitfull" : "#i-full"); dirty = true;
+  }
+  $("full").addEventListener("click", () => setFull(!document.body.classList.contains("full")));
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!$("pickMenu").hidden) { closeMenu(true); return; }
+    // Escape's other uses come first: the made-up trial's views panel (views.js) and the open chart or About panel.
+    if (document.body.classList.contains("full") && !document.querySelector(".smv") && $("viz").hidden && !e.defaultPrevented) setFull(false);
+  });
+  window.addEventListener("resize", () => { if (!$("pickMenu").hidden) closeMenu(false); });
   // What the project is. Opens by itself on a first visit, and from the info button after that.
   const SEEN = "simstudy.about.seen";
   function openAbout() {
@@ -410,15 +507,20 @@
         return "<tr><td>" + r[1] + (r[4] ? " <span class='soft'>" + esc(r[4]) + "</span>" : "") + "</td><td class='num'><b>" + now[r[0]].toLocaleString("en-GB") + "</b></td><td class='num'>" + (gain > 0 ? "+" + gain.toLocaleString("en-GB") : "<span class='soft'>0</span>") + "</td><td>" + weekBars(r[0], r[2]) + "</td></tr>"; }).join("") + "</table>";
   }
 
+  // The clock in full, at the top of the HQ tab: the readout in the bar keeps only the day, the date and the phase.
+  function clockLine() {
+    const d = Math.max(0, S.day);
+    return "<p id='clockLine' class='soft'>" + date(d) + " · day " + d + " · week " + (Math.floor(d / 7) + 1) + " · " + (built() ? S.nRand + " of " + S.cfg.target + " enrolled" : "$" + (S.spent / 1e6).toFixed(1) + "M spent so far") + "</p>";
+  }
   function pOver() {
     if (!built()) {
       const C = S.cfg;
-      return "<h2>" + esc(C.id) + " · made-up trial</h2><p>" + esc(C.title) + ".</p><div class='facts'><span>Phase 3</span><span>" + C.target + " patients</span><span>" + S.sites.length + " sites</span><span>2 arms</span><span>Seed " + S.seed + "</span></div>" +
+      return "<h2>" + esc(C.id) + " · made-up trial</h2><p>" + esc(C.title) + ".</p>" + clockLine() + "<div class='facts'><span>Phase 3</span><span>" + C.target + " patients</span><span>" + S.sites.length + " sites</span><span>2 arms</span><span>Seed " + S.seed + "</span></div>" +
         "<p><b>Primary endpoint.</b> " + esc(C.primary) + ".</p><h3>Visits</h3><table>" + S.visits.map((v) => "<tr><td>" + v.n + "</td><td>day " + v.d + "</td></tr>").join("") + "</table>" +
-        "<div class='note'>Invented in this page. Three sites have a hidden problem: watch Monitoring, pick a site and send a monitor. Press <b>Study</b> to play a study from study.builder instead.</div>";
+        "<div class='note'>Invented in this page. Three sites have a hidden problem: watch Monitoring, pick a site and send a monitor. Press <b>Study</b> to play a study from study.builder instead; its menu also starts a new trial and turns Autopilot on or off.</div>";
     }
     const snap = S.asOf(), O = window.StudyBuilder.overviewOf(snap || S.study), W = window.StudyBuilder.overviewOf(S.study);
-    let h = "<h2>" + esc(O.id) + (S.cfg.nick ? " · " + esc(S.cfg.nick) : "") + "</h2><p>" + esc(S.cfg.title) + "</p>";
+    let h = "<h2>" + esc(O.id) + (S.cfg.nick ? " · " + esc(S.cfg.nick) : "") + "</h2><p>" + esc(S.cfg.title) + "</p>" + clockLine();
     h += "<div class='facts'>" + W.facts.filter((f) => !/^(Study|Snapshot|Status)$/.test(f.label)).map((f) => "<span>" + esc(f.label) + ": " + esc(f.value) + "</span>").join("") + "<span>" + S.cfg.target + " planned</span><span>" + S.arms.length + " arms</span></div>";
     h += "<p><button data-view='study'>Open the full study view</button></p>";
     h += metrics();
@@ -564,15 +666,21 @@
   function render() {
     dirty = false; if (!S) return;
     const d = Math.max(0, S.day);
-    $("date").textContent = date(d) + " · day " + d + " · week " + (Math.floor(d / 7) + 1);
-    $("money").textContent = built() ? S.cfg.id + " · " + S.nRand + "/" + S.cfg.target + " enrolled" : "$" + (S.spent / 1e6).toFixed(1) + "M spent";
+    // The readout: day, date and phase. The weekday, the week and the enrolled count (or the money) are in the HQ tab.
+    $("rdDay").textContent = "Day " + d; $("rdDate").textContent = date(d, true); $("rdPhase").textContent = cap(S.phase);
+    $("readout").title = date(d) + " · day " + d + " · week " + (Math.floor(d / 7) + 1) + " · " + cap(S.phase);
     $("phase").textContent = cap(S.phase);
-    $("play").textContent = S.done ? "■ Finished" : playing ? "❚❚ Pause" : "▶ Play"; $("play").disabled = S.done || held; $("stepBtn").disabled = S.done || held; $("speedBtn").disabled = held; document.querySelectorAll("[data-speed]").forEach((b) => { b.disabled = held; });
-    document.querySelectorAll("[data-speed]").forEach((b) => b.classList.toggle("on", +b.dataset.speed === speed));
-    $("play").classList.toggle("on", playing && !S.done);
-    $("speedBtn").textContent = ({ 1: "1 day/s", 7: "1 wk/s", 30: "1 mo/s" })[speed] + ($("timeMore").hidden ? " ▸" : " ◂");
-    $("pick").textContent = "Study: " + (built() ? S.cfg.id : "made-up trial") + " ▾";
-    document.querySelectorAll(".arcade").forEach((el) => { el.hidden = built(); });
+    const pl = $("play"), say = S.done ? "Finished (use Restart)" : playing ? "Pause" : "Play";
+    pl.setAttribute("aria-label", say); pl.title = say; pl.querySelector("use").setAttribute("href", S.done ? "#i-stop" : playing ? "#i-pause" : "#i-play");
+    pl.disabled = S.done || held; pl.classList.toggle("on", playing && !S.done);
+    $("stepBtn").disabled = S.done || held;
+    const fixed = held || !remake || !!(SCN && SCN.on);
+    $("back").disabled = fixed || S.day <= 0; $("restart").disabled = fixed || S.day < 0;
+    const sp = $("speedBtn"); sp.disabled = held; sp.setAttribute("aria-label", "Speed: " + speedName()); sp.title = "Speed: " + speedName();
+    // The study's name: its id, then its name on study.builder's list (or its title, for the copied pilot study).
+    const long = built() ? S.cfg.listedName || S.cfg.title : "made-up trial", name = S.cfg.id + (long && long !== S.cfg.id ? ": " + long : "");
+    $("pickName").textContent = name; $("pick").setAttribute("aria-label", "Study: " + name); $("pick").title = name + " · choose another study, or the made-up trial";
+    if (!stage.on) $("stageCap").textContent = caption();
     TABS.forEach(([k, , b]) => { const el = $("tab-" + k); if (el) el.classList.toggle("lit", campusOn(b)); });
     const tt = $("tab-train"); if (tt) { tt.hidden = !trainHere(); if (tt.hidden && tab === "train") tab = "over"; }
     document.querySelectorAll("[data-tab]").forEach((b) => { b.classList.toggle("on", b.dataset.tab === tab); b.setAttribute("aria-selected", b.dataset.tab === tab); });
@@ -584,6 +692,12 @@
     charts.forEach(([id, fn]) => { const el = $(id); if (el) fn(el); });
     if (S.news.length !== newsN) { newsN = S.news.length; const ul = $("news"); ul.textContent = "";
       S.news.slice(-80).reverse().forEach((n) => { const li = document.createElement("li"), tm = document.createElement("time"); li.className = n.kind; tm.textContent = date(Math.max(0, n.day), true); li.appendChild(tm); li.appendChild(document.createTextNode(n.text)); ul.appendChild(li); }); }
+  }
+
+  // The line over the stage: the study, its phase, the day, and how far enrollment (or the money) has got.
+  function caption() {
+    const d = Math.max(0, S.day);
+    return S.cfg.id + " · " + cap(S.phase) + " · day " + d + " · " + (built() ? S.nRand + " of " + S.cfg.target + " enrolled" : "$" + (S.spent / 1e6).toFixed(1) + "M spent");
   }
 
   // ---------- the clock ----------
@@ -600,50 +714,87 @@
   function frame(t) {
     const dt = Math.min(100, t - lastT); lastT = t;
     if (S && playing && !S.done) { acc += (dt / 1000) * speed; let n = 0; while (acc >= 1 && n < 4) { acc -= 1; tick(); n++; } if (acc > 3) acc = 0; }
-    draw(t);
+    if (stage.on && stage.frame) stage.frame(t); else draw(t);
     if (dirty && t - lastRender > 220) { lastRender = t; render(); }
     requestAnimationFrame(frame);
   }
-  async function start(m, seed, picked, listedId, forScenario) {
+  async function start(m, seed, picked, listedId, forScenario, listedName) {
     if (!forScenario && SCN && SCN.on) SCN.end();
-    playing = false; closeViz(); let made = null, problem = null;
+    playing = false; closeViz(); let made = null, problem = null, make = null;
+    // `make` makes the study afresh, at its day 0, exactly as it is made here: Back and Restart replay it from there.
     if (m === "built" && picked) {
-      try { made = window.SimStudy.fromBuilt(picked, {}); if (!made.sites.length) throw new Error("the study has no sites"); made.cfg.listed = listedId || null; made.news.push({ day: 0, kind: "info", text: "Opened " + made.cfg.id + " from study.builder's portfolio. Every row is synthetic." }); } catch (e) { problem = String(e); made = null; }
+      make = () => { const x = window.SimStudy.fromBuilt(picked, {}); if (!x.sites.length) throw new Error("the study has no sites"); x.cfg.listed = listedId || null; x.cfg.listedName = listedName || null; x.news.push({ day: 0, kind: "info", text: "Opened " + x.cfg.id + " from study.builder's portfolio. Every row is synthetic." }); return x; };
     } else if (m === "built" && canBuild) {
       try {
         if (!opened) { $("phase").textContent = "Opening the study…"; opened = await window.SimStudy.openFile(window.SIM_STUDY_FILE); }
-        made = window.SimStudy.fromBuilt(opened, window.SIM_STUDY_FILE);
-        made.news.push({ day: 0, kind: "info", text: "Opened " + made.cfg.id + " (" + (made.cfg.protocol || made.cfg.title) + "), built by study.builder " + window.StudyBuilder.version + " with gsm.datasim " + (made.packages["gsm.datasim"] || "") + ". Every row is synthetic." });
-      } catch (e) { problem = String(e); made = null; }
+        make = () => { const x = window.SimStudy.fromBuilt(opened, window.SIM_STUDY_FILE);
+          x.news.push({ day: 0, kind: "info", text: "Opened " + x.cfg.id + " (" + (x.cfg.protocol || x.cfg.title) + "), built by study.builder " + window.StudyBuilder.version + " with gsm.datasim " + (x.packages["gsm.datasim"] || "") + ". Every row is synthetic." }); return x; };
+      } catch (e) { problem = String(e); }
     }
+    if (make) { try { made = make(); } catch (e) { problem = String(e); made = null; make = null; } }
     if (made) mode = "built";
     else {
       mode = "arcade"; seed = seed || +hash("seed", 301);
-      made = window.SimStudy.Sim(seed); made.auto = $("auto").checked;
-      made.news.push({ day: 0, kind: "info", text: "Protocol " + made.cfg.id + " approved. Twelve sites are being set up. Seed " + seed + "." });
-      if (problem) made.news.push({ day: 0, kind: "safety", text: "The study.builder study could not be opened here, so this is the made-up trial. " + problem });
+      const auto0 = autoOn, why = problem, at = seed;
+      make = () => { const x = window.SimStudy.Sim(at); x.auto = auto0;
+        x.news.push({ day: 0, kind: "info", text: "Protocol " + x.cfg.id + " approved. Twelve sites are being set up. Seed " + at + "." });
+        if (why) x.news.push({ day: 0, kind: "safety", text: "The study.builder study could not be opened here, so this is the made-up trial. " + why }); return x; };
+      made = make();
     }
+    remake = make; acts = []; spare = null;
     S = made; layout(S.sites.length); sel = null; vans = []; acc = 0; newsN = -1; tab = "over"; dirty = true; render();
+    if (stage.study) stage.study();
   }
+  // Back one day and Restart. Both engines are deterministic: a built study replays its own dated rows, and the made-up
+  // trial draws every number from its seed. So the study is made afresh and stepped, out of sight, to the day wanted,
+  // with what the player did on the way (monitors sent, Autopilot turned on or off) done again on the same days.
+  // What is shown is then exactly what stepping forward to that day gives. Paused afterwards.
+  // Making a large built study afresh takes most of the time (about half a second for the largest on study.builder's
+  // list; stepping it to its last day takes milliseconds), so after a Back one fresh copy is made ahead, when the page
+  // is idle, for the next press.
+  let spare = null;
+  const fresh = () => { const x = spare; spare = null; return x && x.make === remake ? x.S : remake(); };
+  function makeSpare() {
+    const mk = remake, later = window.requestIdleCallback || ((f) => setTimeout(f, 300));
+    later(() => { if (!spare && mk && mk === remake) { try { spare = { make: mk, S: mk() }; } catch (e) { spare = null; } } });
+  }
+  const redo = (T, a) => { if (a.kind === "auto") T.auto = a.on; else if (a.kind === "monitor") T.dispatch(a.site, "You"); };
+  function rewind(to) {
+    if (!S || !remake || held || (SCN && SCN.on)) return false;
+    to = Math.max(-1, Math.min(to, S.day));
+    const t0 = performance.now(), next = fresh(), at = (d) => acts.forEach((a) => { if (a.day === d) redo(next, a); });
+    at(next.day);
+    for (let n = 0; next.day < to && !next.done && n < 100000; n++) { next.step(); at(next.day); }
+    acts = acts.filter((a) => a.day <= to);
+    S = next; vans = []; acc = 0; newsN = -1; playing = false; dirty = true;
+    lastRewind = { to, ms: performance.now() - t0 };
+    closeViz(); render(); makeSpare();
+    return true;
+  }
+  function setAuto(on) { autoOn = on; if (S && !built()) { S.auto = on; acts.push({ day: S.day, kind: "auto", on }); } }
+
+  // Picking a site, or a department by its building, from the city or from a view in its place.
+  function pickSite(i) { sel = i; if (i !== null) tab = "week"; render(); }
+  function openDept(k) { const t = TABS.find((x) => x[2] === k); if (!t) return false; tab = t[0]; $("panel").scrollTop = 0; render(); return true; }
 
   $("tabs").innerHTML = TABS.map(([k, n, b]) => "<button role='tab' id='tab-" + k + "' data-tab='" + k + "'><i style='background:" + CAMPUS.find((x) => x.k === b).col + "'></i>" + n + "</button>").join("") +
     (SCN && SCN.course ? "<button role='tab' id='tab-train' data-tab='train' title='Guided cases, in order, with links to the guide'>" + esc(SCN.course.title || "Training") + "</button>" : "");
   $("tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) { tab = b.dataset.tab; $("panel").scrollTop = 0; render(); } });
   $("play").addEventListener("click", () => { if (held) return; playing = !playing; if (playing) closeViz(); render(); });
-  $("speedBtn").addEventListener("click", () => { const m = $("timeMore"); m.hidden = !m.hidden; $("speedBtn").setAttribute("aria-expanded", String(!m.hidden)); render(); });
+  $("speedBtn").addEventListener("click", openSpeed);
+  $("viewPick").addEventListener("click", openViews);
   $("pick").addEventListener("click", openChooser);
   $("info").addEventListener("click", openAbout);
-  $("stepBtn").addEventListener("click", () => { playing = false; tick(); render(); });
-  $("auto").addEventListener("change", (e) => { S.auto = e.target.checked; });
-  $("fresh").addEventListener("click", () => start("arcade", 1 + Math.floor(Math.random() * 99999)));
+  $("stepBtn").addEventListener("click", () => { if (held) return; playing = false; tick(); render(); });
+  $("back").addEventListener("click", () => { if (S) rewind(S.day - 1); });
+  $("restart").addEventListener("click", () => rewind(-1));
   $("vizClose").addEventListener("click", closeViz);
-  document.querySelectorAll("[data-speed]").forEach((b) => b.addEventListener("click", () => { speed = +b.dataset.speed; playing = true; closeViz(); render(); }));
   $("panel").addEventListener("click", (e) => {
     const c = e.target.closest("[data-scenario]"); if (c && SCN) { closeViz(); SCN.start(c.dataset.scenario); return; }
     const more = e.target.closest("[data-train]");
     if (more) { const k = more.dataset.train; trainOpen[k] = !trainOpen[k]; if (k === "all") $("panel").scrollTop = 0; render(); const again = $("panel").querySelector("[data-train='" + k + "']"); if (again) again.focus({ preventScroll: k === "all" }); return; }
     const m = e.target.closest("[data-monitor]"), k = e.target.closest("[data-kri]"), v = e.target.closest("[data-viz]"), r = e.target.closest("[data-site]");
-    if (e.target.closest("[data-view]")) openStudyView(); else if (m) { S.dispatch(+m.dataset.monitor, "You"); render(); } else if (k) openViz("kri", k.dataset.kri); else if (v) openViz(v.dataset.viz); else if (r) { sel = +r.dataset.site; render(); }
+    if (e.target.closest("[data-view]")) openStudyView(); else if (m) { const i = +m.dataset.monitor; if (S.dispatch(i, "You")) acts.push({ day: S.day, kind: "monitor", site: i }); render(); } else if (k) openViz("kri", k.dataset.kri); else if (v) openViz(v.dataset.viz); else if (r) { sel = +r.dataset.site; render(); }
   });
   $("city").addEventListener("click", (e) => {
     if (!S) return;
@@ -651,10 +802,10 @@
     S.sites.forEach((s, i) => { if (!SPOT[i]) return; const p = P(SPOT[i][0] + 0.5, SPOT[i][1] + 0.5, (siteH(s) * TW) / 80), d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = i; } });
     let dept = null, dd = Infinity;
     if (best === null) CAMPUS.forEach((b) => { if (!b.at) return; const d = Math.hypot(b.at[0] - x, b.at[1] - y); if (d < b.reach && d < dd) { dd = d; dept = b.k; } });
-    if (dept) { tab = TABS.find((t) => t[2] === dept)[0]; $("panel").scrollTop = 0; render(); return; }
-    sel = best; if (best !== null) tab = "week"; render();
+    if (dept) { openDept(dept); return; }
+    pickSite(best);
   });
-  document.addEventListener("keydown", (e) => { if (e.code === "Space" && e.target.tagName !== "BUTTON" && e.target.tagName !== "INPUT") { e.preventDefault(); if (!held) { playing = !playing; render(); } } });
+  document.addEventListener("keydown", (e) => { if (e.code === "Space" && !/^(BUTTON|INPUT|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); if (!held) { playing = !playing; render(); } } });
   window.addEventListener("resize", () => { dirty = true; });
 
   // What a scenario may do to the page: open its study, move the clock, open and close a chart, and hold Play.
@@ -669,7 +820,10 @@
     requestAnimationFrame(frame);
     if (wanted && SCN && SCN.list.some((x) => x.id === wanted)) SCN.start(wanted);
     else if (/#training\b/.test(location.hash) && SCN && SCN.course) openCourse();
-    else if (firstVisit() && !/about=off/.test(location.hash)) openAbout();
+    else if (firstVisit() && !/about=off/.test(location.hash) && !/^#[a-z][a-z-]*-view$/.test(location.hash)) openAbout();
   });
-  window.__sim = { get S() { return S; }, tick, render, openViz, openChooser, openAbout, openCourse, openStudyView, start, set tab(v) { tab = v; }, set sel(v) { sel = v; } };
+  window.__sim = { get S() { return S; }, tick, render, openViz, openChooser, openAbout, openCourse, openStudyView, start, set tab(v) { tab = v; }, get sel() { return sel; }, set sel(v) { sel = v; },
+    back: () => rewind(S.day - 1), restart: () => rewind(-1), get lastRewind() { return lastRewind; }, get speed() { return speed; }, caption, views, viewLabel,
+    send: (i) => { const ok = S.dispatch(i, "You"); if (ok) acts.push({ day: S.day, kind: "monitor", site: i }); render(); return ok; }, setAuto,
+    stage, pickSite: (id) => { const i = S ? S.sites.findIndex((s) => s.id === id) : -1; if (i >= 0) pickSite(i); return i >= 0; }, openDept };
 })();
