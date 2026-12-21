@@ -12,3 +12,9 @@
 - Fit the world in the available stage. Add country banners that zoom to a therapeutic area and filter the turn totals. Let the reader pan and zoom independently and return from a city to the same place.
 - Draw new houses, farms and defenses from cumulative enrollment and site openings. Show arrivals from the last week and animate the landscape. Respect reduced motion.
 - Build the new portfolio city on Classic's public layout, scene and replay helpers. Give the campus and sites their own illustrated buildings in portfolio-town.js. Preserve selections, departments, the queue and the original Classic menu view.
+
+## v0.10 follow-up
+
+- Put the reusable atlas, heat layers, city and calendar in a separate study.machine portfolio entry point. Keep the six single-study views stable. Until an upstream release is pinned, check a matching browser copy into the top level here. Feed access, conversion, history, scheduling and menus stay with the host.
+- Color each country's hexes by the nearest study in that area. Use fixed bins and printed values for enrollment versus plan, flagged versus reviewed sites, and cumulative AE and protocol deviation counts per 100 enrolled. These are descriptive counts. Missing denominators or tables give no color value. Use the same local day and monthly review as the city.
+- Use the Study menu to find settlements on the map and switch studies within the city screen. Preserve turn and layer. Test comparison after rewinding, missing values, focus, switching and the return journey on desktop and mobile.
