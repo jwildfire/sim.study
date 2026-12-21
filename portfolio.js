@@ -15,8 +15,14 @@ const W = 192, H = 147;
 function terrain(svg, map, width, height) {
   const land = svg('svg', { viewBox: '0 0 ' + width + ' ' + height, 'aria-hidden': 'true' });
   const tiles = new Map(), edges = [];
+  const landBlocks = new Set(map.blocks.map(b => b.x + ',' + b.y));
   for (const block of map.blocks) {
+    // Trim the coastline only. Preserve full shared edges between neighbors.
+    const beside = (dx, dy) => landBlocks.has([block.x + dx, block.y + dy].join());
     for (let j = 0; j < 7; j++) for (let i = 0; i < 8; i++) {
+      const outerX = !beside(i < 4 ? -1 : 1, 0), outerY = !beside(0, j < 3 ? -1 : 1);
+      const rim = Math.min(i, 7-i) + Math.min(j, 6-j);
+      if (outerX && outerY && rim < 1 + seed(block.id + i + j) % 2) continue;
       const row = block.y * 7 + j;
       const x = block.x * W + 24 * i + 20 + row % 2 * 12, y = row * 21 + 20;
       tiles.set([x,y].join(), { x, y, block, i, j });
@@ -33,7 +39,7 @@ function terrain(svg, map, width, height) {
       edges.push(svg('path', { d: 'M' + points[k] + 'L' + points[(k+1)%6], stroke: color,
         'stroke-width': 2, transform: 'translate(' + -dx/16 + ' ' + -dy/16 + ')' }));
     });
-    if (n % 3 && (i < 2 || i > 5 || j === 0 || j === 6)) {
+    if (n % 5 < 2 && (i < 2 || i > 5 || j === 0 || j === 6)) {
       const tree = n % 4;
       land.appendChild(svg('path', { transform: 'translate(' + x + ' ' + y + ')',
         d: tree ? 'M-7 5l4-11 4 11zM0 6l4-9 4 9z' : 'M-10 6L-2 -7L3 0L6 -3L11 6Z',
@@ -62,7 +68,15 @@ function settlement(svg) {
     sprite.appendChild(group);
   }
   sprite.appendChild(svg('path', { d: 'M50 16V3H63L59 7L63 10H50', fill: '#ffdd61', stroke: '#223142', 'stroke-width': 1.5 }));
-  return { sprite, groups };
+  // Worked fields around the keep show the first six site activations.
+  const fields = [[16,25],[84,25],[7,35],[93,35],[8,15],[92,15]].map(([x,y]) => {
+    const farm = svg('g', { transform: 'translate(' + x + ' ' + y + ')' },
+      svg('path', { d: 'M-7 0L0 -4L7 0L7 5L0 9L-7 5Z', fill: '#d6a553', stroke: '#202737' }),
+      svg('path', { d: 'M-5 4L3 -1M-2 6L6 1', stroke: '#84512f', 'stroke-width': 1.5 }));
+    sprite.appendChild(farm);
+    return farm;
+  });
+  return { sprite, groups, fields };
 }
 
 /** Mount twice without sharing a drawing, selection or clock listener. */
@@ -79,7 +93,8 @@ export function mount(el, cities, options = {}) {
     h('span', { class: 'pf-amber' }, '! Amber'), h('span', { class: 'pf-red' }, '!! Red'), note);
   const root = h('div', { class: 'pf-map' }, bar, ocean, legend);
   el.appendChild(root);
-  let nodes = new Map(), key, destroyed = false;
+  const nodes = new Map();
+  let key, destroyed = false;
   function refresh(list, message) {
     if (destroyed) return;
     cities = list;
@@ -95,7 +110,7 @@ export function mount(el, cities, options = {}) {
       terrain(svg, map, width, height));
     ocean.appendChild(board);
     for (const b of map.blocks) {
-      const { sprite, groups } = settlement(svg);
+      const { sprite, groups, fields } = settlement(svg);
       const name = h('strong'), phase = h('small'), pop = h('b'), state = h('span'), flag = h('i');
       const label = h('span', { class: 'pf-label' }, name, h('span', { class: 'pf-row' }, phase, pop, state, flag));
       const button = h('button', { type: 'button', class: 'pf-city', on: { click: () => options.navigate(b.id) } }, sprite, label);
@@ -103,7 +118,7 @@ export function mount(el, cities, options = {}) {
         width: W*100/width + '%', height: H*100/height + '%', '--country': colors[b.color % colors.length] } },
         b.banner ? h('div', { class: 'pf-banner', text: b.country }) : null, button);
       board.appendChild(block);
-      nodes.set(b.id, { button, groups, name, phase, pop, state, flag });
+      nodes.set(b.id, { button, groups, fields, name, phase, pop, state, flag });
     }
   }
   function setDay(turn) {
@@ -111,7 +126,7 @@ export function mount(el, cities, options = {}) {
     let active = 0, enrolled = 0, sites = 0, flags = 0, reviewed = false;
     for (const city of cities) {
       const node = nodes.get(city.id);
-      const day = turn - options.clock.offsets.get(city.id);
+      const day = turn - (options.clock?.offsets.get(city.id) ?? 0);
       const row = city.series && snapshot(city.series, day);
       const status = row?.status || (city.planned ? 'Planned' : city.error ? 'Unreachable' : 'Loading…');
       if (row) {
@@ -132,10 +147,12 @@ export function mount(el, cities, options = {}) {
       node.flag.textContent = red ? '!!' : amber ? '!' : '';
       node.flag.setAttribute('class', red ? 'pf-red' : 'pf-amber');
       node.groups.forEach((g, i) => g.setAttribute('visibility', i <= size ? 'visible' : 'hidden'));
+      node.fields.forEach((field, i) => field.setAttribute('visibility', i < row?.sites ? 'visible' : 'hidden'));
       node.button.disabled = !row;
       const detail = city.planned ? [city.sites ?? '?', 'sites ·', city.target ?? '?', 'people ·', city.months ?? '?', 'mo'].join(' ')
         : city.error || '';
-      node.button.setAttribute('title', [city.entry.name, city.country, detail || status].join(' · '));
+      const siteInfo = row ? ' · ' + row.sites + ' sites open (first six shown as fields)' : '';
+      node.button.setAttribute('title', [city.entry.name, city.country, detail || status].join(' · ') + siteInfo);
       if (detail && !node.detail) {
         node.detail = h('span', { class: 'pf-detail', text: detail });
         node.button.appendChild(node.detail);

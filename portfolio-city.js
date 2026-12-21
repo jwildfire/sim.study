@@ -25,12 +25,14 @@ export function mount(el, city, { clock, back }) {
     const label = h('span'), bar = h('progress', { max: 1, 'aria-label': title });
     queue.appendChild(h('div', {}, label, bar));
     return (day, events, start = 0) => {
-      const next = events.find(e => e.day > day);
+      const index = events.findIndex(e => e.day > day);
+      const next = events[index];
+      if (index > 0) start = events[index - 1].day;
       const due = next || events.at(-1);
       const date = due ? new Date(series.start + due.day * 864e5).toISOString().slice(0, 10) : '?';
       const text = next ? (next.name || title) + ' ' + date : title + (due ? ' ✓' : ' ?');
       label.textContent = text;
-      bar.setAttribute('value', due ? Math.max(0, Math.min(1, (day-start) / Math.max(1, due.day-start))) : 0);
+      bar.setAttribute('value', due && !next ? 1 : due ? Math.max(0, Math.min(1, (day-start) / Math.max(1, due.day-start))) : 0);
     };
   });
   let destroyed = false;
