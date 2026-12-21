@@ -1,3 +1,15 @@
+# sim.study v0.9.0
+
+**Portfolio map** puts the studies on one clock. Choose it in View or open `#portfolio-view`.
+Press Play to watch the cities grow. A country groups studies in one therapeutic area.
+The turn bar counts active studies, people enrolled, sites open and sites flagged.
+
+Pick a city for its next site, review, lock and results. The buildings are Classic city's.
+A site opens Monitoring. Back keeps the turn. A link can go straight to one city.
+
+The copied pilot works offline. Plans have no rows to play. A file that cannot open gets
+a message in its own city. All the data are synthetic.
+
 # sim.study v0.8.1
 
 **See it move:** [the pilot study's flow chart](https://jwildfire.github.io/sim.study/#flow-view), live: press Play and watch every table's bar fill.
