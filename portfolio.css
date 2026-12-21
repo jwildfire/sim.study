@@ -16,12 +16,12 @@
 }
 .pf-nav button:hover,.pf-head button:hover { background:#78532f; }
 .pf-nav select { min-width:0; color-scheme:dark; }
-.pf-trend { flex:1; color:#a4e49e; text-align:right; padding-right:6px; }
+.pf-trend { flex:none; color:#a4e49e; text-align:right; padding-right:6px; }
 .pf-ocean { flex:1; min-height:0; overflow:hidden; position:relative; background:#123d60; touch-action:none; cursor:grab; user-select:none; }
 .pf-ocean:active { cursor:grabbing; }
 .pf-board,.pf-terrain { position:absolute; inset:0; width:100%; height:100%; }
-.pf-terrain { pointer-events:none; box-shadow:0 0 30px #0b2237; }
-.pf-block { position:absolute; width:21%; width:var(--width); aspect-ratio:210 / 210; transform:translate(-50%,-50%); container-type:inline-size; }
+.pf-terrain { left:-35%; width:170%; pointer-events:none; box-shadow:0 0 30px #0b2237; }
+.pf-block { position:absolute; width:var(--width); aspect-ratio:210 / 210; transform:translate(-50%,-50%); container-type:inline-size; }
 .pf-block:focus-within,.pf-block:hover { z-index:3; }
 .pf-block .pf-banner {
   position:absolute; left:50%; transform:translateX(-50%); top:0; z-index:2;
@@ -61,20 +61,44 @@
 .pf-gain:empty,.pf-city:disabled .pf-pennant { display:none; }
 .pf-pennant { position:absolute; left:50%; top:5%; height:28%; border-left:2px solid #422719; }
 .pf-pennant:before { content:''; display:block; width:10cqw; height:6cqw; background:var(--country); border:1px solid #231f2b; transform-origin:left; }
-.pf-arrivals { position:absolute; top:34%; left:12%; width:4%; height:6%; background:#fff3b4; border:1px solid #4c3520; box-shadow:0 2px #193044; opacity:0; }
+.pf-program { flex:1; position:relative; text-align:center; padding-bottom:5px; margin:0 6px; white-space:nowrap; }
+.pf-program .pf-track { height:4px; }
+.pf-program .pf-fill { background:linear-gradient(#fff2aa,#cf9432); }
+.pf-mill {
+  position:absolute; left:14%; top:25%; width:6%; height:15%; background:linear-gradient(90deg,#ffdda1 55%,#af7240 56%);
+  border:1px solid #583c29; border-radius:50% 50% 15% 15%;
+}
+.pf-mill i {
+  width:17cqw; height:17cqw; position:absolute; left:calc(50% - 8.5cqw); top:calc(10% - 8.5cqw);
+  background:#ffedc6; filter:drop-shadow(1px 1px #361e14);
+  clip-path:polygon(38% 0,52% 0,52% 44%,100% 38%,100% 52%,55% 52%,62% 100%,48% 100%,48% 56%,0 62%,0 48%,45% 48%);
+}
+.pf-smoke { position:absolute; left:42%; top:28%; width:5%; aspect-ratio:1; border-radius:50%; background:#fff4d3; opacity:0; pointer-events:none; }
+.pf-arrivals { position:absolute; left:4%; top:49%; display:flex; gap:2cqw; pointer-events:none; }
+.pf-arrivals i { position:relative; opacity:0; display:block; width:3.2cqw; height:4cqw; background:var(--country); border-radius:45% 45% 0 0; border:1px solid #523420; box-shadow:0 2px #283840; }
+.pf-arrivals i:before { content:""; position:absolute; left:0; bottom:85%; width:100%; aspect-ratio:1; border-radius:50%; background:#ffe4ae; box-shadow:0 -1px #603a22; }
 .pf-board[data-size=small] .pf-city:enabled .pf-row span,.pf-board[data-size=small] .pf-row small { display:none; }
 .pf-board[data-size=small] .pf-label { padding:1px 2px 3px; }
 .pf-board[data-size=small] .pf-label strong { font-size:8px; }
 @media (prefers-reduced-motion:no-preference) {
   .pf-pennant:before { animation:pf-wave 1.6s ease-in-out infinite alternate; }
   .pf-gain { animation:pf-lift 1.8s ease-in-out infinite alternate; }
-  .pf-city[data-growth=yes] .pf-arrivals { animation:pf-arrive 2.2s linear infinite; }
-  .pf-city[data-growth=yes] canvas { animation:pf-build 1.8s ease-in-out infinite alternate; transform-origin:50% 75%; }
+  .pf-city[data-growth=yes] .pf-arrivals i { animation:pf-arrive 2.6s linear var(--delay) infinite; }
+  .pf-mill i { animation:pf-turn 5s linear infinite; }
+  .pf-smoke { animation:pf-drift 3.3s linear infinite; }
+  .pf-pennant:before,.pf-gain,.pf-mill i,.pf-smoke,.pf-arrivals i { animation-delay:var(--delay); }
+  .pf-city[data-growth=yes] .pf-arrivals i:nth-child(2) { animation-delay:calc(var(--delay) - .29s); }
+  .pf-city[data-growth=yes] .pf-arrivals i:nth-child(3) { animation-delay:calc(var(--delay) - .58s); }
 }
 @keyframes pf-wave { from { transform:skewY(8deg); } to { transform:skewY(-12deg) scaleX(.76); } }
 @keyframes pf-lift { to { transform:translateY(-4px); box-shadow:0 0 8px #affd70aa; } }
-@keyframes pf-arrive { 0% { opacity:0; } 20%,80% { opacity:1; } 100% { left:44%; top:49%; opacity:0; } }
-@keyframes pf-build { to { transform:scale(1.035); } }
+@keyframes pf-arrive { 0% { opacity:0; } 20%,80% { opacity:1; } 100% { transform:translate(30cqw,6cqw); opacity:0; } }
+@keyframes pf-turn { to { transform:rotate(360deg); } }
+@keyframes pf-drift { 0% { transform:scale(.4); } 30% { opacity:.73; } 100% { transform:translate(12cqw,-17cqw) scale(1.6); opacity:0; } }
+@container (max-width:645px) {
+  .pf-program { display:none; }
+  .pf-trend { flex:1; }
+}
 @media (prefers-reduced-motion:reduce) { .pf-fill { transition:none; } }
 @container (max-width:520px) {
   .pf-nav { gap:3px; padding:3px; }

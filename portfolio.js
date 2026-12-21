@@ -2,7 +2,7 @@ import { atlas, town, colors } from './portfolio-art.js';
 import { createDom, clear } from './vendor/study.machine/core/dom.js';
 import { createEmitter } from './vendor/study.machine/core/emitter.js';
 import { CONTRACT_VERSION } from './vendor/study.machine/core/contract.js';
-import { layout, snapshot } from './portfolio-data.js';
+import { layout, snapshot, seed } from './portfolio-data.js';
 
 /** A calendar view of the studies supplied by the host. */
 export const meta = Object.freeze({ id: 'portfolio', name: 'Portfolio map', pixel: false, version: CONTRACT_VERSION });
@@ -108,12 +108,15 @@ function settlement(h, b, map, navigate, focus) {
   const pop=h('b'), name=h('strong'), phase=h('small'), state=h('span'), flag=h('i');
   const gain=h('span',{class:'pf-gain'}), fill=h('span',{class:'pf-fill'});
   const detail=h('span',{class:'pf-detail'}), info=h('span',{class:'pf-info'});
+  const mill=h('span',{class:'pf-mill','aria-hidden':'true'},h('i'));
+  const smoke=h('span',{class:'pf-smoke','aria-hidden':'true'});
   const button=h('button',{type:'button',class:'pf-city',on:{click:()=>navigate(b.id)}},
-    sprite,h('span',{class:'pf-pennant'}),h('span',{class:'pf-arrivals'}),gain,
+    sprite,mill,smoke,h('span',{class:'pf-pennant'}),
+    h('span',{class:'pf-arrivals','aria-hidden':'true'},h('i'),h('i'),h('i')),gain,
     h('span',{class:'pf-label'}, name,h('span',{class:'pf-row'},phase,pop,state,flag),detail,
       h('span',{class:'pf-track'},fill)),info);
   const color=colors[b.color%colors.length];
-  const block=h('div',{class:'pf-block',style:{'--width':21000/map.width+'%',left:100*b.x/map.width+'%',top:100*b.y/map.height+'%','--country':color}},
+  const block=h('div',{class:'pf-block',style:{'--delay':-(seed(b.id)%3000)+'ms','--width':21000/map.width+'%',left:100*b.x/map.width+'%',top:100*b.y/map.height+'%','--country':color}},
     b.banner?h('button',{type:'button',class:'pf-banner',text:b.country,on:{click:()=>focus(b.country)}}):null,button);
   let last;
   function update(city,row,week) {
@@ -133,6 +136,8 @@ function settlement(h, b, map, navigate, focus) {
     gain.textContent=extra>0?'+'+extra:'';
     button.setAttribute('data-growth',extra>0?'yes':'no');
     const share=row && city.target>0 ? Math.min(1,row.enrolled/city.target) : 0;
+    mill.hidden=share<.25;
+    smoke.hidden=!(row?.sites && row.enrolled);
     fill.style.setProperty('width',share*100+'%');
     detail.textContent=city.planned ? [city.sites??'?', 'sites ·', city.target??'?', 'people ·', city.months??'?', 'mo'].join(' ') : city.error || '';
     info.textContent=[city.entry.name,city.country,detail.textContent || status].join(' · ') +
@@ -156,7 +161,9 @@ export function mount(el,cities,options={}) {
   const note=h('span'), trend=h('span',{class:'pf-trend'});
   const scope=h('select',{'aria-label':'Focus therapeutic area',on:{change:()=>focus(scope.value)}});
   const key=(label,title,click)=>h('button',{type:'button',title,'aria-label':title,on:{click}},label);
-  const nav=h('div',{class:'pf-nav'},key('World','Show whole world',()=>focus('')),scope,trend,
+  const summary=h('span'), progress=h('span',{class:'pf-fill'});
+  const program=h('div',{class:'pf-program'},summary,h('span',{class:'pf-track'},progress));
+  const nav=h('div',{class:'pf-nav'},key('World','Show whole world',()=>focus('')),scope,program,trend,
     key('−','Zoom out',()=>lens.zoom(.75)),key('+','Zoom in',()=>lens.zoom(4/3)));
   const legend=h('div',{class:'pf-legend'},Object.entries(marks).map(([name,icon])=>h('span',{},icon+' '+name)),
     h('span',{class:'pf-amber'},'! Amber'),h('span',{class:'pf-red'},'!! Red'),note);
@@ -193,6 +200,7 @@ export function mount(el,cities,options={}) {
   function setDay(turn) {
     if (destroyed) return;
     day=turn;
+    let studies=0, target=0, known=true;
     let active=0, enrolled=0, sites=0, flags=0, reviewed=false, loaded=false, gain=0;
     for (const city of cities) {
       const node=nodes.get(city.id), show=!view.country || city.country===view.country;
@@ -201,6 +209,9 @@ export function mount(el,cities,options={}) {
       const week=city.series && snapshot(city.series,d-7);
       if (node.block.hidden===show) node.block.hidden=!show;
       if (!show) continue;
+      studies++;
+      if (!row || !(city.target>0)) known=false;
+      else target+=Number(city.target);
       if (row) {
         loaded=true;
         if (d>=0 && d<city.series.analysis) active++;
@@ -213,6 +224,9 @@ export function mount(el,cities,options={}) {
     }
     const values=loaded?[turn,active,enrolled,sites,reviewed?flags:'–']:[turn,'–','–','–','–'];
     values.forEach((n,i)=>{ if (totals[i].textContent!==String(n)) totals[i].textContent=n; });
+    const total=known && target ? ' · '+enrolled+' / '+target+' enrolled' : '';
+    summary.textContent=studies+(studies===1?' study':' studies')+total;
+    progress.style.setProperty('width',(known && target ? 100*Math.min(1,enrolled/target) : 0)+'%');
     trend.textContent=loaded?'+'+gain+' enrolled · 7d':'';
   }
   refresh(cities,'');

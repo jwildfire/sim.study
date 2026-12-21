@@ -164,15 +164,17 @@ const grass = ['#afae58','#68a763','#859f63','#8bb666','#a2b951','#bcb05b','#8ea
 export function atlas(canvas, map) {
   const { width,height,tiles,blocks } = map;
   const c=canvas.getContext('2d');
-  const scale=Math.min(2,3600/width);
-  canvas.width=Math.ceil(width*scale); canvas.height=Math.ceil(height*scale);
-  c.scale(scale,scale);
-  const r=random('tidal');
+  // Continue the sea under the margins of wide and tall stages.
+  const margin=width*.35, shore=width+2*margin;
+  const scale=Math.min(2,4100/shore);
+  canvas.width=Math.ceil(shore*scale); canvas.height=Math.ceil(height*scale);
+  c.scale(scale,scale); c.translate(margin,0);
+  const r=random('tidal'), waves=random('sea');
   const corners=[[0,-14],[12,-7],[12,7],[0,14],[-12,7],[-12,-7]];
   c.lineJoin='round'; c.lineCap='round';
   const sea=c.createLinearGradient(0,0,width*.4,height);
   sea.addColorStop(0,'#123d60'); sea.addColorStop(.5,'#287695'); sea.addColorStop(1,'#103956');
-  c.fillStyle=sea; c.fillRect(0,0,width,height);
+  c.fillStyle=sea; c.fillRect(-margin,0,shore,height);
   for (const tile of tiles) {
     tile.points=corners.map(([dx,dy])=>[tile.x+dx,tile.y+dy]);
   }
@@ -180,10 +182,22 @@ export function atlas(canvas, map) {
   for (const [color,size] of [['#268d9f',55],['#3cb3ae',32],['#f2f1ca',16],['#88634a',11],['#edcf86',7]]) {
     for (const t of coast) shape(c,t.points,color,color,size);
   }
-  for (let i=0;i<width*height/170;i++) {
+  for (let i=0;i<shore*height/170;i++) {
     c.fillStyle=i%2?'#d3ffff56':'#0d487c40';
-    c.fillRect(r()*width,r()*height,1+r()*10,1+r()*1.3);
+    c.fillRect(waves()*shore-margin,waves()*height,1+waves()*10,1+waves()*1.3);
   }
+  // Compass rose, beyond the land to the west.
+  c.save(); c.translate(-margin*.34,height*.22); c.globalAlpha=.8;
+  for (const radius of [48,53]) {
+    c.beginPath(); c.arc(0,0,radius,0,Math.PI*2); c.strokeStyle='#f1cd7d'; c.lineWidth=1.5; c.stroke();
+  }
+  for (let i=0;i<8;i++) {
+    const length=i%2 ? 38 : 69;
+    shape(c, [[-11,-5],[0,-length],[0,0]],'#f3d899','#16314a');
+    shape(c, [[11,-5],[0,-length],[0,0]],i===0?'#d06735':'#174762','#f3d899');
+    c.rotate(Math.PI/4);
+  }
+  oval(c,0,0,7,7,'#f8d689'); c.restore();
   for (const t of tiles) {
     const base=grass[t.color%grass.length];
     shape(c,t.points,base,base,1);
