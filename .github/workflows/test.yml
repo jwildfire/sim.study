@@ -8,6 +8,9 @@
 #   Browser checks with study.builder's list    the same, and every built study on study.builder's
 #                                               live list. An outage there, or a new study, can fail
 #                                               it when nothing here changed: it is not to be required.
+#
+# Each job first runs test/vendor.mjs: every copied file under vendor/ (and the pilot study) against its
+# size and sha256 in vendor/SOURCE.json. It needs Node alone.
 name: Test
 
 on:
@@ -40,6 +43,8 @@ jobs:
           npm init -y > /dev/null
           npm install --no-audit --no-fund playwright-core@1.61.1
           npx playwright-core install --with-deps chromium
+      - name: Every copied file matches vendor/SOURCE.json
+        run: node test/vendor.mjs
       - name: Browser checks, with no request to study.builder's site
         run: PLAYWRIGHT_FROM="$RUNNER_TEMP/pw/" node test/browser.mjs --offline
 
@@ -59,5 +64,7 @@ jobs:
           npm init -y > /dev/null
           npm install --no-audit --no-fund playwright-core@1.61.1
           npx playwright-core install --with-deps chromium
+      - name: Every copied file matches vendor/SOURCE.json
+        run: node test/vendor.mjs
       - name: Browser checks, every listed study included
         run: PLAYWRIGHT_FROM="$RUNNER_TEMP/pw/" node test/browser.mjs --all
