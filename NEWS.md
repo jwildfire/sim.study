@@ -4,8 +4,10 @@
 Press Play to watch the cities grow. A country groups studies in one therapeutic area.
 The turn bar counts active studies, people enrolled, sites open and sites flagged.
 
-Pick a city for its next site, review, lock and results. The buildings are Classic city's.
-A site opens Monitoring. Back keeps the turn. A link can go straight to one city.
+Choose a country to see its totals. Watch houses, fields and towers fill in. The green
+numbers show enrollment over the last week. Zoom into a town for a new city drawing built
+on Classic’s layout. Pick a site for Monitoring or a department for its tab. Zoom out or
+press Back to return to the same place and turn. A link can go straight to one city.
 
 The copied pilot works offline. Plans have no rows to play. A file that cannot open gets
 a message in its own city. All the data are synthetic.

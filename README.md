@@ -105,16 +105,22 @@ its own date. The calendar and totals settle as the files arrive.
 - Each country is a therapeutic area from the list. The copied Alzheimer's pilot goes in Neurology/CNS.
   A missing area goes in Unassigned. The map is drawn from the list and has no geographic meaning.
 - Each city is a study. Its population counts everyone enrolled so far, including people who left.
-  It grows at 25%, 50% and 90% of plan. The first six sites add a field each.
+  Cottages fill in as enrollment grows. At 25%, 50% and 90% of plan the town gains landmarks.
+  The first twelve sites add fields. Green numbers show new enrollments over the last seven days.
+- Pick a country banner or choose an area to see its studies and totals. The bar shows progress
+  against plan when all the targets are known. **World** fits the whole map again.
+- Drag to pan. Use the wheel, pinch or the zoom buttons for a closer look. Keep zooming in over a
+  playable town to enter it. Zoom out over the city to return. Motion follows the device preference.
 - Active studies have started and have yet to finish analysis. The other totals include finished studies.
   Flags count sites once each, at their worst color in the latest available review. A dash means no review
   data yet. Totals leave out plans and unreachable studies.
 - Enrollment closes after the last enrollment in the file. Lock and analysis use the page's simulation
   schedule. Lock is at least seven days after the last snapshot. Results follow nine days later.
-- Pick a city to open Classic city and its departments. The queue shows the next site, review, lock and
-  results. Pick a site for Monitoring. Back, Escape or **Back to the map** keeps the turn and the study.
+- Pick a city to see its sites around a walled campus, built on Classic’s layout. The queue shows the next site, review, lock and
+  results. Pick a site for Monitoring or a department for its tab. The Sites menu includes sites
+  beyond the 46 places in the drawing. Back, Escape or **Back to the map** keeps the turn and map position.
   A city has its own link, for example `#portfolio-view/preset%3Acdisc-pilot-protocol`.
-- On a phone, scroll the map or use Full screen. The first visit loads the built studies two at a time.
+- On a phone, use **Stats & queue** for the city ledger. Full screen gives the map more room. The first visit loads the built studies two at a time.
   Large files take time and memory. They stay in memory until the page closes or reloads.
   Offline, the copied pilot plays alone. The made-up trial stays out of the portfolio.
 
@@ -252,7 +258,7 @@ own files: `python3 -m http.server` or any static server will do.
 | `index.html` | The page and its styles |
 | `ui.js` | The clock, the city and the five panels |
 | `views.js` | study.machine's views: what the View menu chooses, the `#<id>-view` address, and the made-up trial's panel with its clock and its one fetch of sim.data's study |
-| `portfolio*.js`, `portfolio.css` | The feed on one calendar, its hex map and the city screen around Classic |
+| `portfolio*.js`, `portfolio.css` | The calendar, hex atlas, camera and illustrated city built on Classic |
 | `views-stage.js` | A view in the city's place, for a study.builder study, on the page's clock |
 | `built.js` | Plays a study that study.builder built |
 | `sim.js` | The made-up trial |
@@ -301,7 +307,7 @@ read, write and run, its source rules, its local server, and the files it prepar
 
 `node --test test/portfolio.mjs` checks the map layout, feed, offsets, status and growth.
 Run `test/portfolio-browser.mjs` with the same Playwright and Chromium settings below.
-It plays the map offline and checks city links, plans and missing files with a local fixture.
+It checks the offline map, country zoom, city links, gestures, site and department picks, reduced motion, plans and missing files with local fixtures.
 
 `test/browser.mjs` opens the page in a real browser, plays the pilot study to its fourth monthly review and
 checks that the Hepatic Safety Explorer shows every participant. Then it plays each scenario through from its
