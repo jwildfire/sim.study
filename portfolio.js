@@ -1,3 +1,4 @@
+/* Adapted from jwildfire/sim.study portfolio.js at 66591a7. See STUDY-MACHINE-PORT.md. */
 import { atlas, town, colors } from './portfolio-art.js';
 import { createDom, clear } from './vendor/study.machine/core/dom.js';
 import { createEmitter } from './vendor/study.machine/core/emitter.js';
@@ -49,7 +50,7 @@ function camera(ocean, board, view, enter) {
     paint();
     const after=board.getBoundingClientRect();
     if (animate && board.animate && before.width && after.width &&
-        !board.ownerDocument.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        !board.ownerDocument.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const start='translate('+(before.x-after.x+dx)+'px,'+(before.y-after.y+dy)+'px) scale('+before.width/after.width+')';
       flight=board.animate([{transform:start},{transform:board.style.transform}],{
         duration:460, easing:'cubic-bezier(.25,.12,.23,1)'
@@ -163,7 +164,7 @@ function settlement(h, b, map, navigate, focus) {
     smoke.hidden=!(row?.sites && row.enrolled);
     fill.style.setProperty('width',share*100+'%');
     detail.textContent=city.planned ? [city.sites??'?', 'sites ·', city.target??'?', 'people ·', city.months??'?', 'mo'].join(' ') : city.error || '';
-    info.textContent=[city.entry.name,city.country,detail.textContent || status].join(' · ') +
+    info.textContent=[city.entry?.name || city.name,city.country,detail.textContent || status].join(' · ') +
       (row?' · '+row.enrolled+' / '+(city.target??'?')+' enrolled · '+row.sites+' sites open · +'+extra+' in 7 days':'');
     town(sprite.getContext('2d'),row || {enrolled:0,sites:0},city.target,color,b.id);
   }

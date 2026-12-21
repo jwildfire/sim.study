@@ -1,5 +1,6 @@
 // Host glue only. The two drawing modules receive plain data and navigation callbacks.
-import { calendar, roster, summarize } from './portfolio-data.js';
+import { calendar } from './portfolio-data.js';
+import { roster, summarize } from './portfolio-feed.js';
 import { mount as mountMap } from './portfolio.js';
 import { mount as mountCity } from './portfolio-city.js';
 

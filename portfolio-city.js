@@ -1,3 +1,4 @@
+/* Adapted from jwildfire/sim.study portfolio-city.js at 66591a7. See STUDY-MACHINE-PORT.md. */
 import { mount as town } from './portfolio-town.js';
 import { createDom } from './vendor/study.machine/core/dom.js';
 import { snapshot } from './portfolio-data.js';
@@ -7,7 +8,7 @@ export function mount(el, city, { clock, back }) {
   const { h } = createDom(el.ownerDocument);
   const series = city.series;
   const readout = h('span'), stats = h('div', { class: 'pf-stats' });
-  const field = h('div', { class: 'pf-field' }), notice = h('span', { class: 'pf-start' });
+  const field = h('div', { class: 'pf-viewport' }), notice = h('span', { class: 'pf-start' });
   const queue = h('div', { class: 'pf-queue' });
   const toggle = h('button', { type:'button', class:'pf-record', 'aria-expanded':'false', on:{click:()=>{
     const expand = toggle.getAttribute('aria-expanded') === 'false';
@@ -21,7 +22,9 @@ export function mount(el, city, { clock, back }) {
     h('div', { class: 'pf-land' }, field, notice),
     h('div', { class: 'pf-bottom' }, stats, queue));
   el.appendChild(root);
-  const view = town(field, city);
+  const view = town(field, city.study, {
+    id: city.id, target: city.target, flagsAt: day => snapshot(series, day).flags
+  });
   // An outward trackpad gesture or a pinch reverses the journey through the map.
   const touches = new Map();
   let wheel = 0, last = 0, returning = false;

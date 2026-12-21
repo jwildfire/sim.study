@@ -1,6 +1,7 @@
+/* Adapted from jwildfire/sim.study portfolio.css at 66591a7. See STUDY-MACHINE-PORT.md. */
 .pf-map, .pf-screen {
   position:absolute; inset:0; display:flex; flex-direction:column; container-type:inline-size;
-  color:#fff4d4; background:#101c28; font:12px/1.35 var(--mono);
+  color:#fff4d4; background:#101c28; font:12px/1.35 var(--mono, monospace);
 }
 .pf-bar, .pf-head, .pf-bottom, .pf-legend, .pf-nav {
   display:flex; flex-wrap:wrap; align-items:center; justify-content:space-evenly;
@@ -12,7 +13,7 @@
 .pf-nav { flex-wrap:nowrap; padding:4px 9px; gap:6px; border-color:#ad8856; }
 .pf-nav button, .pf-nav select, .pf-head button {
   border:1px solid #bc9b66; background:linear-gradient(#405565,#1a2c3d); color:#ffe6b8;
-  font:bold 12px var(--mono); padding:3px 9px; min-height:25px; box-shadow:inset 0 0 0 1px #091624; cursor:pointer;
+  font:bold 12px var(--mono, monospace); padding:3px 9px; min-height:25px; box-shadow:inset 0 0 0 1px #091624; cursor:pointer;
 }
 .pf-nav button:hover,.pf-head button:hover { background:#78532f; }
 .pf-nav select { min-width:0; color-scheme:dark; }
@@ -33,7 +34,7 @@
 .pf-banner:hover,.pf-banner:focus-visible { background:#fff2b3; }
 .pf-block .pf-city {
   position:absolute; top:13%; width:100%; height:80%; padding:0; cursor:pointer;
-  background:none; border:none; color:#fff; font:600 clamp(8px,6.7cqw,17px)/1.2 var(--mono);
+  background:none; border:none; color:#fff; font:600 clamp(8px,6.7cqw,17px)/1.2 var(--mono, monospace);
 }
 .pf-city canvas { position:absolute; left:0; top:-7%; width:100%; filter:drop-shadow(1px 2px 1px #14282099); }
 .pf-label {
@@ -106,7 +107,7 @@
 }
 .pf-head { justify-content:space-between; }
 .pf-land { position:relative; flex:1; min-height:0; background:#15171a; }
-.pf-field, .pf-start, .pf-field > .sm-stage-frame { position:absolute !important; inset:0; }
+.pf-field, .pf-viewport, .pf-start { position:absolute !important; inset:0; }
 .pf-start { display:grid; place-items:center; pointer-events:none; }
 .pf-bottom { align-items:stretch; flex-wrap:nowrap; }
 .pf-stats, .pf-queue { flex:1; }
@@ -138,20 +139,20 @@
 .pf-field { container-type:size; background:#182d2c; }
 .pf-valley { position:absolute; left:50%; top:50%; width:min(100%,174.194cqh); aspect-ratio:1080/620; transform:translate(-50%,-50%); container-type:inline-size; overflow:hidden; }
 .pf-valley canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-.pf-valley .sm-classic-key {
+.pf-valley .pf-key {
   position:absolute; transform:translate(-50%,-72%); height:6.5cqw; padding:0; display:flex; align-items:end;
-  color:#fff8db; font:bold clamp(7px,1.52cqw,21px)/1.2 var(--mono);
+  color:#fff8db; font:bold clamp(7px,1.52cqw,21px)/1.2 var(--mono, monospace);
   background:transparent; border:0; border-radius:0; pointer-events:auto;
 }
-.pf-valley .sm-classic-key span {
+.pf-valley .pf-key span {
   background:#162432f5; border:1px solid #efcf90; box-shadow:0 2px 3px #22191280;
   border-radius:2px; padding:1px .32em; white-space:nowrap;
 }
 .pf-valley .pf-department span { background:#582b22; }
 .pf-valley .pf-site[data-lit=false] span { background:#43473eed; border:1px dashed #c7c8a9; }
-.pf-valley .sm-classic-key:hover span,.pf-valley .sm-classic-key[aria-pressed=true] span { background:#ffe595; color:#271a12; }
+.pf-valley .pf-key:hover span,.pf-valley .pf-key[aria-pressed=true] span { background:#ffe595; color:#271a12; }
 .pf-valley[data-dense=true] .pf-site { height:3.2cqw; min-width:2cqw; }
-.pf-sites { position:absolute; left:5px; top:5px; font:600 11px var(--mono); color:#ffe8bc; border:1px solid #e9ce85; background:#172431; padding:3px; }
+.pf-sites { position:absolute; left:5px; top:5px; font:600 11px var(--mono, monospace); color:#ffe8bc; border:1px solid #e9ce85; background:#172431; padding:3px; }
 .pf-cart { position:absolute; width:1.1cqw; height:.7cqw; border-radius:2px; background:#ffdf8a; border:1px solid #542d14; box-shadow:0 2px #22171a; pointer-events:none; }
 @media (prefers-reduced-motion:no-preference) {
   .pf-cart { animation:pf-ride 4s linear infinite; }
@@ -165,11 +166,11 @@
   .pf-screen[data-expanded=true] .pf-bottom { flex:1; flex-direction:column; padding:6px 10px; font-size:11px; }
   .pf-screen[data-expanded=true] .pf-queue progress { width:42%; }
   .pf-sites { font-size:9px; width:58px; top:2px; left:2px; }
-  .pf-valley .sm-classic-key { font-size:clamp(5px,1.7cqw,10px); }
+  .pf-valley .pf-key { font-size:clamp(5px,1.7cqw,10px); }
 }
 .pf-map[hidden] { display:none; }
-.pf-field { touch-action:none; }
-.sv[data-view=portfolio] .sv-host { overflow:hidden; }
+.pf-viewport, .pf-field { touch-action:none; }
+.pf-field[data-still] .pf-cart { animation:none; }
 .pf-board { transform-origin:0 0; }
 .pf-boat {
   pointer-events:none; position:absolute; top:65%; left:-14%; width:5%; aspect-ratio:1;

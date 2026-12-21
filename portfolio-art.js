@@ -1,3 +1,4 @@
+/* Adapted from jwildfire/sim.study portfolio-art.js at 66591a7. See STUDY-MACHINE-PORT.md. */
 // Original miniature landscape and architecture shared by the atlas and city.
 import { seed } from './portfolio-data.js';
 
@@ -117,6 +118,7 @@ export function building(c, x, y, scale, kind = 'house', roof = '#c4512f', floor
 
 /** A town gains a suburb in a spiral, walls and higher towers with enrollment. */
 export function town(c, row, target, color, key) {
+  if (!c?.clearRect) return;
   const share = target ? Math.min(1, row.enrolled/target) : 0;
   const r = random(key), count = Math.min(24, Math.ceil(share * 24));
   c.clearRect(0,0,420,240);
@@ -164,6 +166,7 @@ const grass = ['#afae58','#68a763','#859f63','#8bb666','#a2b951','#bcb05b','#8ea
 export function atlas(canvas, map) {
   const { width,height,tiles,blocks } = map;
   const c=canvas.getContext('2d');
+  if (!c?.scale) return;
   // Continue the sea under the margins of wide and tall stages.
   const margin=width*.35, shore=width+2*margin;
   const scale=Math.min(2,4100/shore);

@@ -1,9 +1,15 @@
+/* Adapted from jwildfire/sim.study portfolio-town.js at 66591a7. See STUDY-MACHINE-PORT.md. */
 // A new painter for the Classic site ring, roads and department scene.
 import { layoutCity, projection, campusFor, cityScene, studyFacts, perFloorFor } from './vendor/study.machine/views/classic/city.js';
 import { createReplay } from './vendor/study.machine/core/replay.js';
 import { createEmitter } from './vendor/study.machine/core/emitter.js';
 import { createDom } from './vendor/study.machine/core/dom.js';
 import { building, farm, tree, ridge, random, shape, oval } from './portfolio-art.js';
+
+import { CONTRACT_VERSION } from './vendor/study.machine/core/contract.js';
+
+/** Single-study view for a host that wants just the illustrated town. */
+export const meta = Object.freeze({ id:'town', name:'Walled city', pixel:false, version:CONTRACT_VERSION });
 
 const W=1080, H=620;
 const proj=projection(W,H), P=proj.P;
@@ -95,18 +101,27 @@ function monument(c,b) {
 }
 
 /** Build the city on Classic's scene and report the same site and department selections. */
-export function mount(el,city) {
+export function mount(el,study,options={}) {
+  if (options.stage) {
+    let node=options.stage.root;
+    while (node && node!==el) node=node.parentNode;
+    if (!node) throw new TypeError('Stage outside the mount element');
+  }
+  const parent=options.stage?.root || el;
   const {h}=createDom(el.ownerDocument), emitter=createEmitter();
-  const study=city.study, replay=createReplay(study);
+  const replay=createReplay(study);
   const layout=layoutCity(study.sites.length), campus=campusFor(study.departments);
-  const facts=studyFacts(study), perFloor=perFloorFor(city.target || study.participants.length,study.sites.length);
+  const facts=studyFacts(study), perFloor=perFloorFor(options.target || study.participants.length,study.sites.length);
   const canvas=()=>h('canvas',{width:W*2,height:H*2,'aria-hidden':'true'});
   const ground=canvas(), context=ground.getContext('2d');
-  context.scale(2,2); landscape(context,layout,city.id);
+  const paintable=typeof context?.scale==='function';
+  if (paintable) { context.scale(2,2); landscape(context,layout,options.id || study.meta.id || 'town'); }
   const art=canvas(), c=art.getContext('2d');
-  c.scale(2,2);
+  if (paintable) c.scale(2,2);
   const root=h('div',{class:'pf-valley'},ground,art);
-  el.appendChild(root);
+  const field=h('div',{class:'pf-field'},root);
+  if (options.reducedMotion) field.setAttribute('data-still','true');
+  parent.appendChild(field);
   let state, selected, flags, destroyed=false;
   const keys=new Map();
   function pick(target) {
@@ -116,12 +131,12 @@ export function mount(el,city) {
     emitter.emit('select',target);
   }
   function key(kind,id,x,y,text,lit,picked) {
-    let button=keys.get(id);
+    let button=keys.get(kind+':'+id);
     if (!button) {
-      button=h('button',{type:'button',class:'sm-classic-key pf-'+kind,
+      button=h('button',{type:'button',class:'pf-key pf-'+kind,
         style:{left:x*100/W+'%',top:y*100/H+'%'},on:{click:()=>pick({kind,id})}},h('span'));
       root.appendChild(button);
-      keys.set(id,button);
+      keys.set(kind+':'+id,button);
     }
     button.firstChild.textContent=text;
     button.setAttribute('aria-pressed',String(picked));
@@ -131,7 +146,7 @@ export function mount(el,city) {
   const sites=h('select',{'aria-label':'Select site for Monitoring',class:'pf-sites',
     on:{change:()=>{if (sites.value) pick({kind:'site',id:sites.value});}}},
     h('option',{value:''},'Sites ▾'),study.sites.map(s=>h('option',{value:s.id,text:s.id})));
-  el.appendChild(sites);
+  field.appendChild(sites);
   const dense=study.sites.length>14;
   root.setAttribute('data-dense',String(dense));
   const caravans=layout.spots.map(([x,y],i)=>{
@@ -145,9 +160,9 @@ export function mount(el,city) {
     const scene=cityScene({study,state,layout,proj,campus,facts,perFloor,
       site:selected?.kind==='site'?selected.id:null,department:selected?.kind==='department'?selected.id:null});
     sites.value=selected?.kind==='site'?selected.id:'';
-    c.clearRect(0,0,W,H);
+    if (paintable) c.clearRect(0,0,W,H);
     for (const b of scene.buildings.slice().sort((a,b)=>forum[a.key][1]-forum[b.key][1])) {
-      monument(c,b);
+      if (paintable) monument(c,b);
       const [x,y]=forum[b.key];
       key('department',b.id,x,y,b.key==='sponsor'?'HQ':b.name,b.lit,b.picked);
     }
@@ -155,10 +170,10 @@ export function mount(el,city) {
     for (const s of scene.sites) {
       const [x,y]=center(...s.spot), open=s.mode==='open';
       caravans[s.index].hidden=!recent.has(s.id);
-      if (!open) {
+      if (paintable && !open) {
         floor(c,...s.spot,'#c2aa75','#705b33');
         shape(c,[[x-14,y],[x,y-18],[x+14,y]],'#f3e4bc','#634e36',2);
-      } else {
+      } else if (paintable) {
         const r=random(s.id);
         for (let i=0;i<Math.min(dense?3:14,Math.ceil(s.enrolled/2));i++) {
           const a=i*2.4, d=23+r()*36;
@@ -168,10 +183,10 @@ export function mount(el,city) {
         }
         building(c,x,y,dense?.86:1.36,s.enrolled>=10?'tower':'house','#b7462b',1+Math.min(2,Math.floor(s.enrolled/5)));
       }
-      const risk=flags?.bySite.get(s.id);
+      const risk=flags?.bySite?.get(s.id);
       const mark=risk===2?' !!':risk===1?' !':'';
       key('site',s.id,x,y,(dense?'':s.id+' · ')+(open?s.enrolled:'◇')+mark,open,s.picked);
-      const button=keys.get(s.id);
+      const button=keys.get('site:'+s.id);
       button.setAttribute('data-risk',risk || 0);
       if (dense) {
         if (!button.lastChild || button.lastChild===button.firstChild) button.appendChild(h('em'));
@@ -182,11 +197,12 @@ export function mount(el,city) {
   function setDay(day) {
     if (destroyed) return;
     state=replay.at(day);
-    flags=city.series.days[Math.min(city.series.analysis,day)]?.flags;
+    flags=options.flagsAt?.(day);
     paint();
   }
-  setDay(0);
-  return {setDay,on:emitter.on,select(target){ if (!destroyed) { selected=target; paint(); } },
+  setDay(options.day ?? 0);
+  return {setDay,on:emitter.on,select(target){ if (!destroyed && (!target || keys.has(target.kind+':'+target.id) ||
+      (target.kind==='site' && study.sites.some(s=>s.id===target.id)))) { selected=target; paint(); } },
     follow(id) {
       const person=study.participants.find(p=>p.id===id);
       if (!destroyed) { selected=person?{kind:'site',id:person.site}:null; paint(); }
@@ -194,6 +210,6 @@ export function mount(el,city) {
     destroy(){
       if (destroyed) return;
       destroyed=true; emitter.clear(); keys.clear();
-      el.removeChild(root); el.removeChild(sites);
+      parent.removeChild(field);
     }};
 }
