@@ -50,8 +50,10 @@ try {
     await waitMap(p);
     assert.equal(await p.locator('.pf-banner').textContent(), 'Neurology/CNS');
     assert.equal(await p.locator('.pf-city').count(), 1);
-    assert.ok(await p.locator('.pf-board polygon').count() > 30);
+    assert.ok(await p.locator('.pf-board canvas.pf-terrain').count() === 1);
     const map = () => p.locator('.pf-map').innerHTML();
+    const art = () => p.locator('.pf-city canvas').evaluate(c => c.toDataURL());
+    const firstArt = await art();
     const start = await map();
     if (width === 1280 && color === 'light') {
       const before = await p.locator('.pf-bar b').nth(2).textContent();
@@ -63,7 +65,8 @@ try {
       assert.equal(await map(), start);
       // One frame at day 40 versus a frame for every intermediate day.
       await p.evaluate(() => { for (let i = 0; i < 40; i++) window.__sim.tick(); window.__sim.stage.frame(); });
-      const direct = await map();
+      const direct = await map(), grown = await art();
+      assert.notEqual(grown, firstArt);
       await p.evaluate(() => {
         const sim = window.__sim;
         sim.restart();
@@ -71,6 +74,7 @@ try {
         for (let i = 0; i < 40; i++) { sim.tick(); sim.stage.frame(); }
       });
       assert.equal(await map(), direct);
+      assert.equal(await art(), grown);
     }
     const turn = await p.locator('.pf-bar b').first().textContent();
     await p.click('.pf-city');
@@ -92,10 +96,21 @@ try {
   assert.match(await p.locator('.pf-map').textContent(), /Unreachable.*No file/s);
   assert.match(await p.locator('.pf-map').textContent(), /<future>.*8 sites · 30 people · 4 mo/s);
   assert.equal(await p.locator('.pf-city:enabled').count(), 2);
+  const width = () => p.locator('.pf-board').evaluate(el => el.getBoundingClientRect().width);
+  const fit = await width();
+  await p.getByRole('button', { name:'Unassigned', exact:true }).click();
+  assert.ok(await width() > fit);
+  assert.equal(await p.locator('.pf-city:enabled:visible').count(), 1);
+  assert.equal(await p.locator('.pf-bar b').nth(1).textContent(), '1');
   await p.getByText('Second copy', { exact: true }).click();
   await waitCity(p);
   await p.keyboard.press('Escape');
   await waitMap(p);
+  assert.equal(await p.locator('.pf-nav select').inputValue(), 'Unassigned');
+  await p.getByRole('button',{name:'Show whole world'}).click();
+  assert.equal(await width(), fit);
+  await p.getByRole('button',{name:'Zoom in'}).click();
+  assert.ok(await width() > fit);
   assert.equal(await p.evaluate(() => window.opens), 1);
   await p.click('#viewPick');
   await p.click('#pickMenu [data-view=classic]');

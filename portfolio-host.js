@@ -5,7 +5,7 @@ import { mount as mountCity } from './portfolio-city.js';
 
 /** One session cache shared across map, city, and ordinary study views. */
 export function createPortfolio({ sim, convert, onSelect, navigate }) {
-  const api = sim.portfolio;
+  const api = sim.portfolio, view = {};
   let cities = roster([], api.pilot), listed = false, note = '', loading;
   let clock, host, handle, wanted, shown, lastDay, lastSite;
 
@@ -73,7 +73,7 @@ export function createPortfolio({ sim, convert, onSelect, navigate }) {
       }
     } else {
       const message = wanted && listed && !city ? 'Study absent from feed' : note;
-      if (!handle) handle = mountMap(host, cities, { clock, navigate });
+      if (!handle) handle = mountMap(host, cities, { clock, navigate, view });
       handle.refresh(cities, message || (ready ? '' : 'Loading studies…'));
     }
     lastDay = null;
@@ -110,6 +110,7 @@ export function createPortfolio({ sim, convert, onSelect, navigate }) {
       host = null;
       if (clock) api.setTimeline(null);
       clock = null;
+      view.key = null;
     },
     get day() { return lastDay; }
   };

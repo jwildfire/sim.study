@@ -1,186 +1,226 @@
+import { atlas, town, colors } from './portfolio-art.js';
 import { createDom, clear } from './vendor/study.machine/core/dom.js';
 import { createEmitter } from './vendor/study.machine/core/emitter.js';
 import { CONTRACT_VERSION } from './vendor/study.machine/core/contract.js';
-import { layout, seed, snapshot, tier } from './portfolio-data.js';
+import { layout, snapshot } from './portfolio-data.js';
 
 /** A calendar view of the studies supplied by the host. */
 export const meta = Object.freeze({ id: 'portfolio', name: 'Portfolio map', pixel: false, version: CONTRACT_VERSION });
 
-const colors = ['#ffbd76', '#78dfbd', '#ceb2ff', '#83cbff', '#f69ba3', '#d6db83'];
-const marks = { Planned: '◇', Startup: '○', Enrolling: '▲', 'Follow-up': '◐', 'Data lock': '▣', 'Analysis done': '✓' };
-const corners = [[0,-14],[12,-7],[12,7],[0,14],[-12,7],[-12,-7]];
-const steps = [[12,-21],[24,0],[12,21],[-12,21],[-24,0],[-12,-21]];
-const W = 192, H = 147;
 
-function terrain(svg, map, width, height) {
-  const land = svg('svg', { viewBox: '0 0 ' + width + ' ' + height, 'aria-hidden': 'true' });
-  const tiles = new Map(), edges = [];
-  const landBlocks = new Set(map.blocks.map(b => b.x + ',' + b.y));
-  for (const block of map.blocks) {
-    // Trim the coastline only. Preserve full shared edges between neighbors.
-    const beside = (dx, dy) => landBlocks.has([block.x + dx, block.y + dy].join());
-    for (let j = 0; j < 7; j++) for (let i = 0; i < 8; i++) {
-      const outerX = !beside(i < 4 ? -1 : 1, 0), outerY = !beside(0, j < 3 ? -1 : 1);
-      const rim = Math.min(i, 7-i) + Math.min(j, 6-j);
-      if (outerX && outerY && rim < 1 + seed(block.id + i + j) % 2) continue;
-      const row = block.y * 7 + j;
-      const x = block.x * W + 24 * i + 20 + row % 2 * 12, y = row * 21 + 20;
-      tiles.set([x,y].join(), { x, y, block, i, j });
-    }
-  }
-  for (const { x, y, block, i, j } of tiles.values()) {
-    const color = colors[block.color % colors.length], n = seed(block.id + ':' + i + ',' + j);
-    const points = corners.map(([dx,dy]) => [x+dx,y+dy].join());
-    land.appendChild(svg('polygon', { points: points.join(' '), fill: color, 'fill-opacity': .21 + (n % 6) * .025,
-      stroke: '#192c30', 'stroke-width': .8 }));
-    steps.forEach(([dx,dy], k) => {
-      const other = tiles.get([x+dx,y+dy].join());
-      if (other?.block.country === block.country) return;
-      edges.push(svg('path', { d: 'M' + points[k] + 'L' + points[(k+1)%6], stroke: color,
-        'stroke-width': 2, transform: 'translate(' + -dx/16 + ' ' + -dy/16 + ')' }));
-    });
-    if (n % 5 < 2 && (i < 2 || i > 5 || j === 0 || j === 6)) {
-      const tree = n % 4;
-      land.appendChild(svg('path', { transform: 'translate(' + x + ' ' + y + ')',
-        d: tree ? 'M-7 5l4-11 4 11zM0 6l4-9 4 9z' : 'M-10 6L-2 -7L3 0L6 -3L11 6Z',
-        fill: tree ? '#1f4a40' : '#8b9394', stroke: '#162f32', 'stroke-width': 1.4 }));
-      land.appendChild(svg('path', { transform: 'translate(' + x + ' ' + y + ')',
-        d: tree ? 'M-6 1l3-7 1 5z' : 'M-6 -1L-2 -7L2 -1L-2 -3Z', fill: tree ? '#85b579' : '#f0e9d4' }));
-    }
-  }
-  for (const edge of edges) land.appendChild(edge);
-  return land;
-}
+const marks = { Planned:'◇', Startup:'○', Enrolling:'▲', 'Follow-up':'◐', 'Data lock':'▣', 'Analysis done':'✓' };
+const clamp = (n,min,max) => Math.max(min,Math.min(n,max));
 
-// A keep, cottages and two watchtowers. Each tier adds a silhouette.
-function settlement(svg) {
-  const sprite = svg('svg', { class: 'pf-sprite', viewBox: '0 0 100 54', 'aria-hidden': 'true' },
-    svg('ellipse', { cx: 50, cy: 43, rx: 37, ry: 8, fill: '#12262b', opacity: .65 }));
-  const groups = [];
-  for (const [x, y, size] of [[50,43,1],[32,45,.72],[68,45,.83],[45,37,1.38]]) {
-    const group = svg('g', { transform: 'translate(' + x + ' ' + y + ') scale(' + size + ')', stroke: '#202737', 'stroke-width': 1.5 },
-      svg('path', { d: 'M-10 0V-17H10V0Z', fill: '#f8dea1' }),
-      svg('path', { d: 'M4 0V-17H10V0Z', fill: '#be8654' }),
-      svg('path', { d: 'M-13 -16L-4 -27H5L13 -16Z', fill: '#ee7947' }),
-      svg('path', { d: 'M4 -16L-4 -27H5L13 -16Z', fill: '#aa4637' }),
-      svg('path', { d: 'M-6 0V-8H-1V0M6 -11H8', fill: '#493746' }));
-    groups.push(group);
-    sprite.appendChild(group);
+/** A camera lives only for this map and its drill-down. World coordinates
+ * stay fixed during zoom, including the point under the pointer. */
+function camera(ocean, board, view) {
+  let map, fit, scale, dx, dy, drag, moved = false;
+  const fingers = new Map();
+  const size = () => ocean.getBoundingClientRect();
+  function paint() {
+    if (!map) return;
+    const {width:w,height:h} = size();
+    if (!w || !h) return;
+    fit = Math.min(w/map.width,h/map.height);
+    scale = fit * view.zoom;
+    const width=map.width*scale, height=map.height*scale;
+    const offset=(port,board,center) => port>=board ? (port-board)/2 : clamp(port/2-center*scale,port-board,0);
+    dx=offset(w,width,view.x); dy=offset(h,height,view.y);
+    board.style.setProperty('width',width+'px');
+    board.style.setProperty('height',height+'px');
+    board.style.setProperty('transform','translate('+dx+'px,'+dy+'px)');
+    board.setAttribute('data-size', scale<.32?'tiny':scale<.49?'small':scale>.96?'large':'normal');
   }
-  sprite.appendChild(svg('path', { d: 'M50 16V3H63L59 7L63 10H50', fill: '#ffdd61', stroke: '#223142', 'stroke-width': 1.5 }));
-  // Worked fields around the keep show the first six site activations.
-  const fields = [[16,25],[84,25],[7,35],[93,35],[8,15],[92,15]].map(([x,y]) => {
-    const farm = svg('g', { transform: 'translate(' + x + ' ' + y + ')' },
-      svg('path', { d: 'M-7 0L0 -4L7 0L7 5L0 9L-7 5Z', fill: '#d6a553', stroke: '#202737' }),
-      svg('path', { d: 'M-5 4L3 -1M-2 6L6 1', stroke: '#84512f', 'stroke-width': 1.5 }));
-    sprite.appendChild(farm);
-    return farm;
+  function focus(country) {
+    const group=map.blocks.filter(b=>b.country===country);
+    view.country=group.length ? country : '';
+    view.zoom=1; view.x=map.width/2; view.y=map.height/2;
+    if (group.length) {
+      const xs=group.map(b=>b.x), ys=group.map(b=>b.y);
+      view.x=(Math.min(...xs)+Math.max(...xs))/2;
+      view.y=(Math.min(...ys)+Math.max(...ys))/2;
+      view.zoom=clamp(Math.min(map.width/(Math.max(...xs)-Math.min(...xs)+290),
+        map.height/(Math.max(...ys)-Math.min(...ys)+255)),1.01,5);
+    }
+    paint();
+  }
+  function zoom(factor, x, y) {
+    const r=size();
+    x ??= r.width/2; y ??= r.height/2;
+    view.zoom=clamp(view.zoom*factor,1,8);
+    view.x=(x-dx)/scale+(r.width/2-x)/(fit*view.zoom);
+    view.y=(y-dy)/scale+(r.height/2-y)/(fit*view.zoom);
+    paint();
+  }
+  ocean.addEventListener('wheel', e=>{
+    e.preventDefault();
+    const r=size();
+    zoom(Math.exp(-clamp(e.deltaY,-150,150)*.0025),e.clientX-r.left,e.clientY-r.top);
+  },{passive:false});
+  const span=()=> {
+    const [a,b]=fingers.values();
+    return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+  };
+  ocean.addEventListener('pointerdown',e=>{
+    if (e.button!==0) return;
+    fingers.set(e.pointerId,e);
+    if (fingers.size===1) {
+      moved=false;
+      drag={x:e.clientX,y:e.clientY,dx,dy};
+    }
   });
-  return { sprite, groups, fields };
+  ocean.addEventListener('pointermove',e=>{
+    if (!fingers.has(e.pointerId)) return;
+    if (fingers.size===2) {
+      const before=span(), r=size();
+      fingers.set(e.pointerId,e);
+      const [a,b]=fingers.values();
+      if (before) zoom(span()/before,(a.clientX+b.clientX)/2-r.left,(a.clientY+b.clientY)/2-r.top);
+      moved=true; drag=null;
+    } else if (drag) {
+      const x=e.clientX-drag.x, y=e.clientY-drag.y;
+      if (!moved && Math.hypot(x,y)<5) return;
+      moved=true;
+      ocean.setPointerCapture(e.pointerId);
+      const r=size();
+      view.x=(r.width/2-drag.dx-x)/scale;
+      view.y=(r.height/2-drag.dy-y)/scale;
+      paint();
+    }
+  });
+  for (const type of ['pointerup','pointercancel']) ocean.addEventListener(type,e=>fingers.delete(e.pointerId));
+  ocean.addEventListener('click',e=>{ if (moved && e.detail) e.stopPropagation(); },true);
+  const Observer=ocean.ownerDocument.defaultView?.ResizeObserver;
+  const observer=Observer && new Observer(paint);
+  observer?.observe(ocean);
+  return { focus, zoom, destroy:()=>observer?.disconnect(), setMap(data) {
+    map=data;
+    if (view.key!==map.blocks.map(b=>b.id).join('|')) {
+      view.key=map.blocks.map(b=>b.id).join('|');
+      focus('');
+    } else paint();
+  }};
 }
 
-/** Mount twice without sharing a drawing, selection or clock listener. */
-export function mount(el, cities, options = {}) {
-  const { h, svg } = createDom(el.ownerDocument), emitter = createEmitter();
-  const bar = h('div', { class: 'pf-bar' });
-  const totals = ['Turn', 'Active', 'Enrolled', 'Sites open', 'Flags'].map(name => {
-    const count = h('b');
-    bar.appendChild(h('span', {}, name, count));
+/** A settlement and its banner share an anchor on the landscape. */
+function settlement(h, b, map, navigate, focus) {
+  const sprite=h('canvas',{width:420,height:240,'aria-hidden':'true'});
+  const pop=h('b'), name=h('strong'), phase=h('small'), state=h('span'), flag=h('i');
+  const gain=h('span',{class:'pf-gain'}), fill=h('span',{class:'pf-fill'});
+  const detail=h('span',{class:'pf-detail'}), info=h('span',{class:'pf-info'});
+  const button=h('button',{type:'button',class:'pf-city',on:{click:()=>navigate(b.id)}},
+    sprite,h('span',{class:'pf-pennant'}),h('span',{class:'pf-arrivals'}),gain,
+    h('span',{class:'pf-label'}, name,h('span',{class:'pf-row'},phase,pop,state,flag),detail,
+      h('span',{class:'pf-track'},fill)),info);
+  const color=colors[b.color%colors.length];
+  const block=h('div',{class:'pf-block',style:{'--width':21000/map.width+'%',left:100*b.x/map.width+'%',top:100*b.y/map.height+'%','--country':color}},
+    b.banner?h('button',{type:'button',class:'pf-banner',text:b.country,on:{click:()=>focus(b.country)}}):null,button);
+  let last;
+  function update(city,row,week) {
+    const status=row?.status || (city.planned?'Planned':city.error?'Unreachable':'Loading…');
+    const alert=row?.flags?.red?'!!':row?.flags?.amber?'!':'';
+    const extra=row ? row.enrolled-week.enrolled : 0;
+    const signature=[status,alert,extra,row?.sites,row?.enrolled].join();
+    if (signature===last) return;
+    last=signature;
+    button.disabled=!row;
+    name.textContent=city.name;
+    phase.textContent=city.phase || '?';
+    pop.textContent=row ? '♟ '+row.enrolled : '–';
+    state.textContent=(marks[status] || '')+' '+status;
+    flag.textContent=alert;
+    flag.setAttribute('class',alert==='!!'?'pf-red':'pf-amber');
+    gain.textContent=extra>0?'+'+extra:'';
+    button.setAttribute('data-growth',extra>0?'yes':'no');
+    const share=row && city.target>0 ? Math.min(1,row.enrolled/city.target) : 0;
+    fill.style.setProperty('width',share*100+'%');
+    detail.textContent=city.planned ? [city.sites??'?', 'sites ·', city.target??'?', 'people ·', city.months??'?', 'mo'].join(' ') : city.error || '';
+    info.textContent=[city.entry.name,city.country,detail.textContent || status].join(' · ') +
+      (row?' · '+row.enrolled+' / '+(city.target??'?')+' enrolled · '+row.sites+' sites open · +'+extra+' in 7 days':'');
+    town(sprite.getContext('2d'),row || {enrolled:0,sites:0},city.target,color,b.id);
+  }
+  return { block,update };
+}
+
+/** Mount the world map. The host supplies rows and owns the turn. */
+export function mount(el,cities,options={}) {
+  const {h}=createDom(el.ownerDocument), emitter=createEmitter();
+  const view=options.view || {};
+  const bar=h('div',{class:'pf-bar'});
+  const totals=['Turn','Active','Enrolled','Sites open','Flags'].map(name=>{
+    const count=h('b');
+    bar.appendChild(h('span',{},name,count));
     return count;
   });
-  const ocean = h('div', { class: 'pf-ocean' }), note = h('span');
-  const legend = h('div', { class: 'pf-legend' }, Object.entries(marks).map(([name, icon]) => h('span', {}, icon + ' ' + name)),
-    h('span', { class: 'pf-amber' }, '! Amber'), h('span', { class: 'pf-red' }, '!! Red'), note);
-  const root = h('div', { class: 'pf-map' }, bar, ocean, legend);
+  const board=h('div',{class:'pf-board'}), ocean=h('div',{class:'pf-ocean'},board);
+  const note=h('span'), trend=h('span',{class:'pf-trend'});
+  const scope=h('select',{'aria-label':'Focus therapeutic area',on:{change:()=>focus(scope.value)}});
+  const key=(label,title,click)=>h('button',{type:'button',title,'aria-label':title,on:{click}},label);
+  const nav=h('div',{class:'pf-nav'},key('World','Show whole world',()=>focus('')),scope,trend,
+    key('−','Zoom out',()=>lens.zoom(.75)),key('+','Zoom in',()=>lens.zoom(4/3)));
+  const legend=h('div',{class:'pf-legend'},Object.entries(marks).map(([name,icon])=>h('span',{},icon+' '+name)),
+    h('span',{class:'pf-amber'},'! Amber'),h('span',{class:'pf-red'},'!! Red'),note);
+  const root=h('div',{class:'pf-map'},bar,nav,ocean,legend);
   el.appendChild(root);
-  const nodes = new Map();
-  let key, destroyed = false;
-  function refresh(list, message) {
+  const lens=camera(ocean,board,view), nodes=new Map();
+  let signature, destroyed=false, day=options.day??0;
+  function focus(country) {
+    lens.focus(country);
+    scope.value=view.country;
+    setDay(day);
+  }
+  function refresh(list,message) {
     if (destroyed) return;
-    cities = list;
-    note.textContent = message;
-    const signature = JSON.stringify(list.map(c => [c.id, c.country]));
-    if (key === signature) return;
-    key = signature;
-    clear(ocean);
-    nodes.clear();
-    const map = layout(list), width = W * map.columns + 28, height = H * map.rows + 19;
-    const board = h('div', { class: 'pf-board', style: { aspectRatio: width + '/' + height,
-      minWidth: width * .89 + 'px', width: 'min(100%, ' + (100*width/height) + 'cqh, ' + width*1.9 + 'px)' } },
-      terrain(svg, map, width, height));
-    ocean.appendChild(board);
+    cities=list;
+    note.textContent=message;
+    const key=JSON.stringify(list.map(c=>[c.id,c.country]));
+    if (key===signature) return;
+    signature=key;
+    clear(board); clear(scope); nodes.clear();
+    const map=layout(list), ground=h('canvas',{class:'pf-terrain','aria-hidden':'true'});
+    atlas(ground,map);
+    board.appendChild(ground);
+    scope.appendChild(h('option',{value:''},'All areas'));
     for (const b of map.blocks) {
-      const { sprite, groups, fields } = settlement(svg);
-      const name = h('strong'), phase = h('small'), pop = h('b'), state = h('span'), flag = h('i');
-      const label = h('span', { class: 'pf-label' }, name, h('span', { class: 'pf-row' }, phase, pop, state, flag));
-      const button = h('button', { type: 'button', class: 'pf-city', on: { click: () => { if (!destroyed) options.navigate?.(b.id); } } }, sprite, label);
-      const block = h('div', { class: 'pf-block', style: { left: (b.x*W+14)*100/width + '%', top: (b.y*H+10)*100/height + '%',
-        width: W*100/width + '%', height: H*100/height + '%', '--country': colors[b.color % colors.length] } },
-        b.banner ? h('div', { class: 'pf-banner', text: b.country }) : null, button);
-      board.appendChild(block);
-      nodes.set(b.id, { button, groups, fields, name, phase, pop, state, flag });
+      if (b.banner) scope.appendChild(h('option',{value:b.country,text:b.country}));
+      const node=settlement(h,b,map,id=>{ if (!destroyed) options.navigate?.(id); },focus);
+      board.appendChild(node.block);
+      nodes.set(b.id,node);
     }
+    lens.setMap(map);
+    scope.value=view.country;
   }
   function setDay(turn) {
     if (destroyed) return;
-    let active = 0, enrolled = 0, sites = 0, flags = 0, reviewed = false, loaded = false;
+    day=turn;
+    let active=0, enrolled=0, sites=0, flags=0, reviewed=false, loaded=false, gain=0;
     for (const city of cities) {
-      const node = nodes.get(city.id);
-      const day = turn - (options.clock?.offsets.get(city.id) ?? 0);
-      const row = city.series && snapshot(city.series, day);
-      const status = row?.status || (city.planned ? 'Planned' : city.error ? 'Unreachable' : 'Loading…');
+      const node=nodes.get(city.id), show=!view.country || city.country===view.country;
+      const d=turn-(options.clock?.offsets.get(city.id)??0);
+      const row=city.series && snapshot(city.series,d);
+      const week=city.series && snapshot(city.series,d-7);
+      if (node.block.hidden===show) node.block.hidden=!show;
+      if (!show) continue;
       if (row) {
-        loaded = true;
-        if (day >= 0 && day < city.series.analysis) active++;
-        enrolled += row.enrolled;
-        sites += row.sites;
-        if (row.flags) { reviewed = true; flags += row.flags.red + row.flags.amber; }
+        loaded=true;
+        if (d>=0 && d<city.series.analysis) active++;
+        enrolled+=row.enrolled;
+        gain+=row.enrolled-week.enrolled;
+        sites+=row.sites;
+        if (row.flags) { reviewed=true; flags+=row.flags.red+row.flags.amber; }
       }
-      const red = row?.flags?.red, amber = row?.flags?.amber;
-      const size = tier(row?.enrolled, city.target);
-      // A new day often brings no visible change. Avoid invalidating every label and tile.
-      const level = red ? 'red' : amber ? 'amber' : '';
-      if (node.status === status && node.level === level &&
-          node.enrolled === row?.enrolled && node.sites === row?.sites) continue;
-      node.level = level;
-      node.enrolled = row?.enrolled;
-      node.sites = row?.sites;
-      node.status = status;
-      node.name.textContent = city.name;
-      node.phase.textContent = city.phase || '?';
-      node.pop.textContent = row ? '♟ ' + row.enrolled : '–';
-      node.state.textContent = (marks[status] || '') + ' ' + status;
-      node.flag.textContent = red ? '!!' : amber ? '!' : '';
-      node.flag.setAttribute('class', red ? 'pf-red' : 'pf-amber');
-      node.groups.forEach((g, i) => g.setAttribute('visibility', i <= size ? 'visible' : 'hidden'));
-      node.fields.forEach((field, i) => field.setAttribute('visibility', i < row?.sites ? 'visible' : 'hidden'));
-      node.button.disabled = !row;
-      const detail = city.planned ? [city.sites ?? '?', 'sites ·', city.target ?? '?', 'people ·', city.months ?? '?', 'mo'].join(' ')
-        : city.error || '';
-      const siteInfo = row ? ' · ' + row.sites + ' sites open (first six shown as fields)' : '';
-      if (!node.info) {
-        node.info = h('span', { class: 'pf-info' });
-        node.button.appendChild(node.info);
-      }
-      node.info.textContent = [city.entry.name, city.country, detail || status].join(' · ') + siteInfo;
-      if (detail && !node.detail) {
-        node.detail = h('span', { class: 'pf-detail', text: detail });
-        node.button.appendChild(node.detail);
-      }
+      node.update(city,row,week);
     }
-    const values = loaded ? [turn, active, enrolled, sites, reviewed ? flags : '–'] : [turn, '–', '–', '–', '–'];
-    values.forEach((n, i) => {
-      if (totals[i].textContent !== String(n)) totals[i].textContent = n;
-    });
+    const values=loaded?[turn,active,enrolled,sites,reviewed?flags:'–']:[turn,'–','–','–','–'];
+    values.forEach((n,i)=>{ if (totals[i].textContent!==String(n)) totals[i].textContent=n; });
+    trend.textContent=loaded?'+'+gain+' enrolled · 7d':'';
   }
-  refresh(cities, '');
-  setDay(options.day || 0);
-  return { setDay, refresh, follow() {}, select() {}, on: emitter.on,
-    destroy() {
-      if (destroyed) return;
-      destroyed = true;
-      emitter.clear();
-      nodes.clear();
-      if (root.parentNode) root.parentNode.removeChild(root);
-    } };
+  refresh(cities,'');
+  setDay(day);
+  return {setDay,refresh,follow(){},select(){},on:emitter.on,destroy(){
+    if (destroyed) return;
+    destroyed=true;
+    emitter.clear(); lens.destroy(); nodes.clear();
+    if (root.parentNode) root.parentNode.removeChild(root);
+  }};
 }
