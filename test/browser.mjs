@@ -806,13 +806,15 @@ try {
       // The x of day `d` on the bar (the fill's edge runs from 2 pixels in to 2 short of the end), and the bar's middle line.
       const xOf = (p, d) => p.evaluate((day) => { const r = document.getElementById('rdTrack').getBoundingClientRect(); return { x: r.left + 2 + (r.width - 4) * day / window.__sim.end, y: r.top + r.height / 2 }; }, d);
       // The handle's notches against the words: the notches (top and bottom, their height from the CSS) must stay clear of
-      // the glyphs of "Day 0123456789 of", descender included, measured in the words' own font.
+      // the glyphs of "Day 0123456789 of", descender included, measured in the words' own font, by at least half a pixel
+      // (fonts differ a little from one system to the next).
       const notchClear = (p) => p.evaluate(() => {
         const t = document.getElementById('rdDay'), c = document.createElement('canvas').getContext('2d'); c.font = getComputedStyle(t).font;
         const m = c.measureText('Day 0123456789 of'), r = t.getBoundingClientRect(), base = r.top + (r.height - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent;
         const g = document.getElementById('rdGrip').getBoundingClientRect(), h = +(/([\d.]+)px/.exec(getComputedStyle(document.getElementById('rdGrip')).backgroundSize) || [0, 99])[1];
         const top = base - m.actualBoundingBoxAscent, bottom = base + m.actualBoundingBoxDescent;
-        return { ok: g.top + h <= top && g.bottom - h >= bottom, gap: Math.min(top - g.top - h, g.bottom - h - bottom).toFixed(1), h };
+        const above = top - g.top - h, below = g.bottom - h - bottom;
+        return { ok: Math.min(above, below) >= 0.5, gap: Math.min(above, below).toFixed(1), above: above.toFixed(1), below: below.toFixed(1), h };
       });
       const gripAt = (p) => p.evaluate(() => { const g = document.getElementById('rdGrip').getBoundingClientRect(); return { x: g.left + g.width / 2, y: g.top + g.height / 2 }; });
       // The study as the page shows it: the clock, the readout, the line over the stage, the news, the counts and the HQ tab.
@@ -1024,7 +1026,7 @@ try {
         if (!narrow) check(g.rows === 1, `${tag}the top bar stays one line`);
         else check(g.scroll <= width, `${tag}nothing runs off the side (${g.scroll} of ${width})`);
         const nc = await notchClear(p);
-        check(nc.ok, `${tag}the handle's ${nc.h}-pixel notches stay clear of the words' glyphs (${nc.gap} pixels to spare)`);
+        check(nc.ok, `${tag}the handle's ${nc.h}-pixel notches stay clear of the words' glyphs (${nc.above} pixels to spare above, ${nc.below} below)`);
         if (!narrow) {
           await p.evaluate(() => { window.__sim.S.cfg.listedName = 'A made-up name as long as the longest on the list, so long that the button has to cut it short at the end'; window.__sim.render(); });
           check(await p.evaluate(() => { const kids = [...document.getElementById('bar').children].filter((c) => c.getBoundingClientRect().height > 0 && getComputedStyle(c).display !== 'none'); return new Set(kids.map((c) => { const r = c.getBoundingClientRect(); return Math.round(r.top + r.height / 2); })).size === 1; }), `${tag}one line with a long study name too`);
@@ -1113,7 +1115,7 @@ try {
         const r = await p.evaluate(() => { const ph = document.querySelector('#readout .rd-ph'), a = ph.getBoundingClientRect(), l = document.getElementById('readout').getBoundingClientRect(), sp = document.getElementById('speedBtn').getBoundingClientRect(); return { inside: a.right <= l.right && l.right <= sp.left, cut: ph.scrollWidth > ph.clientWidth, ellipsis: getComputedStyle(ph).textOverflow, phase: document.getElementById('rdPhase').textContent, scroll: document.documentElement.scrollWidth }; });
         check(r.inside && r.ellipsis === 'ellipsis' && r.phase === 'Ready to submit' && r.scroll <= 320, `day bar, 320 wide: the made-up trial's "${r.phase}" stays inside the readout, clear of the speed key${r.cut ? ', ending in an ellipsis' : ''}`);
         const nc = await notchClear(p);
-        check(nc.ok, `day bar, 320 wide: the handle's notches stay clear of the words' glyphs (${nc.gap} pixels to spare)`);
+        check(nc.ok, `day bar, 320 wide: the handle's notches stay clear of the words' glyphs (${nc.above} pixels to spare above, ${nc.below} below)`);
         if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'daybar-9-320.png') });
         check(clean(seen), 'day bar, 320 wide: no console error, no page error, no outside request' + (clean(seen) ? '' : ` (${told(seen)})`));
         await p.close();

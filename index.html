@@ -56,9 +56,11 @@
   /* The handle: two pale notches on the track's top and bottom edges, at the fill's edge, clear of the words, so no
      glyph ever sits on a pale color. */
   #bar .lcd .rd-grip { position:absolute; top:0; bottom:0; left:0; width:6px; margin-left:-1px; cursor:ew-resize;
-    background:linear-gradient(#e8ffe0, #e8ffe0) top / 100% 4px no-repeat, linear-gradient(#e8ffe0, #e8ffe0) bottom / 100% 4px no-repeat; }
+    background:linear-gradient(#e8ffe0, #e8ffe0) top / 100% 3px no-repeat, linear-gradient(#e8ffe0, #e8ffe0) bottom / 100% 3px no-repeat; }
   #bar .lcd .rd-grip::before { content:""; position:absolute; top:0; bottom:0; left:-6px; right:-6px; }
-  #bar .lcd .rd-day { position:relative; pointer-events:none; text-shadow:0 0 2px #050b05, 0 0 2px #050b05; }
+  /* The words sit a pixel higher than centered by line box, which centers their ink (capitals to the descender of "y")
+     in the track and leaves the notches at least a pixel clear of it above and below. */
+  #bar .lcd .rd-day { position:relative; top:-1px; pointer-events:none; text-shadow:0 0 2px #050b05, 0 0 2px #050b05; }
   #bar .lcd .rd-track:focus { outline:none; }
   #bar .lcd .rd-track:focus-visible { outline:2px solid #8dff7a; outline-offset:1px; }
   #bar .lcd .rd-track.drag, #bar .lcd .rd-track.drag .rd-grip { cursor:ew-resize; }
@@ -245,7 +247,6 @@
   @media (max-width:520px) { #bar { padding:5px 6px; } #bar .deck { gap:2px; padding:2px; } #bar .deck button { padding:3px 4px; } #bar .deck button.pri { padding:3px 8px; } #bar .deck .lcd { font-size:10.5px; padding:0 4px 0 0; margin:0 2px; }
     #bar .lcd .rd-track { padding:2px 4px; min-width:calc(14ch + 8px); } #bar .lcd #rdSep { display:none; }
     #bar .lcd .rd-ph { flex:0 1 auto; min-width:0; width:calc(9ch + 1px); padding-left:5px; box-sizing:content-box; } #bar .lcd.mu .rd-ph { width:calc(15ch + 1px); } }
-  @media (max-width:520px) { #bar .lcd .rd-grip { background-size:100% 3px; } }
   /* Below about 355 wide even "Ready to submit" cannot fit whole: the phase shrinks and ends in an ellipsis inside the readout. */
   @media (max-width:400px) { #bar .deck button { padding:3px 3px; } #bar .deck button.pri { padding:3px 6px; } #bar .lcd .rd-track { padding:2px 3px; min-width:calc(14ch + 6px); } }
 </style>
