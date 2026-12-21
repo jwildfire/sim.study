@@ -1,6 +1,6 @@
 /* Sim Study: the clock, the city and the panels.
    Two engines give it a study: built.js plays one that study.builder built; sim.js makes one up.
-   One call to another site, for study.builder's list of ready-made studies and a study picked from it, made only when the Study menu opens.
+   One call to another site, for study.builder's list of ready-made studies and a study picked from it, when the Study menu or the portfolio opens.
    study.machine's views (views.js) take the city's place through `stage` below, and may fetch files from this page's own site. One thing is stored in the browser: that the About panel has been seen. */
 (function () {
   "use strict";
@@ -174,6 +174,30 @@
   // The study on the page, by its id in the list, and the cases written for it. A case names one study, so Training
   // and the cases beside a study in the list show only where there are some.
   const nowId = () => (mode === "arcade" ? MADE_UP.id : (S && S.cfg && S.cfg.listed) || PILOT);
+  // The host is the only place that reads the feed. Share in-flight requests with the Study menu.
+  let listing;
+  const builds = new Map();
+  function feedFile(path) {
+    const url = new URL(path, location.href);
+    if (url.origin !== location.origin && !url.href.startsWith(SB_BASE)) throw Error("Outside the studies feed");
+    return fetch(url, { credentials: "omit", redirect: "error" });
+  }
+  function listStudies() {
+    if (!navigator.onLine) return Promise.reject(Error("Offline"));
+    if (!listing) listing = window.StudyBuilder.listStudies(SB_BASE + "studies/index.json", { fetch: feedFile })
+      .catch(e => { listing = null; throw e; });
+    return listing;
+  }
+  function openListed(entry) {
+    if (!builds.has(entry.id)) builds.set(entry.id, window.StudyBuilder.openListed(entry, { fetch: feedFile })
+      .catch(e => { builds.delete(entry.id); throw e; }));
+    return builds.get(entry.id);
+  }
+  async function pilotStudy() {
+    if (!opened) opened = await window.SimStudy.openFile(window.SIM_STUDY_FILE);
+    return opened;
+  }
+
   const casesOn = (id) => (SCN ? SCN.list.filter((def) => def.study && def.study.id === id) : []);
   const trainHere = () => !!(SCN && SCN.course && casesOn(nowId()).length);
   // The menus that drop from the bar and the stage line (Study, Speed, View) are one element, #pickMenu, opened by one
@@ -244,7 +268,7 @@
       group.append(fresh, auto); menu.appendChild(extra);
     }
     let listed = [];
-    try { listed = await window.StudyBuilder.listStudies(SB_BASE + "studies/index.json"); }
+    try { listed = await listStudies(); }
     catch (e) { note.textContent = "The rest of study.builder's studies need the network, and this page cannot reach it from here. These two work without it."; }
     if (menu.hidden || menuFrom !== btn) return;
     if (!listed.some((one) => one.id === PILOT)) listed = [COPIED].concat(listed);
@@ -258,7 +282,7 @@
       if (entry.id === PILOT && canBuild) { closeChooser(); return start("built"); }
       if (!entry.build) { note.textContent = entry.name + ": no data built yet, so there is nothing to play."; return; }
       note.textContent = "Fetching " + entry.name + "…";
-      try { const got = await SBL.openListed(entry); closeChooser(); closeViz(); start("built", null, got.study, entry.id, false, entry.name); }
+      try { const got = await openListed(entry); closeChooser(); closeViz(); start("built", null, got.study, entry.id, false, entry.name); }
       catch (e) { note.textContent = String(e && e.message ? e.message : e); }
     };
     host.setAttribute("role", "listbox"); host.setAttribute("aria-label", "Studies to play");
@@ -314,7 +338,7 @@
   function openSpeed() {
     listMenu($("speedBtn"), { width: 210, right: true, head: "Speed", label: "Speed", mark: "✓ Now",
       rows: SPEEDS.map(([k, name, line]) => ({ key: k, name, line, on: k === speed, data: { speed: String(k) } })),
-      pick: (k) => { speed = k; if (!held && S && !S.done) playing = true; closeViz(); render(); } });
+      pick: (k) => { speed = k; if (!held && S && !finished()) playing = true; closeViz(); render(); } });
   }
   // The View menu on the line over the stage. views.js tells the page which views there are and does the choosing
   // (`views` below); without it (a page opened from a folder on disk) the stage is the city and the menu says why.
@@ -324,7 +348,7 @@
     listMenu($("viewPick"), { width: 300, head: "Views", label: "Views", mark: "✓ Shown",
       rows: views.list.map((v) => ({ key: v.id, name: v.name, line: (v.id === "classic" && here ? "the default · " : "") + "#" + v.id + "-view", on: v.id === cur, data: { view: v.id } })),
       note: !views.choose ? "The views need this page served from a web site; opened from a folder, the stage shows Sim Study's own city." :
-        here ? "" : mode === "arcade" ? "The made-up trial: the stage shows Sim Study's own city. A view opens over the page, on an example study." : "The views cannot draw this study, so the stage shows Sim Study's own city.",
+        here ? "" : mode === "arcade" ? "The made-up trial: the stage shows Sim Study's own city. The six study views open on an example study. Portfolio map shows the feed." : "The views cannot draw this study, so the stage shows Sim Study's own city.",
       pick: (id) => { if (views.choose) views.choose(id); } });
   }
   // What the View button says: the view on the stage, or the city.
@@ -670,12 +694,19 @@
     $("rdDay").textContent = "Day " + d; $("rdDate").textContent = date(d, true); $("rdPhase").textContent = cap(S.phase);
     $("readout").title = date(d) + " · day " + d + " · week " + (Math.floor(d / 7) + 1) + " · " + cap(S.phase);
     $("phase").textContent = cap(S.phase);
-    const pl = $("play"), say = S.done ? "Finished (use Restart)" : playing ? "Pause" : "Play";
-    pl.setAttribute("aria-label", say); pl.title = say; pl.querySelector("use").setAttribute("href", S.done ? "#i-stop" : playing ? "#i-pause" : "#i-play");
-    pl.disabled = S.done || held; pl.classList.toggle("on", playing && !S.done);
-    $("stepBtn").disabled = S.done || held;
+    if (timeline) {
+      $("rdDay").textContent = "Turn " + timeline.turn;
+      $("rdDate").textContent = timeline.start == null ? "…" : new Date(timeline.start + timeline.turn * 864e5).toISOString().slice(0, 10);
+      $("rdPhase").textContent = "Portfolio";
+      $("readout").title = $("readout").textContent;
+    }
+    const done = finished();
+    const pl = $("play"), say = done ? "Finished (use Restart)" : playing ? "Pause" : "Play";
+    pl.setAttribute("aria-label", say); pl.title = say; pl.querySelector("use").setAttribute("href", done ? "#i-stop" : playing ? "#i-pause" : "#i-play");
+    pl.disabled = done || held; pl.classList.toggle("on", playing && !done);
+    $("stepBtn").disabled = done || held;
     const fixed = held || !remake || !!(SCN && SCN.on);
-    $("back").disabled = fixed || S.day <= 0; $("restart").disabled = fixed || S.day < 0;
+    $("back").disabled = fixed || deckDay() <= 0; $("restart").disabled = fixed || deckDay() < 0;
     const sp = $("speedBtn"); sp.disabled = held; sp.setAttribute("aria-label", "Speed: " + speedName()); sp.title = "Speed: " + speedName();
     // The study's name: its id, then its name on study.builder's list (or its title, for the copied pilot study).
     const long = built() ? S.cfg.listedName || S.cfg.title : "made-up trial", name = S.cfg.id + (long && long !== S.cfg.id ? ": " + long : "");
@@ -701,7 +732,33 @@
   }
 
   // ---------- the clock ----------
+  // The tape deck owns the portfolio turn. Only the selected engine needs to step for the panels.
+  let timeline = null;
+  const deckDay = () => timeline ? timeline.turn : S.day;
+  const finished = () => timeline ? timeline.ready && timeline.turn >= timeline.end : S.done;
+  function align() {
+    if (!timeline || !built()) return;
+    const offset = timeline.offsets.get(nowId());
+    if (offset == null) return;
+    const local = Math.max(-1, timeline.turn - offset);
+    if (S.day > local) { S = fresh(); newsN = -1; vans = []; }
+    while (S.day < local && !S.done) S.step();
+  }
+  function setTimeline(value) {
+    timeline = value;
+    align();
+    if (finished()) playing = false;
+    render();
+  }
   function tick() {
+    if (timeline) {
+      if (finished()) return;
+      timeline.turn++;
+      align();
+      if (finished()) playing = false;
+      dirty = true;
+      return;
+    }
     const cut = S.step(); if (!cut) return;
     const now = performance.now();
     if (!still) {
@@ -713,12 +770,14 @@
   }
   function frame(t) {
     const dt = Math.min(100, t - lastT); lastT = t;
-    if (S && playing && !S.done) { acc += (dt / 1000) * speed; let n = 0; while (acc >= 1 && n < 4) { acc -= 1; tick(); n++; } if (acc > 3) acc = 0; }
+    if (S && playing && !finished()) { acc += (dt / 1000) * speed; let n = 0; while (acc >= 1 && n < 4) { acc -= 1; tick(); n++; } if (acc > 3) acc = 0; }
     if (stage.on && stage.frame) stage.frame(t); else draw(t);
     if (dirty && t - lastRender > 220) { lastRender = t; render(); }
     requestAnimationFrame(frame);
   }
-  async function start(m, seed, picked, listedId, forScenario, listedName) {
+  async function start(m, seed, picked, listedId, forScenario, listedName, fromMap = false) {
+    const resume = playing, previous = S;
+    if (!fromMap) timeline = null;
     if (!forScenario && SCN && SCN.on) SCN.end();
     playing = false; closeViz(); let made = null, problem = null, make = null;
     // `make` makes the study afresh, at its day 0, exactly as it is made here: Back and Restart replay it from there.
@@ -726,7 +785,7 @@
       make = () => { const x = window.SimStudy.fromBuilt(picked, {}); if (!x.sites.length) throw new Error("the study has no sites"); x.cfg.listed = listedId || null; x.cfg.listedName = listedName || null; x.news.push({ day: 0, kind: "info", text: "Opened " + x.cfg.id + " from study.builder's portfolio. Every row is synthetic." }); return x; };
     } else if (m === "built" && canBuild) {
       try {
-        if (!opened) { $("phase").textContent = "Opening the study…"; opened = await window.SimStudy.openFile(window.SIM_STUDY_FILE); }
+        if (!opened) { $("phase").textContent = "Opening the study…"; await pilotStudy(); }
         make = () => { const x = window.SimStudy.fromBuilt(opened, window.SIM_STUDY_FILE);
           x.news.push({ day: 0, kind: "info", text: "Opened " + x.cfg.id + " (" + (x.cfg.protocol || x.cfg.title) + "), built by study.builder " + window.StudyBuilder.version + " with gsm.datasim " + (x.packages["gsm.datasim"] || "") + ". Every row is synthetic." }); return x; };
       } catch (e) { problem = String(e); }
@@ -742,8 +801,10 @@
       made = make();
     }
     remake = make; acts = []; spare = null;
-    S = made; layout(S.sites.length); sel = null; vans = []; acc = 0; newsN = -1; tab = "over"; dirty = true; render();
-    if (stage.study) stage.study();
+    S = made; layout(S.sites.length); sel = null; vans = []; acc = 0; newsN = -1; tab = "over"; dirty = true;
+    if (fromMap) { align(); playing = resume && !finished(); }
+    render();
+    if (!fromMap && stage.study) stage.study(!!previous);
   }
   // Back one day and Restart. Both engines are deterministic: a built study replays its own dated rows, and the made-up
   // trial draws every number from its seed. So the study is made afresh and stepped, out of sight, to the day wanted,
@@ -761,6 +822,10 @@
   const redo = (T, a) => { if (a.kind === "auto") T.auto = a.on; else if (a.kind === "monitor") T.dispatch(a.site, "You"); };
   function rewind(to) {
     if (!S || !remake || held || (SCN && SCN.on)) return false;
+    if (timeline) {
+      timeline.turn = Math.max(0, Math.min(to, timeline.turn));
+      playing = false; acc = 0; closeViz(); align(); render(); return true;
+    }
     to = Math.max(-1, Math.min(to, S.day));
     const t0 = performance.now(), next = fresh(), at = (d) => acts.forEach((a) => { if (a.day === d) redo(next, a); });
     at(next.day);
@@ -786,7 +851,7 @@
   $("pick").addEventListener("click", openChooser);
   $("info").addEventListener("click", openAbout);
   $("stepBtn").addEventListener("click", () => { if (held) return; playing = false; tick(); render(); });
-  $("back").addEventListener("click", () => { if (S) rewind(S.day - 1); });
+  $("back").addEventListener("click", () => { if (S) rewind(deckDay() - 1); });
   $("restart").addEventListener("click", () => rewind(-1));
   $("vizClose").addEventListener("click", closeViz);
   $("panel").addEventListener("click", (e) => {
@@ -820,10 +885,13 @@
     requestAnimationFrame(frame);
     if (wanted && SCN && SCN.list.some((x) => x.id === wanted)) SCN.start(wanted);
     else if (/#training\b/.test(location.hash) && SCN && SCN.course) openCourse();
-    else if (firstVisit() && !/about=off/.test(location.hash) && !/^#[a-z][a-z-]*-view$/.test(location.hash)) openAbout();
+    else if (firstVisit() && !/about=off/.test(location.hash) && !/^#[a-z][a-z-]*-view$/.test(location.hash) && !location.hash.startsWith("#portfolio-view/")) openAbout();
   });
   window.__sim = { get S() { return S; }, tick, render, openViz, openChooser, openAbout, openCourse, openStudyView, start, set tab(v) { tab = v; }, get sel() { return sel; }, set sel(v) { sel = v; },
-    back: () => rewind(S.day - 1), restart: () => rewind(-1), get lastRewind() { return lastRewind; }, get speed() { return speed; }, caption, views, viewLabel,
+    back: () => rewind(deckDay() - 1), restart: () => rewind(-1), get lastRewind() { return lastRewind; }, get speed() { return speed; }, caption, views, viewLabel,
     send: (i) => { const ok = S.dispatch(i, "You"); if (ok) acts.push({ day: S.day, kind: "monitor", site: i }); render(); return ok; }, setAuto,
+    portfolio: { pilot: COPIED, listStudies, openListed, pilotStudy, setTimeline, nowId,
+      enter: (city) => city.id === PILOT ? start("built", null, null, null, false, null, true)
+        : start("built", null, city.raw, city.id, false, city.entry.name, true) },
     stage, pickSite: (id) => { const i = S ? S.sites.findIndex((s) => s.id === id) : -1; if (i >= 0) pickSite(i); return i >= 0; }, openDept };
 })();

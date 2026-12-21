@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sim Study</title>
+<link rel="icon" href="data:,">
 <!-- The card a link to this page shows where it is shared. card.png is 1200 by 630, a picture of the adverse event
      case at its first step (synthetic data). The address is the released copy's. -->
 <meta name="description" content="A clinical trial you can watch run, in the browser. Play a study week by week, then work through guided cases on reading safety and site-risk charts. Synthetic data, teaching material.">
@@ -285,7 +286,7 @@
 <script src="vendor/gsm.viz/index.js?v=2.4.1"></script>
 <script src="data/cdisc-pilot-protocol.study.js?v=0.8.0-stage"></script>
 <!-- These scripts change together: the version on each makes a browser fetch them together. ui.js, views.js and
-     views-stage.js carry 0.8.0-bar, because they changed with the top bar and must not meet a cached copy of the old one. -->
+     views-stage.js carry 0.9.0, because they changed with the portfolio and must not meet a cached copy of the old one. -->
 <script src="sim.js?v=0.8.0-stage"></script>
 <script src="built.js?v=0.8.0-stage"></script>
 <script src="scenario.js?v=0.8.0-stage"></script>
@@ -301,9 +302,9 @@
 <script src="scenarios/three-who-left.js?v=0.8.0-stage"></script>
 <script src="scenarios/events-before-day-one.js?v=0.8.0-stage"></script>
 <script src="scenarios/course.js?v=0.8.0-stage"></script>
-<script src="ui.js?v=0.8.0-bar"></script>
+<script src="ui.js?v=0.9.0"></script>
 <!-- study.machine's views, at #<id>-view addresses: a module, so it runs after the scripts above. It imports
      views-stage.js with the same version. -->
-<script type="module" src="views.js?v=0.8.0-bar"></script>
+<script type="module" src="views.js?v=0.9.0"></script>
 </body>
 </html>

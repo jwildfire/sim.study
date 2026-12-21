@@ -383,7 +383,7 @@ try {
       const rows = await page.evaluate(() => [...document.querySelectorAll('#pickMenu [data-view]')].map((r) => r.querySelector('b').textContent + (r.getAttribute('aria-selected') === 'true' ? '*' : '')).join(','));
       await page.keyboard.press('Escape');
       check(b.tag === 'BUTTON' && b.popup === 'true' && b.select === 0 && b.onLine && b.view === 'classic' && b.name === 'View: Classic city', `views: the View menu is a button at the left of the line over the stage, named "${b.name}", no native select`);
-      check(rows === 'Classic city*,Under the city,Subway map,Flow chart,Factory,Christmas tree', `views: its menu lists the six views, no City, and Classic city is checked for the pilot study with no view in the address (${rows})`);
+      check(rows === 'Classic city*,Under the city,Subway map,Flow chart,Factory,Christmas tree,Portfolio map', `views: its menu lists the six views and portfolio, no City, and Classic city is checked for the pilot study with no view in the address (${rows})`);
     }
 
     // Each view, for the pilot study, in the city's place, from its address, mid-study.
@@ -623,7 +623,7 @@ try {
       await p.click('#viewPick');
       const vm = await p.evaluate(() => ({ n: document.querySelectorAll('#pickMenu [data-view]').length, on: document.querySelectorAll('#pickMenu [data-view][aria-selected="true"]').length, note: (document.querySelector('#pickMenu .pick-note') || {}).textContent || '' }));
       await p.keyboard.press('Escape');
-      check(vm.n === 6 && vm.on === 0 && /made-up trial.*own city.*example study/.test(vm.note), `made-up trial: the View menu still lists the six views, none checked, and says why the stage is the city ("${vm.note.slice(0, 60)}…")`);
+      check(vm.n === 7 && vm.on === 0 && /made-up trial.*own city.*example study/.test(vm.note), `made-up trial: the View menu still lists the six views and portfolio, none checked, and says why the stage is the city ("${vm.note.slice(0, 60)}…")`);
       await pickView(p, 'classic');
       const up = await mounted(p, 'classic'); await frames(p);
       const ink = await drawn(p, '.smv');

@@ -22,7 +22,7 @@
 
 import { VIEW_IDS, listViews, mountView } from './vendor/study.machine/views/index.js';
 import { fromDatasimPrebuilt } from './vendor/study.machine/adapter/datasim.js';
-import { createStage } from './views-stage.js?v=0.8.0-bar';
+import { createStage } from './views-stage.js?v=0.9.0';
 
 const VIEW_HASH = /^#([a-z][a-z-]*)-view$/;
 const STUDY_URL = new URL('vendor/sim.data/prebuilt.json?v=0.2.0', import.meta.url);
@@ -30,6 +30,7 @@ const DAYS_A_SECOND = 7;
 
 /** The view id an address names (#tree-view gives "tree"), or null. An id that is not a view is still returned. */
 export function parseViewHash(hash) {
+  if (/^#portfolio-view\/[^/]+$/.test(hash)) return 'portfolio';
   const m = VIEW_HASH.exec(hash || '');
   return m ? m[1] : null;
 }
@@ -38,7 +39,8 @@ export function parseViewHash(hash) {
 function shareUrl(id) { return location.href.split('#')[0] + '#' + id + '-view'; }
 
 const views = listViews();
-const byId = new Map(views.map((v) => [v.id, v]));
+const menu = [...views, { id: 'portfolio', name: 'Portfolio map', stylesheets: [...views.find(v => v.id === 'classic').stylesheets, 'portfolio.css?v=0.9.0'] }];
+const byId = new Map(menu.map((v) => [v.id, v]));
 const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 // ---- the study: fetched once, from this site, and turned into study.machine's shape -----------------------
@@ -239,14 +241,14 @@ function leave() {
 // ---- which view, where: the address decides ------------------------------------------------------------------
 const sim = window.__sim;
 const DEFAULT_VIEW = 'classic';
-const stage = createStage({ sim, wrap: document.getElementById('stageArea'), caption: document.getElementById('stageCap'), ensureStyles, views, still, toCity: () => choose('city') });
+const stage = createStage({ sim, wrap: document.getElementById('stageArea'), caption: document.getElementById('stageCap'), ensureStyles, views: menu, still, navigate, toCity: () => choose('city') });
 
 // The View menu on the line over the stage is the page's (ui.js); it lists the views and calls `choose`. Its button
 // always names what the stage shows. `cityPinned`: "Show the city" was pressed after a view failed, for this study.
 let cityPinned = false, shownId = null;
 function syncPicker(id) { shownId = id && byId.has(id) ? id : null; if (sim && sim.viewLabel) sim.viewLabel(shownId); }
 const drawsHere = () => !!(sim && sim.S && sim.S.kind === 'built' && stage.canDraw());
-if (sim && sim.views) Object.assign(sim.views, { list: views, current: () => shownId, choose, drawsHere });
+if (sim && sim.views) Object.assign(sim.views, { list: menu, current: () => shownId, choose, drawsHere });
 
 /** Show a view and put it in the address, so the address is a link to what is shown; "city" gives the stage back to the page's own city. */
 function choose(id) {
@@ -260,6 +262,14 @@ function route() {
   if (id && !byId.has(id)) { stage.hide(); syncPicker(null); openView(id); return; }
   const S = sim && sim.S;
   if (!S) { syncPicker(id); return; } // the study is still opening; the page calls route again when it is open
+  if (id === 'portfolio') {
+    if (panel) closeView();
+    syncPicker(id);
+    let city = null;
+    try { city = decodeURIComponent(location.hash.split('/')[1] || '') || null; } catch { /* show the map */ }
+    stage.show(id, city);
+    return;
+  }
   if (S.kind === 'built') {
     if (panel) closeView();
     // No view in the address: Classic city, unless the views cannot read this study or the city was asked for.
@@ -274,12 +284,31 @@ function route() {
   }
 }
 
+function navigate(id) {
+  if (id) history.pushState({ portfolioCity: true }, '', '#portfolio-view/' + encodeURIComponent(id));
+  else if (history.state?.portfolioCity) { history.back(); return; }
+  else history.replaceState(null, '', '#portfolio-view');
+  route();
+}
+
+// A direct city link also gets a map immediately behind it in browser history.
+if (location.hash.startsWith('#portfolio-view/') && !history.state?.portfolioCity) {
+  const target = location.hash;
+  history.replaceState(null, '', '#portfolio-view');
+  history.pushState({ portfolioCity: true }, '', target);
+}
 window.addEventListener('hashchange', route);
 // A study opened on the page: a view that is up is taken down and drawn again for the new study (or, for the made-up
 // trial, opened in the panel).
-if (sim && sim.stage) sim.stage.study = () => { cityPinned = false; if (stage.on) stage.hide(); route(); };
+if (sim && sim.stage) sim.stage.study = (changed) => {
+  if (changed && location.hash.startsWith('#portfolio-view/')) history.replaceState(null, '', '#portfolio-view');
+  if (window.SimStudy.scenarios?.on && parseViewHash(location.hash) === 'portfolio') history.replaceState(null, '', location.pathname + location.search);
+  cityPinned = false; if (stage.on) stage.hide(); route(); };
 // A key pressed with nothing focused (the page body) while the panel is open does not reach the page behind it.
 window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && location.hash.startsWith('#portfolio-view/') && document.getElementById('viz').hidden && document.getElementById('pickMenu').hidden) {
+    e.preventDefault(); navigate(null); return;
+  }
   if (!panel || (e.target !== document.body && e.target !== document.documentElement)) return;
   e.stopPropagation();
   if (e.key === 'Escape') { e.preventDefault(); leave(); }

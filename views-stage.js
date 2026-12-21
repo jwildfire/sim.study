@@ -11,6 +11,7 @@
    over the stage (its caption, the View menu, Full screen) is the page's; this module writes the caption while a view
    is up. */
 
+import { createPortfolio } from './portfolio-host.js';
 import { mountView } from './vendor/study.machine/views/index.js';
 import { createStage as createViewStage, computeFit, STAGE_WIDTH, STAGE_HEIGHT } from './vendor/study.machine/core/stage.js';
 import { fromStudyBuilder } from './vendor/study.machine/adapter/studybuilder.js';
@@ -32,7 +33,7 @@ export function studyKey(S) { return 'study:' + ((S.cfg && S.cfg.listed) || 'pil
  * view's stylesheets once, `views` is study.machine's list, `toCity()` is what "Show the city" in a message does,
  * `caption` the page's caption element over the stage (one is made in the view's box when none is given).
  */
-export function createStage({ sim, wrap, ensureStyles, views, still, toCity, caption: pageCaption }) {
+export function createStage({ sim, wrap, ensureStyles, views, still, toCity, navigate, caption: pageCaption }) {
   const byId = new Map(views.map((v) => [v.id, v]));
   const cache = new Map(); // study key -> { study, ms } or { error }
   let box = null, caption = null, host = null, handle = null, viewId = null, token = 0, error = null;
@@ -53,6 +54,8 @@ export function createStage({ sim, wrap, ensureStyles, views, still, toCity, cap
     return cache.get(k);
   }
 
+  const portfolio = createPortfolio({ sim, convert, onSelect, navigate });
+
   function build() {
     if (box) return;
     box = el('section', { className: 'sv' });
@@ -69,7 +72,8 @@ export function createStage({ sim, wrap, ensureStyles, views, still, toCity, cap
     return (window.devicePixelRatio || 1) * Math.max(1, Math.ceil(fit.scale * 4) / 4);
   };
 
-  function unmountView() {
+  function unmountView(keepClock = false) {
+    if (!keepClock) portfolio.hide();
     if (handle) { const h = handle; handle = null; try { h.destroy(); } catch (e) { /* already gone */ } }
     if (own) { try { own.destroy(); } catch (e) { /* already gone */ } own = null; }
     if (host) host.replaceChildren();
@@ -94,11 +98,11 @@ export function createStage({ sim, wrap, ensureStyles, views, still, toCity, cap
   }
 
   /** Show view `id` for the study on the page (a built one), in place of the city. */
-  async function show(id) {
+  async function show(id, city = null) {
     const mine = ++token, S = sim.S, v = byId.get(id);
     if (!S || !v) return;
     build();
-    unmountView();
+    unmountView(id === 'portfolio');
     error = null;
     wrap.classList.add('staged');
     sim.stage.frame = frame; sim.stage.on = true;
@@ -108,6 +112,13 @@ export function createStage({ sim, wrap, ensureStyles, views, still, toCity, cap
     shown = { day: null, sel: undefined, text: '' };
     await ensureStyles(v.stylesheets);
     if (mine !== token) return;
+    if (id === 'portfolio') {
+      viewId = id;
+      caption.textContent = 'Portfolio · one turn per calendar day';
+      box.setAttribute('aria-label', 'Portfolio map and study cities');
+      portfolio.show(host, city);
+      return;
+    }
     const got = convert(S);
     if (got.error) { say('The views cannot draw ' + S.cfg.id + ': ' + (got.error.message || String(got.error)) + '.'); return; }
     timing.convert = got.ms;
@@ -145,6 +156,7 @@ export function createStage({ sim, wrap, ensureStyles, views, still, toCity, cap
   // Called by the page every frame while a view is up: move the view to the page's day, pass on the page's
   // selection, and keep the caption true. Each only when it changed.
   function frame() {
+    if (viewId === 'portfolio') return portfolio.frame();
     const S = sim.S;
     if (!handle || !S) return;
     try {
@@ -170,7 +182,7 @@ export function createStage({ sim, wrap, ensureStyles, views, still, toCity, cap
   return {
     show, hide, canDraw,
     get mounted() { return viewId; },
-    get day() { return handle ? shown.day : null; },
+    get day() { return viewId === 'portfolio' ? portfolio.day : handle ? shown.day : null; },
     get error() { return error; },
     get on() { return !!box; },
     timing
