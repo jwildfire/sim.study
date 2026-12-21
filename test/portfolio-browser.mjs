@@ -106,6 +106,36 @@ try {
   await p.click('#pickMenu [data-view=portfolio]');
   await waitMap(p);
   assert.equal(await p.locator('.smv').count(), 0);
+  // Exercise two independent mounts with 36 copies of the actual pilot replay.
+  const timing = await p.evaluate(async () => {
+    const { mount } = await import('/portfolio.js');
+    const { calendar, summarize } = await import('/portfolio-data.js');
+    const raw = await window.__sim.portfolio.pilotStudy();
+    const series = summarize(window.SimStudy.fromBuilt(raw, window.SIM_STUDY_FILE), window.SimStudy.csv);
+    const list = Array.from({ length: 36 }, (_, i) => ({
+      id: String(i), country: String(i % 6), entry: { name: 'pilot' }, name: 'pilot', series, target: series.target
+    }));
+    const clock = calendar(list);
+    const test = document.createElement('div');
+    test.style.cssText = 'position:absolute;inset:0';
+    document.body.appendChild(test);
+    const a = mount(test, list, { clock }), b = mount(test, list, { clock });
+    const before = test.lastChild.textContent;
+    const samples = [];
+    for (let day = 1; day < 100; day++) {
+      const start = performance.now();
+      a.setDay(day);
+      test.firstChild.getBoundingClientRect();
+      samples.push(performance.now() - start);
+    }
+    const isolated = test.lastChild.textContent === before && test.firstChild.textContent !== before;
+    a.destroy(); a.destroy(); b.destroy();
+    const clean = !test.childNodes.length;
+    test.remove();
+    return { isolated, clean, p95: samples.sort((x, y) => x - y)[94] };
+  });
+  assert.ok(timing.isolated && timing.clean);
+  console.log('✓ independent 36-city maps, p95 update including layout', timing.p95.toFixed(1), 'ms');
   assert.deepEqual(errors, []);
   console.log('✓ direct city, planned, failed, cache, Escape, made-up trial, no errors or external requests');
 } finally {

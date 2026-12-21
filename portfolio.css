@@ -62,3 +62,11 @@
   .pf-queue progress { width:24%; }
   .pf-stats div, .pf-queue div { line-height:1.1; }
 }
+.pf-info {
+  display:none; position:absolute; inset:auto 0 45%; padding:4px; color:#fff; background:#10202cf5;
+  border:1px solid var(--country); overflow-wrap:anywhere; font-size:.95em; pointer-events:none;
+}
+.pf-city:focus-visible .pf-info { display:block; }
+@media (hover:hover) {
+  .pf-city:hover .pf-info { display:block; }
+}

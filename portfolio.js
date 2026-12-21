@@ -113,7 +113,7 @@ export function mount(el, cities, options = {}) {
       const { sprite, groups, fields } = settlement(svg);
       const name = h('strong'), phase = h('small'), pop = h('b'), state = h('span'), flag = h('i');
       const label = h('span', { class: 'pf-label' }, name, h('span', { class: 'pf-row' }, phase, pop, state, flag));
-      const button = h('button', { type: 'button', class: 'pf-city', on: { click: () => options.navigate(b.id) } }, sprite, label);
+      const button = h('button', { type: 'button', class: 'pf-city', on: { click: () => { if (!destroyed) options.navigate?.(b.id); } } }, sprite, label);
       const block = h('div', { class: 'pf-block', style: { left: (b.x*W+14)*100/width + '%', top: (b.y*H+10)*100/height + '%',
         width: W*100/width + '%', height: H*100/height + '%', '--country': colors[b.color % colors.length] } },
         b.banner ? h('div', { class: 'pf-banner', text: b.country }) : null, button);
@@ -123,13 +123,14 @@ export function mount(el, cities, options = {}) {
   }
   function setDay(turn) {
     if (destroyed) return;
-    let active = 0, enrolled = 0, sites = 0, flags = 0, reviewed = false;
+    let active = 0, enrolled = 0, sites = 0, flags = 0, reviewed = false, loaded = false;
     for (const city of cities) {
       const node = nodes.get(city.id);
       const day = turn - (options.clock?.offsets.get(city.id) ?? 0);
       const row = city.series && snapshot(city.series, day);
       const status = row?.status || (city.planned ? 'Planned' : city.error ? 'Unreachable' : 'Loading…');
       if (row) {
+        loaded = true;
         if (day >= 0 && day < city.series.analysis) active++;
         enrolled += row.enrolled;
         sites += row.sites;
@@ -137,8 +138,13 @@ export function mount(el, cities, options = {}) {
       }
       const red = row?.flags?.red, amber = row?.flags?.amber;
       const size = tier(row?.enrolled, city.target);
-      if (node.row === row && node.status === status) continue;
-      node.row = row;
+      // A new day often brings no visible change. Avoid invalidating every label and tile.
+      const level = red ? 'red' : amber ? 'amber' : '';
+      if (node.status === status && node.level === level &&
+          node.enrolled === row?.enrolled && node.sites === row?.sites) continue;
+      node.level = level;
+      node.enrolled = row?.enrolled;
+      node.sites = row?.sites;
       node.status = status;
       node.name.textContent = city.name;
       node.phase.textContent = city.phase || '?';
@@ -152,13 +158,20 @@ export function mount(el, cities, options = {}) {
       const detail = city.planned ? [city.sites ?? '?', 'sites ·', city.target ?? '?', 'people ·', city.months ?? '?', 'mo'].join(' ')
         : city.error || '';
       const siteInfo = row ? ' · ' + row.sites + ' sites open (first six shown as fields)' : '';
-      node.button.setAttribute('title', [city.entry.name, city.country, detail || status].join(' · ') + siteInfo);
+      if (!node.info) {
+        node.info = h('span', { class: 'pf-info' });
+        node.button.appendChild(node.info);
+      }
+      node.info.textContent = [city.entry.name, city.country, detail || status].join(' · ') + siteInfo;
       if (detail && !node.detail) {
         node.detail = h('span', { class: 'pf-detail', text: detail });
         node.button.appendChild(node.detail);
       }
     }
-    [turn, active, enrolled, sites, reviewed ? flags : '–'].forEach((n, i) => { totals[i].textContent = n; });
+    const values = loaded ? [turn, active, enrolled, sites, reviewed ? flags : '–'] : [turn, '–', '–', '–', '–'];
+    values.forEach((n, i) => {
+      if (totals[i].textContent !== String(n)) totals[i].textContent = n;
+    });
   }
   refresh(cities, '');
   setDay(options.day || 0);
