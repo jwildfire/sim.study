@@ -1,3 +1,30 @@
+# sim.study v0.8.1
+
+**See it move:** [the pilot study's flow chart](https://jwildfire.github.io/sim.study/#flow-view), live: press Play and watch every table's bar fill.
+
+The flow chart's table bars now fill against each table's own total, so you can see how far along each table is.
+
+## What's new
+
+- **Flow chart: every table bar fills against its own total.** In the views' flow chart, each raw table's bar now fills against that table's own total at the close of the study, so every bar ends full and you can see how far along each table is. The counts under the bars still give the real sizes.
+- This comes with study.machine 0.2.1, copied unchanged into `vendor/study.machine/` (four files differ from 0.2.0: `views/flow/index.js`, `views/flow/world.js`, NOTICE and PROVENANCE.md). The other views are unchanged.
+
+## Network and storage
+
+- Nothing new.
+
+## Tests
+
+- `node test/vendor.mjs`: passes, all 61 checks, with the copy at study.machine 0.2.1, tree d06e319.
+- `node test/browser.mjs --offline`: passes, 365 checks, none failed.
+- `node test/viz-skill.mjs`: passes, 37 checks.
+- By hand, in a browser at 1280 by 800: the flow chart for the pilot study at day 89 (bars part-filled) and on the data's last day, day 182 (31 Jul 2012), where all 13 bars are full; no console error and no request off the test server.
+
+## Not checked
+
+- Real phones, Safari, Firefox, and the copy on GitHub Pages.
+- A cached copy of the old flow chart files in a browser that has visited before: the page's script version strings were not changed.
+
 # sim.study v0.8.0
 
 **See it move:** [the pilot study as a Christmas tree](https://jwildfire.github.io/sim.study/#tree-view), live: press Play and watch it fill.
