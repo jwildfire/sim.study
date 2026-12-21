@@ -88,7 +88,7 @@ export function seed(key) {
 
 /** Walk a serpentine grid. Consecutive blocks always touch, including across row ends. */
 export function layout(cities) {
-  const columns = Math.ceil(Math.sqrt(cities.length * 1.15));
+  const columns = Math.min(cities.length, Math.ceil(Math.sqrt(cities.length * 1.15)));
   const groups = new Map();
   for (const city of cities) {
     if (!groups.has(city.country)) groups.set(city.country, []);
