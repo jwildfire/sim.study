@@ -233,7 +233,7 @@ try {
   assert.equal(await p.evaluate(() => window.opens), 1);
   await p.click('#viewPick');
   await p.click('#pickMenu [data-view=classic]');
-  await p.waitForSelector('.sv[data-view=classic] canvas');
+  await p.waitForSelector('.ss-view[data-view=classic] canvas');
   await p.evaluate(() => window.__sim.start('arcade'));
   await p.click('.smv-close');
   await p.click('#viewPick');

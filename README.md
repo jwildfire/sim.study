@@ -12,7 +12,7 @@ the analysis comes out. It is drawn as a small city, with the sites around a spo
 
 *Orange shows you round: 44 seconds from the first site opening to the results by arm. The stickers of Orange the cat are from Jeremy Wildfire's [R/Pharma 2026 keynote](https://jwildfire.github.io/keynote/). The clip is recorded from the page itself by [`docs/demo/record.mjs`](docs/demo/record.mjs); only the cursor, the orange rings and the captions are drawn over it.*
 
-Status: v0.10.0, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
+Status: v0.10.1, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
 submission.
 
 ## What it does
@@ -222,7 +222,7 @@ Sim Study is a thin layer. The work is done by the projects below.
 | Programs and portfolios | Several studies on one calendar, grouped by therapeutic area | Sim Study |
 | [study.machine](https://github.com/jwildfire/study.machine) 0.3.0 | The portfolio atlas and city, the six views, each mounted by its public entry point (`mountView`); its study.builder adapter, which reads the study on the page; and its adapter for sim.data's file | Jeremy Wildfire |
 | [sim.data](https://github.com/jwildfire/sim.data) 0.2.0 | The example study the views draw for the made-up trial: its built file, copied unchanged | Jeremy Wildfire |
-| [study.builder](https://github.com/jwildfire/study.builder) 0.6.1 | Builds the study in layers (raw, mapped, ADaM, analysis, reporting) with a snapshot for every month. Sim Study reads its studies feed, mounts its study view, reads its overview, and asks a study for itself as it stood on any date | Jeremy Wildfire |
+| [study.builder](https://github.com/jwildfire/study.builder) 0.9.0 | Builds the study in layers (raw, mapped, ADaM, analysis, reporting) with a snapshot for every month. Sim Study reads its studies feed, mounts its study view, reads its overview, and asks a study for itself as it stood on any date | Jeremy Wildfire |
 | [safety.viz](https://github.com/jwildfire/safety.viz) 1.14.0 | The safety charts: Adverse Event Explorer, Adverse Event Timelines, Hepatic Safety Explorer, Results Over Time, Safety Histogram | Jeremy Wildfire; an update of the [safetyGraphics](https://github.com/SafetyGraphics/safetyGraphics) renderers |
 | [gsm.datasim](https://github.com/Gilead-Public/gsm.datasim) 2.1.0 | Simulates every raw row, month by month | Gilead Sciences |
 | [gsm.mapping](https://github.com/Gilead-Public/gsm.mapping), [gsm.kri](https://github.com/Gilead-Public/gsm.kri), [gsm.reporting](https://github.com/Gilead-Public/gsm.reporting), [gsm.core](https://github.com/Gilead-Public/gsm.core) | Good Statistical Monitoring: map the raw data, score each site on eight metrics, and shape the results for charts | Gilead Sciences |
@@ -238,7 +238,7 @@ Sim Study is a thin layer. The work is done by the projects below.
 |---|---|
 | [study.viz](https://github.com/jwildfire/study.viz) | One host for every chart on one study, in place of the pop-up charts here |
 | gsm.datasim's query, data entry and data change tables | Real data cleaning: queries opening and closing each day |
-| An SDTM layer and define.xml | The tabulation datasets a submission needs. study.builder has none yet |
+| An SDTM layer and define.xml | The tabulation datasets a submission needs. study.builder can build SDTM's DM, AE and LB (by sdtm.oak) since 0.7.0, when a study asks for them, but the copied pilot study has none, Sim Study reads none, and there is no define.xml |
 | [pharmaverse](https://pharmaverse.org) | Submission-grade ADaM, and tables, listings and figures from analysis results data |
 | [open.csr](https://github.com/jwildfire/open.csr) | The clinical study report at the end |
 | Stepping the simulator | Running gsm.datasim a day or a week at a time, so the study can react to what the player does |

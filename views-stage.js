@@ -58,11 +58,11 @@ export function createStage({ sim, wrap, ensureStyles, views, still, toCity, nav
 
   function build() {
     if (box) return;
-    box = el('section', { className: 'sv' });
+    box = el('section', { className: 'ss-view' });
     box.setAttribute('role', 'region');
-    caption = pageCaption || el('p', { className: 'sv-cap' });
+    caption = pageCaption || el('p', { className: 'ss-view-cap' });
     caption.setAttribute('aria-live', 'off');
-    host = el('div', { className: 'sv-host' });
+    host = el('div', { className: 'ss-view-host' });
     if (pageCaption) box.append(host); else box.append(caption, host);
     wrap.append(box);
   }
@@ -86,7 +86,7 @@ export function createStage({ sim, wrap, ensureStyles, views, still, toCity, nav
     error = text;
     const back = el('button', { type: 'button', textContent: 'Show the city' });
     back.addEventListener('click', () => toCity());
-    host.replaceChildren(el('p', { className: 'sv-msg' }, text + ' ', back));
+    host.replaceChildren(el('p', { className: 'ss-view-msg' }, text + ' ', back));
     caption.textContent = 'Views · ' + ((sim.S && sim.S.cfg && sim.S.cfg.id) || '');
   }
 
