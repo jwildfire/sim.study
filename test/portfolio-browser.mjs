@@ -243,7 +243,7 @@ try {
   // Exercise two independent mounts with 36 copies of the actual pilot replay.
   const timing = await p.evaluate(async () => {
     const { mountMap: mount, calendar } = await import('/vendor/study.machine/portfolio/index.js');
-    const { summarize } = await import('/portfolio-feed.js');
+    const { summarize } = await import('/portfolio-feed.js?v=0.10.3'); // the URL portfolio-host.js imports, so one module
     const raw = await window.__sim.portfolio.pilotStudy();
     const series = summarize(window.SimStudy.fromBuilt(raw, window.SIM_STUDY_FILE), window.SimStudy.csv);
     const list = Array.from({ length: 36 }, (_, i) => ({
