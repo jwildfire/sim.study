@@ -284,8 +284,9 @@ function route() {
   }
 }
 
-function navigate(id) {
-  if (id) history.pushState({ portfolioCity: true }, '', '#portfolio-view/' + encodeURIComponent(id));
+function navigate(id, replace = false) {
+  if (id && replace) history.replaceState({ portfolioCity:true }, '', '#portfolio-view/' + encodeURIComponent(id));
+  else if (id) history.pushState({ portfolioCity: true }, '', '#portfolio-view/' + encodeURIComponent(id));
   else if (history.state?.portfolioCity) { history.back(); return; }
   else history.replaceState(null, '', '#portfolio-view');
   route();

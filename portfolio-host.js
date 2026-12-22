@@ -1,5 +1,5 @@
 // Host glue only. The two drawing modules receive plain data and navigation callbacks.
-import { calendar } from './portfolio-data.js';
+import { calendar, snapshot } from './portfolio-data.js';
 import { roster, summarize } from './portfolio-feed.js';
 import { mount as mountMap } from './portfolio.js';
 import { mount as mountCity } from './portfolio-city.js';
@@ -98,13 +98,38 @@ export function createPortfolio({ sim, convert, onSelect, navigate }) {
     map = handle = shown = lastDay = lastSite = null;
   }
 
+  // The page's chooser uses the already loaded roster, even offline.
+  function choices() {
+    const switching=!!clock.city;
+    const rows=cities.filter(c=>!switching || c.series).map(c=>{
+      const local=clock.turn-clock.offsets.get(c.id);
+      const row=c.series && snapshot(c.series,local);
+      const status=row ? row.status+' · '+row.enrolled+' enrolled' :
+        c.planned ? 'Planned' : c.error ? 'Unreachable' : 'Loading…';
+      return {key:c.id, name:c.name, line:c.country+' · '+status, data:{study:c.id},
+        on:c.id===(switching ? clock.city : view.located)};
+    });
+    return {width:420, label:switching?'Switch city':'Find study on map', mark:switching?'Open':'Located',
+      head:switching?'Switch city at the same turn':'Find a study on the map', rows,
+      note:switching?'Back returns to the map.':'Pick a study to highlight it. Playable studies also update the side panel. Click the city to enter.',
+      pick(id) {
+        if (!host) return;
+        if (switching) { if (id!==clock.city) navigate(id,true); return; }
+        const city=cities.find(c=>c.id===id);
+        if (!map.locate(id)) return;
+        if (city.series && api.nowId()!==id) api.enter(city);
+        else sim.render();
+      }};
+  }
+
   function update() {
     if (!host) return;
     const ready = listed && cities.every(c => c.series || c.error || c.planned);
     Object.assign(clock, calendar(cities), { ready });
     if (ready) clock.turn = Math.min(clock.turn, clock.end);
-    api.setTimeline(clock);
     const city = cities.find(c => c.id === wanted);
+    clock.city = city?.series ? city.id : null;
+    api.setTimeline(clock);
     const message = wanted && listed && !city ? 'Study absent from feed' : note;
     if (!map) map = mountMap(host, cities, { clock, navigate, view });
     map.refresh(cities, message || (ready ? '' : 'Loading studies…'));
@@ -113,6 +138,8 @@ export function createPortfolio({ sim, convert, onSelect, navigate }) {
         finish?.();
         if (shown) handle.destroy();
         map.root.hidden = false;
+        if (shown || (view.country && view.country!==city.country)) map.locate(city.id,false);
+        else if (view.located) view.located=city.id;
         map.setDay(clock.turn);
         shown = city;
         lastSite = null;
@@ -153,7 +180,7 @@ export function createPortfolio({ sim, convert, onSelect, navigate }) {
       wanted = id;
       if (!clock) {
         const offset = calendar(cities).offsets.get(api.nowId()) || 0;
-        clock = { turn: sim.S.kind === 'built' ? Math.max(0, sim.S.day) + offset : 0 };
+        clock = { choices, turn: sim.S.kind === 'built' ? Math.max(0, sim.S.day) + offset : 0 };
       }
       update();
       loading ||= loadAll();
@@ -164,7 +191,7 @@ export function createPortfolio({ sim, convert, onSelect, navigate }) {
       host = null;
       if (clock) api.setTimeline(null);
       clock = null;
-      view.key = null;
+      view.key = view.located = null;
     },
     get day() { return lastDay; }
   };

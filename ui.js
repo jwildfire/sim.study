@@ -257,6 +257,7 @@
   });
   // The list drops down from the Study button in the bar. The clock keeps its state while it is open.
   async function openChooser() {
+    if (timeline) return listMenu($("pick"), timeline.choices());
     const btn = $("pick"), menu = dropMenu(btn, 440, false);
     if (!menu) return;
     const host = document.createElement("div"); host.className = "pick-host"; menu.appendChild(host);
@@ -705,7 +706,14 @@
     const sp = $("speedBtn"); sp.disabled = held; sp.setAttribute("aria-label", "Speed: " + speedName()); sp.title = "Speed: " + speedName();
     // The study's name: its id, then its name on study.builder's list (or its title, for the copied pilot study).
     const long = built() ? S.cfg.listedName || S.cfg.title : "made-up trial", name = S.cfg.id + (long && long !== S.cfg.id ? ": " + long : "");
-    $("pickName").textContent = name; $("pick").setAttribute("aria-label", "Study: " + name); $("pick").title = name + " · choose another study, or the made-up trial";
+    const map = timeline && !timeline.city;
+    $("pickLabel").textContent = timeline ? (map ? "MAP" : "CITY") : "STUDY";
+    $("pickName").textContent = map ? "Find study" : name;
+    $("pick").setAttribute("aria-label", map ? "Find study on map" : (timeline ? "Switch city: " : "Study: ") + name);
+    $("pick").title = map ? "Highlight a study on the map" : timeline ? "Switch city at the same turn" : name + " · choose another study, or the made-up trial";
+    $("panelStudy").hidden = !timeline;
+    $("panelStudy").textContent = !timeline ? "" : built() ? S.cfg.id + " · " +
+      (S.day < 0 ? "Not started" : "Study day " + S.day) : "Made-up trial · outside the portfolio";
     if (!stage.on) $("stageCap").textContent = caption();
     TABS.forEach(([k, , b]) => { const el = $("tab-" + k); if (el) el.classList.toggle("lit", campusOn(b)); });
     const tt = $("tab-train"); if (tt) { tt.hidden = !trainHere(); if (tt.hidden && tab === "train") tab = "over"; }

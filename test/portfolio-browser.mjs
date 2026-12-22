@@ -100,6 +100,33 @@ try {
       await p.waitForFunction(() => window.SimStudy.views.stage.day === 40);
       assert.equal(await map(), direct);
     }
+    const layer = p.getByRole('combobox',{name:'Map overlay'});
+    const rate = p.locator('.pf-rate');
+    const at = async d => {
+      await p.evaluate(n=>window.__sim.seek(n),d);
+      await p.waitForFunction(n=>window.SimStudy.views.stage.day===n,d);
+    };
+    await layer.selectOption('monitoring');
+    await at(0);
+    assert.equal(await rate.textContent(),'0%'); // The pilot already has a review with no flags.
+    await at(110);
+    const review = await p.evaluate(()=>window.__sim.S.sites.filter(s=>s.kri).map(s=>s.flag));
+    assert.equal(await rate.textContent(),Math.floor(review.filter(Boolean).length*1000/review.length)/10+'%');
+    const colorAtReview=await p.locator('.pf-heat path').getAttribute('fill');
+    await at(0);
+    assert.notEqual(await p.locator('.pf-heat path').getAttribute('fill'),colorAtReview);
+    await at(110);
+    assert.equal(await p.locator('.pf-heat path').getAttribute('fill'),colorAtReview);
+    const row=await p.evaluate(()=>window.__sim.S.daily.at(-1));
+    for (const [id,value] of [['safety',row.ae],['deviations',row.pd]]) {
+      await layer.selectOption(id);
+      assert.equal(await rate.textContent(),String(Math.floor(value*1000/row.enrolled)/10));
+    }
+    await layer.selectOption('enrollment');
+    assert.match(await rate.textContent(), /%$/);
+    assert.ok(await p.locator('.pf-nav').evaluate(el=>el.scrollWidth<=el.clientWidth));
+    assert.ok(await p.locator('.pf-scale').isVisible());
+    await at(40);
     const turn = await p.locator('.pf-bar b').first().textContent();
     await p.click('.pf-city');
     await waitCity(p);
@@ -126,6 +153,7 @@ try {
     await p.goBack();
     await waitMap(p);
     assert.equal(await p.locator('.pf-bar b').first().textContent(), turn);
+    assert.equal(await layer.inputValue(),'enrollment');
     if (width===1280 && color==='light') {
       await p.hover('.pf-city');
       await p.mouse.wheel(0,-150);
@@ -159,7 +187,7 @@ try {
   await waitCity(p);
   await p.keyboard.press('Escape');
   await waitMap(p);
-  assert.equal(await p.locator('.pf-nav select').inputValue(), 'Unassigned');
+  assert.equal(await p.getByRole('combobox',{name:'Focus therapeutic area'}).inputValue(), 'Unassigned');
   await p.getByRole('button',{name:'Show whole world'}).click();
   assert.equal(await width(), fit);
   await p.getByRole('button',{name:'Zoom in'}).click();
@@ -180,6 +208,28 @@ try {
   await settle(p);
   await p.emulateMedia({ reducedMotion: 'reduce' });
   assert.equal(await p.locator('.pf-board').evaluate(el => el.getAnimations({subtree:true}).length), 0);
+  await p.evaluate(()=>window.__sim.seek(65));
+  await p.getByRole('combobox',{name:'Map overlay'}).selectOption('monitoring');
+  await p.getByRole('button',{name:'Find study on map'}).click();
+  assert.equal(await p.locator('#pickMenu [data-study]').count(),4);
+  await p.click('#pickMenu [data-study=planned]');
+  assert.match(await p.locator('.pf-block[data-found]').textContent(),/future/);
+  assert.equal(await p.locator('.pf-block[data-found] .pf-rate').textContent(),'–');
+  await p.click('#pick');
+  await p.click('#pickMenu [data-study^="preset:"]');
+  assert.equal(await p.evaluate(()=>window.SimStudy.views.stage.day),65);
+  assert.match(await p.locator('#panelStudy').textContent(),/PILOT-PROTOCOL.*65/);
+  await p.locator('.pf-block[data-found] .pf-city').click();
+  await waitCity(p);
+  await p.click('#pick');
+  assert.equal(await p.locator('#pickMenu [data-study]').count(),2);
+  await p.click('#pickMenu [data-study=copy]');
+  await waitCity(p);
+  assert.equal(await p.evaluate(()=>window.__sim.S.cfg.listed),'copy');
+  assert.equal(await p.evaluate(()=>window.__sim.S.day),65);
+  await p.goBack();
+  await waitMap(p);
+  assert.equal(await p.locator('.pf-layer').inputValue(),'monitoring');
   assert.equal(await p.evaluate(() => window.opens), 1);
   await p.click('#viewPick');
   await p.click('#pickMenu [data-view=classic]');
