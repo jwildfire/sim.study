@@ -77,6 +77,21 @@ for (const [when, laterReview] of [['after the file\'s last day', '2024-02-10'],
     assert.equal(series.days[29].flags.red, 0);
     // built.js applies the later review on the file's last day, day 30
     for (const d of [30, 39, series.analysis]) assert.deepEqual([series.days[d].flags.red, series.days[d].flags.amber], [1, 0], `day ${d}`);
-    assert.deepEqual(series.reviews.slice(0, 2).map(r => r.day), [14, 30]);
+    assert.deepEqual(series.reviews.map(r => r.day), [14, 30]);
   });
 }
+test('each review is applied once: on its own day inside the file, on the last day if dated after it', async () => {
+  const engine = await builtStudy('2024-02-10'), applied = [];
+  while (!engine.done) { engine.step(); if (engine.reviews.length > applied.length) applied.push(engine.day); }
+  assert.deepEqual(Array.from(engine.reviews, r => r.number), [1, 2]); // the engine's arrays are of the vm realm
+  assert.deepEqual(applied, [14, 30]);
+  assert.equal(engine.deliverables.find(x => x.key === 'reviews').count, 2);
+  assert.equal(engine.news.filter(n => /^Risk review 2 /.test(n.text)).length, 1);
+  // The study panels read the sites' flags; the portfolio's flags must match them on every day.
+  const panels = await builtStudy('2024-02-10'), series = summarize(await builtStudy('2024-02-10'), csv);
+  while (!panels.done) {
+    panels.step();
+    const flags = series.days[panels.day].flags;
+    if (flags) assert.deepEqual([flags.red, flags.amber], [2, 1].map(f => panels.sites.filter(s => s.flag === f).length), `day ${panels.day}`);
+  }
+});
