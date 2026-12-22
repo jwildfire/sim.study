@@ -1,4 +1,4 @@
-import { status } from './portfolio-data.js';
+import { status } from './vendor/study.machine/portfolio/index.js';
 
 /** Normalize both feed formats. The copied pilot wins over its online twin. */
 export function roster(entries, pilot) {

@@ -39,7 +39,7 @@ export function parseViewHash(hash) {
 function shareUrl(id) { return location.href.split('#')[0] + '#' + id + '-view'; }
 
 const views = listViews();
-const menu = [...views, { id: 'portfolio', name: 'Portfolio map', stylesheets: [...views.find(v => v.id === 'classic').stylesheets, 'portfolio.css?v=0.10.0'] }];
+const menu = [...views, { id: 'portfolio', name: 'Portfolio map', stylesheets: [...views.find(v => v.id === 'classic').stylesheets, 'vendor/study.machine/portfolio/portfolio.css?v=0.3.0'] }];
 const byId = new Map(menu.map((v) => [v.id, v]));
 const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 

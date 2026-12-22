@@ -1,12 +1,12 @@
-/* Adapted from jwildfire/sim.study portfolio-town.js at 66591a7. See STUDY-MACHINE-PORT.md. */
+/* Adapted from jwildfire/sim.study portfolio-town.js at 66591a7. See PROVENANCE.md. */
 // A new painter for the Classic site ring, roads and department scene.
-import { layoutCity, projection, campusFor, cityScene, studyFacts, perFloorFor } from './vendor/study.machine/views/classic/city.js';
-import { createReplay } from './vendor/study.machine/core/replay.js';
-import { createEmitter } from './vendor/study.machine/core/emitter.js';
-import { createDom } from './vendor/study.machine/core/dom.js';
+import { layoutCity, projection, campusFor, cityScene, studyFacts, perFloorFor } from '../views/classic/city.js';
+import { createReplay } from '../core/replay.js';
+import { createEmitter } from '../core/emitter.js';
+import { createDom } from '../core/dom.js';
 import { building, farm, tree, ridge, random, shape, oval } from './portfolio-art.js';
 
-import { CONTRACT_VERSION } from './vendor/study.machine/core/contract.js';
+import { CONTRACT_VERSION } from '../core/contract.js';
 
 /** Single-study view for a host that wants just the illustrated town. */
 export const meta = Object.freeze({ id:'town', name:'Walled city', pixel:false, version:CONTRACT_VERSION });

@@ -242,8 +242,7 @@ try {
   assert.equal(await p.locator('.smv').count(), 0);
   // Exercise two independent mounts with 36 copies of the actual pilot replay.
   const timing = await p.evaluate(async () => {
-    const { mount } = await import('/portfolio.js');
-    const { calendar } = await import('/portfolio-data.js');
+    const { mountMap: mount, calendar } = await import('/vendor/study.machine/portfolio/index.js');
     const { summarize } = await import('/portfolio-feed.js');
     const raw = await window.__sim.portfolio.pilotStudy();
     const series = summarize(window.SimStudy.fromBuilt(raw, window.SIM_STUDY_FILE), window.SimStudy.csv);

@@ -12,7 +12,7 @@ the analysis comes out. It is drawn as a small city, with the sites around a spo
 
 *Orange shows you round: 44 seconds from the first site opening to the results by arm. The stickers of Orange the cat are from Jeremy Wildfire's [R/Pharma 2026 keynote](https://jwildfire.github.io/keynote/). The clip is recorded from the page itself by [`docs/demo/record.mjs`](docs/demo/record.mjs); only the cursor, the orange rings and the captions are drawn over it.*
 
-Status: v0.10.0 in development, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
+Status: v0.10.0, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
 submission.
 
 ## What it does
@@ -182,7 +182,7 @@ switches the left stage between its views, Classic city first and the default, a
   and `views-stage.js` (the stage) link a view's stylesheets, hand it a study and move its clock. They draw nothing of
   a view themselves. `ui.js` stays a classic script and meets them through one small object, `window.__sim.stage`.
 - **Requests, all to this page's own site.** Every page load also loads `views.js`, `views-stage.js` and the
-  study.machine modules they import (37 files, about 750 KB before compression), whether or not a view is chosen. A
+  study.machine modules they import, whether or not a view is chosen. A
   view's stylesheets come the first time it is shown; `vendor/sim.data/prebuilt.json` (5.8 MB) only the first time the
   made-up trial's panel opens. Nothing goes to any other site, nothing is stored.
 - **Sizes.** The views are laid out for a 960 by 600 stage and drawn dark, whatever the page's color scheme. The
@@ -220,7 +220,7 @@ Sim Study is a thin layer. The work is done by the projects below.
 | Block | What it does here | Whose |
 |---|---|---|
 | Programs and portfolios | Several studies on one calendar, grouped by therapeutic area | Sim Study |
-| [study.machine](https://github.com/jwildfire/study.machine) 0.2.1 | The six views, each mounted by its public entry point (`mountView`); its study.builder adapter, which reads the study on the page; and its adapter for sim.data's file | Jeremy Wildfire |
+| [study.machine](https://github.com/jwildfire/study.machine) 0.3.0 | The portfolio atlas and city, the six views, each mounted by its public entry point (`mountView`); its study.builder adapter, which reads the study on the page; and its adapter for sim.data's file | Jeremy Wildfire |
 | [sim.data](https://github.com/jwildfire/sim.data) 0.2.0 | The example study the views draw for the made-up trial: its built file, copied unchanged | Jeremy Wildfire |
 | [study.builder](https://github.com/jwildfire/study.builder) 0.6.1 | Builds the study in layers (raw, mapped, ADaM, analysis, reporting) with a snapshot for every month. Sim Study reads its studies feed, mounts its study view, reads its overview, and asks a study for itself as it stood on any date | Jeremy Wildfire |
 | [safety.viz](https://github.com/jwildfire/safety.viz) 1.14.0 | The safety charts: Adverse Event Explorer, Adverse Event Timelines, Hepatic Safety Explorer, Results Over Time, Safety Histogram | Jeremy Wildfire; an update of the [safetyGraphics](https://github.com/SafetyGraphics/safetyGraphics) renderers |
@@ -272,7 +272,8 @@ own files: `python3 -m http.server` or any static server will do.
 | `index.html` | The page and its styles |
 | `ui.js` | The clock, the city and the five panels |
 | `views.js` | study.machine's views: what the View menu chooses, the `#<id>-view` address, and the made-up trial's panel with its clock and its one fetch of sim.data's study |
-| `portfolio*.js`, `portfolio.css` | The calendar, hex atlas, camera and illustrated city built on Classic |
+| `portfolio-host.js`, `portfolio-feed.js` | The roster, daily measures, calendar navigation and study selection |
+| `vendor/study.machine/portfolio/` | The shared calendar, atlas, heat layers and illustrated city built on Classic |
 | `views-stage.js` | A view in the city's place, for a study.builder study, on the page's clock |
 | `built.js` | Plays a study that study.builder built |
 | `sim.js` | The made-up trial |
@@ -322,7 +323,7 @@ read, write and run, its source rules, its local server, and the files it prepar
 `node --test test/portfolio.mjs` checks the map layout, feed, offsets, status and growth.
 The offline browser run includes `test/portfolio-browser.mjs`. You can also run it alone with the same Playwright and Chromium settings below.
 It checks the offline map, day bar, overlays, study finder, country zoom, city links, gestures, site and department picks, reduced motion, plans and missing files with local fixtures.
-The [framework integration notes](STUDY-MACHINE-PORT.md) explain how to check the local drawing files against study.machine during review.
+The [framework guide](vendor/study.machine/portfolio/README.md) describes the records and the host API.
 
 `test/browser.mjs` opens the page in a real browser, plays the pilot study to its fourth monthly review and
 checks that the Hepatic Safety Explorer shows every participant. Then it plays each scenario through from its
@@ -353,7 +354,7 @@ GitHub runs it twice on every pull request and on every push to dev and main. "B
 run `node test/vendor.mjs` first.
 
 `test/vendor.mjs` needs nothing but Node. It checks every file listed in `vendor/SOURCE.json` against its size and
-sha256, that `vendor/study.machine/` and `vendor/sim.data/` hold exactly the files listed, and that the views and both
+sha256, that `vendor/study.machine/` and `vendor/sim.data/` hold exactly the files listed, and that the portfolio, views and both
 adapters the page imports are among them:
 
 ```

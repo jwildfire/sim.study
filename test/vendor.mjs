@@ -82,9 +82,10 @@ check(existsSync(path.join(ROOT, 'vendor/study.machine/LICENSE')), 'study.machin
 check(trees.size === 1, `every study.machine file comes from one tree (${[...trees].join(', ')})`);
 // The page imports these by fixed paths (views.js and stage.js): they must be in the copy, at one version.
 {
-  const need = ['vendor/study.machine/views/index.js', 'vendor/study.machine/adapter/studybuilder.js', 'vendor/study.machine/adapter/datasim.js'];
+  const need = ['vendor/study.machine/views/index.js', 'vendor/study.machine/adapter/studybuilder.js', 'vendor/study.machine/adapter/datasim.js',
+    'vendor/study.machine/portfolio/index.js', 'vendor/study.machine/portfolio/portfolio.css'];
   const versions = new Set(files.filter(isSM).map((e) => e.version));
-  check(need.every((f) => files.some((e) => e.file === f)) && versions.size === 1, `the views and both adapters the page imports are listed, all of study.machine ${[...versions].join(', ')}`);
+  check(need.every((f) => files.some((e) => e.file === f)) && versions.size === 1, `the portfolio, views and both adapters the page imports are listed, all of study.machine ${[...versions].join(', ')}`);
 }
 if (reminders) console.log(`  note: ${reminders} study.machine entries wait for the tag and commit; fill them once the tag exists on GitHub, then run this again.`);
 

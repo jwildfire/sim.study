@@ -1,4 +1,4 @@
-/* Adapted from jwildfire/sim.study portfolio-art.js at 66591a7. See STUDY-MACHINE-PORT.md. */
+/* Adapted from jwildfire/sim.study portfolio-art.js at 66591a7. See PROVENANCE.md. */
 // Original miniature landscape and architecture shared by the atlas and city.
 import { seed } from './portfolio-data.js';
 

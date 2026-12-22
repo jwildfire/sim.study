@@ -1,4 +1,4 @@
-# sim.study v0.10.0 (unreleased)
+# sim.study v0.10.0
 
 **Portfolio map** puts the studies on one clock. Choose it in View or open `#portfolio-view`.
 Press Play to watch the cities grow. A country groups studies in one therapeutic area.
@@ -13,6 +13,7 @@ Choose Enrollment, Monitoring, Safety or Deviations to shade the map. Gray means
 Find study highlights a settlement and shows a playable study in the side panel. In a city
 the same menu switches studies without changing the turn.
 
+The portfolio map and illustrated city come from study.machine 0.3.0.
 The copied pilot works offline. Plans have no rows to play. A file that cannot open gets
 a message in its own city. All the data are synthetic.
 

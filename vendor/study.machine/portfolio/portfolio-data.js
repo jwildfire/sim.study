@@ -1,4 +1,4 @@
-/* Adapted from jwildfire/sim.study portfolio-data.js at 66591a7. See STUDY-MACHINE-PORT.md. */
+/* Adapted from jwildfire/sim.study portfolio-data.js at 66591a7. See PROVENANCE.md. */
 // Whole UTC days, so daylight saving never shifts a city.
 const DAY = 86400000;
 

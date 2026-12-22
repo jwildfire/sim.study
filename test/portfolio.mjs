@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { layout, calendar, tier, status } from '../portfolio-data.js';
+import { layout, calendar, tier, status } from '../vendor/study.machine/portfolio/index.js';
 import { roster } from '../portfolio-feed.js';
 
 test('placement is deterministic, proportional and connected through row turns', () => {

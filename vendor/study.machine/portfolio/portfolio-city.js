@@ -1,6 +1,6 @@
-/* Adapted from jwildfire/sim.study portfolio-city.js at 66591a7. See STUDY-MACHINE-PORT.md. */
+/* Adapted from jwildfire/sim.study portfolio-city.js at 66591a7. See PROVENANCE.md. */
 import { mount as town } from './portfolio-town.js';
-import { createDom } from './vendor/study.machine/core/dom.js';
+import { createDom } from '../core/dom.js';
 import { snapshot } from './portfolio-data.js';
 
 /** The portfolio city with a production queue and a live study ledger. */

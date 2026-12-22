@@ -1,8 +1,8 @@
-/* Adapted from jwildfire/sim.study portfolio.js at 66591a7. See STUDY-MACHINE-PORT.md. */
+/* Adapted from jwildfire/sim.study portfolio.js at 66591a7. See PROVENANCE.md. */
 import { atlas, town, colors } from './portfolio-art.js';
-import { createDom, clear } from './vendor/study.machine/core/dom.js';
-import { createEmitter } from './vendor/study.machine/core/emitter.js';
-import { CONTRACT_VERSION } from './vendor/study.machine/core/contract.js';
+import { createDom, clear } from '../core/dom.js';
+import { createEmitter } from '../core/emitter.js';
+import { CONTRACT_VERSION } from '../core/contract.js';
 import { layout, snapshot, seed, layers, measure, districts } from './portfolio-data.js';
 
 /** A calendar view of the studies supplied by the host. */
