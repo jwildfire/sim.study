@@ -102,11 +102,19 @@ try {
     }
     const layer = p.getByRole('combobox',{name:'Map overlay'});
     const rate = p.locator('.pf-rate');
+    // Each town button's accessible name starts with its study's name, at this map size and with each layer on.
+    const named = async what => {
+      const labels = await p.locator('.pf-city').evaluateAll(els => els.map(el => el.getAttribute('aria-label')));
+      assert.ok(labels.length > 0, what);
+      for (const label of labels) assert.ok(label && label.startsWith('PILOT-PROTOCOL · '), `${what}: ${label}`);
+    };
+    await named(`name first, ${width}px, no layer`);
     const at = async d => {
       await p.evaluate(n=>window.__sim.seek(n),d);
       await p.waitForFunction(n=>window.SimStudy.views.stage.day===n,d);
     };
     await layer.selectOption('monitoring');
+    await named(`name first, ${width}px, monitoring layer`);
     await at(0);
     assert.equal(await rate.textContent(),'0%'); // The pilot already has a review with no flags.
     await at(110);
@@ -123,6 +131,7 @@ try {
       assert.equal(await rate.textContent(),String(Math.floor(value*1000/row.enrolled)/10));
     }
     await layer.selectOption('enrollment');
+    await named(`name first, ${width}px, enrollment layer`);
     assert.match(await rate.textContent(), /%$/);
     assert.ok(await p.locator('.pf-nav').evaluate(el=>el.scrollWidth<=el.clientWidth));
     assert.ok(await p.locator('.pf-scale').isVisible());
@@ -174,6 +183,10 @@ try {
   assert.match(await p.locator('.pf-map').textContent(), /Unreachable.*No file/s);
   assert.match(await p.locator('.pf-map').textContent(), /<future>.*8 sites · 30 people · 4 mo/s);
   assert.equal(await p.locator('.pf-city:enabled').count(), 2);
+  {
+    const labels = await p.locator('.pf-city').evaluateAll(els => els.map(el => el.getAttribute('aria-label')));
+    for (const name of ['Missing', '<future>', 'Second copy']) assert.ok(labels.some(l => l && l.startsWith(name + ' · ')), `a town button is named ${name} first: ${labels.join(' | ')}`);
+  }
   const width = async () => {
     await settle(p);
     return p.locator('.pf-board').evaluate(el => el.getBoundingClientRect().width);
@@ -243,7 +256,7 @@ try {
   // Exercise two independent mounts with 36 copies of the actual pilot replay.
   const timing = await p.evaluate(async () => {
     const { mountMap: mount, calendar } = await import('/vendor/study.machine/portfolio/index.js');
-    const { summarize } = await import('/portfolio-feed.js?v=0.10.2'); // the URL portfolio-host.js imports, so one module
+    const { summarize } = await import('/portfolio-feed.js?v=0.10.3'); // the URL portfolio-host.js imports, so one module
     const raw = await window.__sim.portfolio.pilotStudy();
     const series = summarize(window.SimStudy.fromBuilt(raw, window.SIM_STUDY_FILE), window.SimStudy.csv);
     const list = Array.from({ length: 36 }, (_, i) => ({
