@@ -1,3 +1,39 @@
+# sim.study v0.10.2
+
+**See it:** [Sim Study's portfolio map](https://jwildfire.github.io/sim.study/#portfolio-view): press Play.
+
+The portfolio map's flags now change on the same day as the study's own panels.
+
+## What was wrong
+
+- GitHub Copilot's review of 0.10.0 raised two points. Both were checked with a test that failed first.
+- **Stale flags.** A study file can hold a monthly review dated after the file's last day. The clock applies such a review on the file's last day, and the study's panels show it then. The portfolio map waited for the review's own date instead. Until then its red and amber flags were a month old. A review dated after the analysis never reached the map at all.
+- Why: the portfolio watched for the day of the latest review to match the clock's day. For a late review, those two days are never the same on the day it is applied.
+- **Names on the smallest map.** On the smallest map, a town button is read to a screen reader as its count (for example "♟ 12") or its plan line, not as its study's name. With a layer on, at any size, the rate badge is read first. That is study.machine's code, copied unchanged into `vendor/`, so it is fixed in study.machine, not here.
+
+## What's new
+
+- **Flags on time.** The portfolio now takes each review on the day the clock applies it, whatever date the review carries. The map's flags and the study's panels agree on every day. The pilot study's own reviews all fall inside its file, so its map looks the same as in 0.10.1.
+- **Names first: waiting for study.machine 0.3.2.** In study.machine's next release, 0.3.2, each town button is named for its study first, at every map size and with any layer on. Sim Study gets it when that release is copied into `vendor/`. 0.10.2 still has study.machine 0.3.0 and the old names.
+
+## Network and storage
+
+- Nothing new: the same hosts as 0.10.1, and no new request, font, tracker or storage. `vendor/` is unchanged.
+- Every script's version moved to 0.10.2, so a browser fetches them together.
+
+## Checked
+
+- `node test/browser.mjs`: 477 checks pass, none fail. `node test/browser.mjs --offline`: 484 checks pass, none fail, the portfolio checks included.
+- `node test/portfolio.mjs`: 7 tests pass, none fail. Two are new. Each runs a small made-up study through the real clock in `built.js`. It has one review inside the file and one dated after the file's last day: in one test before the analysis, in the other past it. The map's flags must turn red on the file's last day and stay red through the analysis. Both tests failed on 0.10.1, with the map still amber on that day.
+- `node test/vendor.mjs`: 69 checks pass. `node test/viz-skill.mjs`: 37 pass.
+- In study.machine, on its branch for 0.3.2: its tests pass (456), and Chromium's accessible name for each town starts with the study's name at all four map sizes (112 of 112, against 42 of 112 before).
+
+## Not checked
+
+- A real study file with a review dated after its last day. The pilot study has none, and the studies in study.builder's online list were not looked at. The case is checked with the made-up study only.
+- The study.machine fix inside Sim Study: it waits for study.machine 0.3.2 and a new copy in `vendor/`.
+- Real phones and tablets, Safari, Firefox, a screen reader in use, and the copy on GitHub Pages.
+
 # sim.study v0.10.1
 
 **See it:** [Sim Study](https://jwildfire.github.io/sim.study/): on the HQ tab, press "Open the full study view".
