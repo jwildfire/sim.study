@@ -3,13 +3,17 @@ import { atlas, town, colors } from './portfolio-art.js';
 import { createDom, clear } from './vendor/study.machine/core/dom.js';
 import { createEmitter } from './vendor/study.machine/core/emitter.js';
 import { CONTRACT_VERSION } from './vendor/study.machine/core/contract.js';
-import { layout, snapshot, seed } from './portfolio-data.js';
+import { layout, snapshot, seed, layers, measure, districts } from './portfolio-data.js';
 
 /** A calendar view of the studies supplied by the host. */
 export const meta = Object.freeze({ id: 'portfolio', name: 'Portfolio map', pixel: false, version: CONTRACT_VERSION });
 
 
 const marks = { Planned:'◇', Startup:'○', Enrolling:'▲', 'Follow-up':'◐', 'Data lock':'▣', 'Analysis done':'✓' };
+const cool = ['#27336c','#245caa','#168eab','#3bd0ac','#d3fa6c'];
+const warm = ['#28376c','#7753ae','#d85e92','#fa8a46','#ffda5c'];
+const unknown = '#64717d';
+const palette = layer => layer==='enrollment' ? cool : warm;
 const clamp = (n,min,max) => Math.max(min,Math.min(n,max));
 
 /** A camera lives only for this map and its drill-down. World coordinates
@@ -34,7 +38,7 @@ function camera(ocean, board, view, enter) {
     board.setAttribute('data-size', scale<.32?'tiny':scale<.49?'small':scale>.96?'large':'normal');
   }
   let flight;
-  function focus(country, animate = true) {
+  function focus(country, animate = true, id) {
     flight?.cancel();
     const before=board.getBoundingClientRect();
     const group=map.blocks.filter(b=>b.country===country);
@@ -46,6 +50,12 @@ function camera(ocean, board, view, enter) {
       view.y=(Math.min(...ys)+Math.max(...ys))/2;
       view.zoom=clamp(Math.min(map.width/(Math.max(...xs)-Math.min(...xs)+290),
         map.height/(Math.max(...ys)-Math.min(...ys)+255)),1.01,5);
+    }
+    const city=map.blocks.find(b=>b.id===id);
+    if (city && fit) {
+      const {width,height}=size();
+      view.x=city.x; view.y=city.y;
+      view.zoom=clamp(Math.min(width*.58,height*.72)/210/fit,1,8);
     }
     paint();
     const after=board.getBoundingClientRect();
@@ -127,27 +137,38 @@ function camera(ocean, board, view, enter) {
 }
 
 /** A settlement and its banner share an anchor on the landscape. */
-function settlement(h, b, map, navigate, focus) {
+function settlement(h, b, map, navigate, focus, path) {
   const sprite=h('canvas',{width:420,height:240,'aria-hidden':'true'});
   const pop=h('b'), name=h('strong'), phase=h('small'), state=h('span'), flag=h('i');
+  const badge=h('span',{class:'pf-rate'});
   const gain=h('span',{class:'pf-gain'}), fill=h('span',{class:'pf-fill'});
   const detail=h('span',{class:'pf-detail'}), info=h('span',{class:'pf-info'});
   const mill=h('span',{class:'pf-mill','aria-hidden':'true'},h('i'));
   const smoke=h('span',{class:'pf-smoke','aria-hidden':'true'});
   const button=h('button',{type:'button',class:'pf-city',on:{click:()=>navigate(b.id)}},
     sprite,mill,smoke,h('span',{class:'pf-pennant'}),
-    h('span',{class:'pf-arrivals','aria-hidden':'true'},h('i'),h('i'),h('i')),gain,
+    h('span',{class:'pf-arrivals','aria-hidden':'true'},h('i'),h('i'),h('i')),gain,badge,
     h('span',{class:'pf-label'}, name,h('span',{class:'pf-row'},phase,pop,state,flag),detail,
       h('span',{class:'pf-track'},fill)),info);
   const color=colors[b.color%colors.length];
   const block=h('div',{class:'pf-block',style:{'--delay':-(seed(b.id)%3000)+'ms','--width':21000/map.width+'%',left:100*b.x/map.width+'%',top:100*b.y/map.height+'%','--country':color}},
     b.banner?h('button',{type:'button',class:'pf-banner',text:b.country,on:{click:()=>focus(b.country)}}):null,button);
-  let last;
-  function update(city,row,week) {
+  let last, previous, painted;
+  function update(city,row,week,layer,started) {
+    const rate=layer && started ? measure(layer,row,city.target) : null;
+    const key=[layer,rate?.band,rate?.label,rate?.numerator,rate?.denominator].join();
+    if (previous!==key) {
+      previous=key;
+      const color=rate ? palette(layer)[rate.band] : unknown;
+      path.setAttribute('fill',color);
+      badge.style.setProperty('--heat',color);
+      badge.textContent=layer ? rate?.label ?? '–' : '';
+      badge.setAttribute('aria-label',layer ? layers[layer].unit+' '+(rate?.label ?? 'unknown') : '');
+    }
     const status=row?.status || (city.planned?'Planned':city.error?'Unreachable':'Loading…');
     const alert=row?.flags?.red?'!!':row?.flags?.amber?'!':'';
     const extra=row ? row.enrolled-week.enrolled : 0;
-    const signature=[status,alert,extra,row?.sites,row?.enrolled].join();
+    const signature=[status,alert,extra,row?.sites,row?.enrolled,key,city.error,city.phase,city.target,city.name].join();
     if (signature===last) return;
     last=signature;
     button.disabled=!row;
@@ -165,16 +186,22 @@ function settlement(h, b, map, navigate, focus) {
     fill.style.setProperty('width',share*100+'%');
     detail.textContent=city.planned ? [city.sites??'?', 'sites ·', city.target??'?', 'people ·', city.months??'?', 'mo'].join(' ') : city.error || '';
     info.textContent=[city.entry?.name || city.name,city.country,detail.textContent || status].join(' · ') +
-      (row?' · '+row.enrolled+' / '+(city.target??'?')+' enrolled · '+row.sites+' sites open · +'+extra+' in 7 days':'');
-    town(sprite.getContext('2d'),row || {enrolled:0,sites:0},city.target,color,b.id);
+      (row?' · '+row.enrolled+' / '+(city.target??'?')+' enrolled · '+row.sites+' sites open · +'+extra+' in 7 days':'') +
+      (layer?' · '+layers[layer].unit+' '+(rate?rate.label+' ('+rate.numerator+' / '+rate.denominator+')':'unknown'):'');
+    const art=[row?.enrolled,row?.sites,city.target].join();
+    if (art!==painted) {
+      town(sprite.getContext('2d'),row || {enrolled:0,sites:0},city.target,color,b.id);
+      painted=art;
+    }
   }
-  return { block,update };
+  return { block,update,path };
 }
 
 /** Mount the world map. The host supplies rows and owns the turn. */
 export function mount(el,cities,options={}) {
-  const {h}=createDom(el.ownerDocument), emitter=createEmitter();
+  const {h,svg}=createDom(el.ownerDocument), emitter=createEmitter();
   const view=options.view || {};
+  if (!Object.hasOwn(layers,view.layer)) view.layer='';
   const bar=h('div',{class:'pf-bar'});
   const totals=['Turn','Active','Enrolled','Sites open','Flags'].map(name=>{
     const count=h('b');
@@ -187,19 +214,50 @@ export function mount(el,cities,options={}) {
   const key=(label,title,click)=>h('button',{type:'button',title,'aria-label':title,on:{click}},label);
   const summary=h('span'), progress=h('span',{class:'pf-fill'});
   const program=h('div',{class:'pf-program'},summary,h('span',{class:'pf-track'},progress));
-  const nav=h('div',{class:'pf-nav'},key('World','Show whole world',()=>focus('')),scope,program,trend,
+  const layer=h('select',{class:'pf-layer','aria-label':'Map overlay',on:{change:()=>setLayer(layer.value)}},
+    h('option',{value:''},'Terrain'),Object.entries(layers).map(([value,l])=>h('option',{value},l.name)));
+  const nav=h('div',{class:'pf-nav'},key('World','Show whole world',()=>focus('')),scope,layer,program,trend,
     key('−','Zoom out',()=>lens.zoom(.75)),key('+','Zoom in',()=>lens.zoom(4/3)));
-  const legend=h('div',{class:'pf-legend'},Object.entries(marks).map(([name,icon])=>h('span',{},icon+' '+name)),
-    h('span',{class:'pf-amber'},'! Amber'),h('span',{class:'pf-red'},'!! Red'),note);
+  const statusKey=h('div',{class:'pf-legend'},Object.entries(marks).map(([name,icon])=>h('span',{},icon+' '+name)),
+    h('span',{class:'pf-amber'},'! Amber'),h('span',{class:'pf-red'},'!! Red'));
+  const scale=h('div',{class:'pf-legend pf-scale'});
+  const legend=h('div',{class:'pf-keys'},statusKey,scale,note);
   const root=h('div',{class:'pf-map'},bar,nav,ocean,legend);
+  if (options.reducedMotion) root.setAttribute('data-still','true');
   el.appendChild(root);
   const nodes=new Map();
   const lens=camera(ocean,board,view,id=>{
     if (!destroyed && cities.some(c=>c.id===id && c.series)) options.navigate?.(id);
   });
   let signature, destroyed=false, day=options.day??0;
+  function setLayer(id) {
+    if (destroyed || (id && !Object.hasOwn(layers,id))) return;
+    view.layer=layer.value=id;
+    root.setAttribute('data-layer',id);
+    statusKey.hidden=!!id;
+    scale.hidden=!id;
+    clear(scale);
+    if (id) {
+      const spec=layers[id], unit=spec.percent?'%':'';
+      scale.appendChild(h('b',{},spec.unit));
+      const swatch=(color,text)=>scale.appendChild(h('span',{},h('i',{style:{background:color}}),text));
+      spec.breaks.forEach((n,i)=>swatch(palette(id)[i],n+unit+'+'));
+      swatch(unknown,'Unknown');
+    }
+    setDay(day);
+  }
+  function locate(id,animate=true) {
+    const city=cities.find(c=>c.id===id);
+    if (destroyed || !city) return false;
+    view.located=id;
+    lens.focus(view.country===city.country ? city.country : '',animate && !options.reducedMotion,id);
+    scope.value=view.country;
+    setDay(day);
+    return true;
+  }
   function focus(country) {
-    lens.focus(country);
+    view.located=null;
+    lens.focus(country,!options.reducedMotion);
     scope.value=view.country;
     setDay(day);
   }
@@ -214,6 +272,9 @@ export function mount(el,cities,options={}) {
     const map=layout(list), ground=h('canvas',{class:'pf-terrain','aria-hidden':'true'});
     atlas(ground,map);
     board.appendChild(ground);
+    const overlay=svg('svg',{class:'pf-heat','aria-hidden':'true',viewBox:'0 0 '+map.width+' '+map.height});
+    board.appendChild(overlay);
+    const paths=districts(map);
     for (let i=0;i<2;i++) {
       const boat=h('span',{class:'pf-boat','aria-hidden':'true'},h('i'),h('b'));
       board.appendChild(boat);
@@ -221,7 +282,9 @@ export function mount(el,cities,options={}) {
     scope.appendChild(h('option',{value:''},'All areas'));
     for (const b of map.blocks) {
       if (b.banner) scope.appendChild(h('option',{value:b.country,text:b.country}));
-      const node=settlement(h,b,map,id=>{ if (!destroyed) options.navigate?.(id); },focus);
+      const path=svg('path',{d:paths.get(b.id)});
+      overlay.appendChild(path);
+      const node=settlement(h,b,map,id=>{ if (!destroyed) options.navigate?.(id); },focus,path);
       board.appendChild(node.block);
       nodes.set(b.id,node);
     }
@@ -238,7 +301,14 @@ export function mount(el,cities,options={}) {
       const d=turn-(options.clock?.offsets.get(city.id)??0);
       const row=city.series && snapshot(city.series,d);
       const week=city.series && snapshot(city.series,d-7);
+      const marked=view.located===city.id;
+      if (node.block.hasAttribute('data-found')!==marked) {
+        if (marked) node.block.setAttribute('data-found','');
+        else node.block.removeAttribute('data-found');
+      }
       if (node.block.hidden===show) node.block.hidden=!show;
+      if (node.path.getAttribute('visibility')!==(show?'visible':'hidden'))
+        node.path.setAttribute('visibility',show?'visible':'hidden');
       if (!show) continue;
       studies++;
       if (!row || !(city.target>0)) known=false;
@@ -251,7 +321,7 @@ export function mount(el,cities,options={}) {
         sites+=row.sites;
         if (row.flags) { reviewed=true; flags+=row.flags.red+row.flags.amber; }
       }
-      node.update(city,row,week);
+      node.update(city,row,week,view.layer,d>=0);
     }
     const values=loaded?[turn,active,enrolled,sites,reviewed?flags:'–']:[turn,'–','–','–','–'];
     values.forEach((n,i)=>{ if (totals[i].textContent!==String(n)) totals[i].textContent=n; });
@@ -261,12 +331,12 @@ export function mount(el,cities,options={}) {
     trend.textContent=loaded?'+'+gain+' enrolled · 7d':'';
   }
   refresh(cities,'');
-  setDay(day);
+  setLayer(view.layer);
   function anchor(id) {
     const node=nodes.get(id);
     return node && !node.block.hidden ? node.block.getBoundingClientRect() : null;
   }
-  return {root,anchor,setDay,refresh,follow(){},select(){},on:emitter.on,destroy(){
+  return {root,anchor,locate,setDay,setLayer,refresh,follow(){},select(){},on:emitter.on,destroy(){
     if (destroyed) return;
     destroyed=true;
     emitter.clear(); lens.destroy(); nodes.clear();
