@@ -1,6 +1,6 @@
 /* Sim Study: the clock, the city and the panels.
    Two engines give it a study: built.js plays one that study.builder built; sim.js makes one up.
-   One call to another site, for study.builder's list of ready-made studies and a study picked from it, made only when the Study menu opens.
+   One call to another site, for study.builder's list of ready-made studies and a study picked from it, when the Study menu or the portfolio opens.
    study.machine's views (views.js) take the city's place through `stage` below, and may fetch files from this page's own site. One thing is stored in the browser: that the About panel has been seen. */
 (function () {
   "use strict";
@@ -178,6 +178,30 @@
   // The study on the page, by its id in the list, and the cases written for it. A case names one study, so Training
   // and the cases beside a study in the list show only where there are some.
   const nowId = () => (mode === "arcade" ? MADE_UP.id : (S && S.cfg && S.cfg.listed) || PILOT);
+  // The host is the only place that reads the feed. Share in-flight requests with the Study menu.
+  let listing;
+  const builds = new Map();
+  function feedFile(path) {
+    const url = new URL(path, location.href);
+    if (url.origin !== location.origin && !url.href.startsWith(SB_BASE)) throw Error("Outside the studies feed");
+    return fetch(url, { credentials: "omit", redirect: "error" });
+  }
+  function listStudies() {
+    if (!navigator.onLine) return Promise.reject(Error("Offline"));
+    if (!listing) listing = window.StudyBuilder.listStudies(SB_BASE + "studies/index.json", { fetch: feedFile })
+      .catch(e => { listing = null; throw e; });
+    return listing;
+  }
+  function openListed(entry) {
+    if (!builds.has(entry.id)) builds.set(entry.id, window.StudyBuilder.openListed(entry, { fetch: feedFile })
+      .catch(e => { builds.delete(entry.id); throw e; }));
+    return builds.get(entry.id);
+  }
+  async function pilotStudy() {
+    if (!opened) opened = await window.SimStudy.openFile(window.SIM_STUDY_FILE);
+    return opened;
+  }
+
   const casesOn = (id) => (SCN ? SCN.list.filter((def) => def.study && def.study.id === id) : []);
   const trainHere = () => !!(SCN && SCN.course && casesOn(nowId()).length);
   // The menus that drop from the bar and the stage line (Study, Speed, View) are one element, #pickMenu, opened by one
@@ -233,6 +257,7 @@
   });
   // The list drops down from the Study button in the bar. The clock keeps its state while it is open.
   async function openChooser() {
+    if (timeline) return listMenu($("pick"), timeline.choices());
     const btn = $("pick"), menu = dropMenu(btn, 440, false);
     if (!menu) return;
     const host = document.createElement("div"); host.className = "pick-host"; menu.appendChild(host);
@@ -248,7 +273,7 @@
       group.append(fresh, auto); menu.appendChild(extra);
     }
     let listed = [];
-    try { listed = await window.StudyBuilder.listStudies(SB_BASE + "studies/index.json"); }
+    try { listed = await listStudies(); }
     catch (e) { note.textContent = "The rest of study.builder's studies need the network, and this page cannot reach it from here. These two work without it."; }
     if (menu.hidden || menuFrom !== btn) return;
     if (!listed.some((one) => one.id === PILOT)) listed = [COPIED].concat(listed);
@@ -262,7 +287,7 @@
       if (entry.id === PILOT && canBuild) { closeChooser(); return start("built"); }
       if (!entry.build) { note.textContent = entry.name + ": no data built yet, so there is nothing to play."; return; }
       note.textContent = "Fetching " + entry.name + "…";
-      try { const got = await SBL.openListed(entry); closeChooser(); closeViz(); start("built", null, got.study, entry.id, false, entry.name); }
+      try { const got = await openListed(entry); closeChooser(); closeViz(); start("built", null, got.study, entry.id, false, entry.name); }
       catch (e) { note.textContent = String(e && e.message ? e.message : e); }
     };
     host.setAttribute("role", "listbox"); host.setAttribute("aria-label", "Studies to play");
@@ -318,7 +343,7 @@
   function openSpeed() {
     listMenu($("speedBtn"), { width: 210, right: true, head: "Speed", label: "Speed", mark: "✓ Now",
       rows: SPEEDS.map(([k, name, line]) => ({ key: k, name, line, on: k === speed, data: { speed: String(k) } })),
-      pick: (k) => { speed = k; if (!held && S && !S.done) playing = true; closeViz(); render(); } });
+      pick: (k) => { speed = k; if (!held && S && !finished()) playing = true; closeViz(); render(); } });
   }
   // The View menu on the line over the stage. views.js tells the page which views there are and does the choosing
   // (`views` below); without it (a page opened from a folder on disk) the stage is the city and the menu says why.
@@ -328,7 +353,7 @@
     listMenu($("viewPick"), { width: 300, head: "Views", label: "Views", mark: "✓ Shown",
       rows: views.list.map((v) => ({ key: v.id, name: v.name, line: (v.id === "classic" && here ? "the default · " : "") + "#" + v.id + "-view", on: v.id === cur, data: { view: v.id } })),
       note: !views.choose ? "The views need this page served from a web site; opened from a folder, the stage shows Sim Study's own city." :
-        here ? "" : mode === "arcade" ? "The made-up trial: the stage shows Sim Study's own city. A view opens over the page, on an example study." : "The views cannot draw this study, so the stage shows Sim Study's own city.",
+        here ? "" : mode === "arcade" ? "The made-up trial: the stage shows Sim Study's own city. The six study views open on an example study. Portfolio map shows the feed." : "The views cannot draw this study, so the stage shows Sim Study's own city.",
       pick: (id) => { if (views.choose) views.choose(id); } });
   }
   // What the View button says: the view on the stage, or the city.
@@ -671,16 +696,24 @@
     dirty = false; if (!S) return;
     showBar();
     $("phase").textContent = cap(S.phase);
-    const pl = $("play"), say = S.done ? "Finished (use Restart)" : playing ? "Pause" : "Play";
-    pl.setAttribute("aria-label", say); pl.title = say; pl.querySelector("use").setAttribute("href", S.done ? "#i-stop" : playing ? "#i-pause" : "#i-play");
-    pl.disabled = S.done || held; pl.classList.toggle("on", playing && !S.done);
-    $("stepBtn").disabled = S.done || held;
+    const done = finished();
+    const pl = $("play"), say = done ? "Finished (use Restart)" : playing ? "Pause" : "Play";
+    pl.setAttribute("aria-label", say); pl.title = say; pl.querySelector("use").setAttribute("href", done ? "#i-stop" : playing ? "#i-pause" : "#i-play");
+    pl.disabled = done || held; pl.classList.toggle("on", playing && !done);
+    $("stepBtn").disabled = done || held;
     const fixed = clockFixed();
-    $("back").disabled = fixed || S.day <= 0; $("restart").disabled = fixed || S.day < 0;
+    $("back").disabled = fixed || deckDay() <= 0; $("restart").disabled = fixed || deckDay() < 0;
     const sp = $("speedBtn"); sp.disabled = held; sp.setAttribute("aria-label", "Speed: " + speedName()); sp.title = "Speed: " + speedName();
     // The study's name: its id, then its name on study.builder's list (or its title, for the copied pilot study).
     const long = built() ? S.cfg.listedName || S.cfg.title : "made-up trial", name = S.cfg.id + (long && long !== S.cfg.id ? ": " + long : "");
-    $("pickName").textContent = name; $("pick").setAttribute("aria-label", "Study: " + name); $("pick").title = name + " · choose another study, or the made-up trial";
+    const map = timeline && !timeline.city;
+    $("pickLabel").textContent = timeline ? (map ? "MAP" : "CITY") : "STUDY";
+    $("pickName").textContent = map ? "Find study" : name;
+    $("pick").setAttribute("aria-label", map ? "Find study on map" : (timeline ? "Switch city: " : "Study: ") + name);
+    $("pick").title = map ? "Highlight a study on the map" : timeline ? "Switch city at the same turn" : name + " · choose another study, or the made-up trial";
+    $("panelStudy").hidden = !timeline;
+    $("panelStudy").textContent = !timeline ? "" : built() ? S.cfg.id + " · " +
+      (S.day < 0 ? "Not started" : "Study day " + S.day) : "Made-up trial · outside the portfolio";
     if (!stage.on) $("stageCap").textContent = caption();
     TABS.forEach(([k, , b]) => { const el = $("tab-" + k); if (el) el.classList.toggle("lit", campusOn(b)); });
     const tt = $("tab-train"); if (tt) { tt.hidden = !trainHere(); if (tt.hidden && tab === "train") tab = "over"; }
@@ -702,7 +735,33 @@
   }
 
   // ---------- the clock ----------
+  // The tape deck owns the portfolio turn. Only the selected engine needs to step for the panels.
+  let timeline = null;
+  const deckDay = () => timeline ? timeline.turn : S.day;
+  const finished = () => timeline ? timeline.ready && timeline.turn >= timeline.end : S.done;
+  function align() {
+    if (!timeline || !built()) return;
+    const offset = timeline.offsets.get(nowId());
+    if (offset == null) return;
+    const local = Math.max(-1, timeline.turn - offset);
+    if (S.day > local) { S = fresh(); newsN = -1; vans = []; }
+    while (S.day < local && !S.done) S.step();
+  }
+  function setTimeline(value) {
+    timeline = value;
+    align();
+    if (finished()) playing = false;
+    render();
+  }
   function tick() {
+    if (timeline) {
+      if (finished()) return;
+      timeline.turn++;
+      align();
+      if (finished()) playing = false;
+      dirty = true;
+      return;
+    }
     const cut = S.step(); if (!cut) return;
     const now = performance.now();
     if (!still) {
@@ -714,12 +773,14 @@
   }
   function frame(t) {
     const dt = Math.min(100, t - lastT); lastT = t;
-    if (S && playing && !S.done) { acc += (dt / 1000) * speed; let n = 0; while (acc >= 1 && n < 4) { acc -= 1; tick(); n++; } if (acc > 3) acc = 0; }
+    if (S && playing && !finished()) { acc += (dt / 1000) * speed; let n = 0; while (acc >= 1 && n < 4) { acc -= 1; tick(); n++; } if (acc > 3) acc = 0; }
     if (stage.on && stage.frame) stage.frame(t); else draw(t);
     if (dirty && t - lastRender > 220) { lastRender = t; render(); }
     requestAnimationFrame(frame);
   }
-  async function start(m, seed, picked, listedId, forScenario, listedName) {
+  async function start(m, seed, picked, listedId, forScenario, listedName, fromMap = false) {
+    const resume = playing, previous = S;
+    if (!fromMap) timeline = null;
     if (!forScenario && SCN && SCN.on) SCN.end();
     playing = false; closeViz(); let made = null, problem = null, make = null;
     // `make` makes the study afresh, at its day 0, exactly as it is made here: Back and Restart replay it from there.
@@ -727,7 +788,7 @@
       make = () => { const x = window.SimStudy.fromBuilt(picked, {}); if (!x.sites.length) throw new Error("the study has no sites"); x.cfg.listed = listedId || null; x.cfg.listedName = listedName || null; x.news.push({ day: 0, kind: "info", text: "Opened " + x.cfg.id + " from study.builder's portfolio. Every row is synthetic." }); return x; };
     } else if (m === "built" && canBuild) {
       try {
-        if (!opened) { $("phase").textContent = "Opening the study…"; opened = await window.SimStudy.openFile(window.SIM_STUDY_FILE); }
+        if (!opened) { $("phase").textContent = "Opening the study…"; await pilotStudy(); }
         make = () => { const x = window.SimStudy.fromBuilt(opened, window.SIM_STUDY_FILE);
           x.news.push({ day: 0, kind: "info", text: "Opened " + x.cfg.id + " (" + (x.cfg.protocol || x.cfg.title) + "), built by study.builder " + window.StudyBuilder.version + " with gsm.datasim " + (x.packages["gsm.datasim"] || "") + ". Every row is synthetic." }); return x; };
       } catch (e) { problem = String(e); }
@@ -743,8 +804,10 @@
       made = make();
     }
     remake = make; acts = []; spare = null; aim = null;
-    S = made; layout(S.sites.length); sel = null; vans = []; acc = 0; newsN = -1; tab = "over"; dirty = true; render();
-    if (stage.study) stage.study();
+    S = made; layout(S.sites.length); sel = null; vans = []; acc = 0; newsN = -1; tab = "over"; dirty = true;
+    if (fromMap) { align(); playing = resume && !finished(); }
+    render();
+    if (!fromMap && stage.study) stage.study(!!previous);
   }
   // Back one day and Restart. Both engines are deterministic: a built study replays its own dated rows, and the made-up
   // trial draws every number from its seed. So the study is made afresh and stepped, out of sight, to the day wanted,
@@ -770,6 +833,16 @@
   // `live`: a seek while the day bar's handle is dragged; an open chart stays until the drag ends (settle below).
   function rewind(to, live) {
     if (!S || clockFixed()) return false;
+    if (timeline) {
+      const before = performance.now();
+      timeline.turn = Math.max(0, Math.min(to, timeline.turn));
+      playing = false; acc = 0;
+      align();
+      lastRewind = { to: timeline.turn, ms: performance.now() - before };
+      if (!live) closeViz();
+      render();
+      return true;
+    }
     to = Math.max(-1, Math.min(to, S.day));
     const t0 = performance.now(), next = replay(fresh(), to);
     acts = acts.filter((a) => a.day <= to);
@@ -792,6 +865,7 @@
   let endMemo = { make: null, acts: null, n: -1, day: 0 };
   function endDay() {
     if (!S) return 0;
+    if (timeline) return Math.max(timeline.turn, timeline.end);
     let N = S.day;
     if (built()) N = S.end || S.day;
     else if (remake) {
@@ -803,49 +877,54 @@
     }
     return Math.max(0, S.day, N);
   }
-  const sayDay = (d, N) => "Day " + d + " of " + N + ", " + cap(S.phase);
+  const barPhase = () => timeline ? "Portfolio" : cap(S.phase);
+  const barDate = d => timeline ? (timeline.start == null ? "Loading dates" :
+    new Date(timeline.start + d * 864e5).toISOString().slice(0, 10)) : date(d);
+  const sayDay = (d, N) => "Day " + d + " of " + N + ", " + barPhase();
   // Draws the bar, its words, its tooltip and its slider state, for `aim` while one is pending, else for the clock's day.
   // While a day is aimed at and the clock is not there yet, the phase is left out: the clock's phase is still the old day's.
   function showBar() {
     if (!S) return;
-    const N = endDay(), d = aim !== null ? aim : Math.max(0, S.day), u = N ? Math.min(1, d / N) : 0, tr = $("rdTrack"), off = clockFixed();
-    const ph = aim !== null && aim !== Math.max(0, S.day) ? "" : cap(S.phase);
-    $("readout").classList.toggle("mu", !built());
+    const N = endDay(), d = aim !== null ? aim : Math.max(0, deckDay()), u = N ? Math.min(1, d / N) : 0, tr = $("rdTrack"), off = clockFixed();
+    const ph = aim !== null && aim !== Math.max(0, deckDay()) ? "" : barPhase();
+    $("readout").classList.toggle("mu", !timeline && !built());
+    tr.setAttribute("aria-label", timeline ? "Day of the portfolio" : "Day of the study");
     $("rdDay").textContent = "Day " + d + " of " + N; $("rdSep").textContent = ph ? " · " : ""; $("rdPhase").textContent = ph;
     $("rdFill").style.width = "calc((100% - 4px) * " + u.toFixed(5) + " + 2px)";
     $("rdGrip").style.left = "calc((100% - 4px) * " + u.toFixed(5) + ")";
     // The date left the readout's words; the tooltip keeps it, with the week and the phase.
-    $("readout").title = date(d) + " · day " + d + " of " + N + " · week " + (Math.floor(d / 7) + 1) + (ph ? " · " + ph : "") + (off ? "" : " · drag the bar, or use the arrow keys, to go to another day");
+    $("readout").title = barDate(d) + " · day " + d + " of " + N + " · week " + (Math.floor(d / 7) + 1) + (ph ? " · " + ph : "") + (off ? "" : " · drag the bar, or use the arrow keys, to go to another day");
     tr.setAttribute("aria-valuemax", String(N)); tr.setAttribute("aria-valuenow", String(d)); tr.setAttribute("aria-valuetext", ph ? sayDay(d, N) : "Day " + d + " of " + N);
     tr.setAttribute("aria-disabled", String(off)); tr.tabIndex = off ? -1 : 0; tr.classList.toggle("off", off);
   }
   // Moves the clock to day `to`, paused. Back in time, the study is made afresh and replayed (rewind); forward, the
   // study on the page is stepped on, out of sight and without the vans. Either way what is shown is exactly what
-  // playing or stepping to that day gives. The day the bar shows for the clock is Math.max(0, S.day): asked for that
+  // playing or stepping to that day gives. The day the bar shows for the clock is Math.max(0, deckDay()): asked for that
   // day (or less, from day -1), nothing moves. `live`: a seek during a drag, which leaves the tab and any open chart to
   // the seek that settles it (land, below).
   function seek(to, live) {
     if (!S || clockFixed()) return false;
     to = Math.max(0, Math.min(Math.round(to), endDay()));
-    const from = S.day, t0 = performance.now();
+    const from = deckDay(), t0 = performance.now();
     if (to === Math.max(0, from)) { playing = false; render(); return true; }
     if (to < from) { if (!rewind(to, live)) return false; cost.back = performance.now() - t0; }
     else {
-      for (let n = 0; S.day < to && !S.done && n < 100000; n++) S.step();
+      if (timeline) { timeline.turn = to; align(); }
+      else for (let n = 0; S.day < to && !S.done && n < 100000; n++) S.step();
       vans = []; acc = 0; playing = false; newsN = -1; dirty = true;
       render();
       cost.fwd = performance.now() - t0;
     }
-    lastSeek = { from: Math.max(0, from), to: Math.max(0, S.day), ms: performance.now() - t0, back: to < from };
+    lastSeek = { from: Math.max(0, from), to: Math.max(0, deckDay()), ms: performance.now() - t0, back: to < from };
     return true;
   }
   // The end of a move of the clock that began on day `from` (a key, a click, or a drag from its press to its release):
   // if the day changed, an open chart closes, as Back closes it, and on the study's last day the results tab opens, as
   // tick() opens it there.
   function land(from) {
-    if (!S || S.day === from) return;
+    if (!S || deckDay() === from) return;
     closeViz();
-    if (S.done) tab = "csr";
+    if (!timeline && S.done) tab = "csr";
     render();
   }
   // Asks for day `to`: the bar shows it at once, and the clock follows on the next frame. While the handle is dragged
@@ -855,13 +934,13 @@
     playing = false;
     aim = Math.max(0, Math.min(Math.round(to), endDay()));
     showBar();
-    if (drag && (aim < S.day ? cost.back : cost.fwd) > 50) return;
+    if (drag && (aim < deckDay() ? cost.back : cost.fwd) > 50) return;
     if (!aimRaf) aimRaf = requestAnimationFrame(() => {
       aimRaf = 0;
       if (aim === null) return;
       if (!drag) { settle(false); return; }
       // A live seek under a dragged handle: the clock follows, and the tab and charts wait for the release.
-      if ((aim < S.day ? cost.back : cost.fwd) > 50) return;
+      if ((aim < deckDay() ? cost.back : cost.fwd) > 50) return;
       const to = aim; aim = null;
       if (!seek(to, true)) showBar();
     });
@@ -872,10 +951,10 @@
     if (aimRaf) { cancelAnimationFrame(aimRaf); aimRaf = 0; }
     const to = aim; aim = null;
     if (!S) return;
-    if (from === undefined) from = S.day;
+    if (from === undefined) from = deckDay();
     if (to !== null && !seek(to)) showBar();
     land(from);
-    if (tell) { const say = $("rdSay"); say.textContent = ""; say.textContent = sayDay(Math.max(0, S.day), endDay()); }
+    if (tell) { const say = $("rdSay"); say.textContent = ""; say.textContent = sayDay(Math.max(0, deckDay()), endDay()); }
   }
   {
     const tr = $("rdTrack");
@@ -887,7 +966,7 @@
       if (e.button !== 0 || !S || clockFixed()) return;
       // The press itself gives the bar focus (it is in the tab order), so the keys work next; the ring shows for the keyboard only.
       const g = $("rdGrip").getBoundingClientRect(), mid = g.left + g.width / 2;
-      drag = { id: e.pointerId, off: Math.abs(e.clientX - mid) <= 9 ? e.clientX - mid : 0, rect: tr.getBoundingClientRect(), from: S.day };
+      drag = { id: e.pointerId, off: Math.abs(e.clientX - mid) <= 9 ? e.clientX - mid : 0, rect: tr.getBoundingClientRect(), from: deckDay() };
       try { tr.setPointerCapture(e.pointerId); } catch (err) { /* the pointer is gone already */ }
       tr.classList.add("drag");
       aimAt(dayAt(e.clientX - drag.off, drag.rect));
@@ -900,7 +979,7 @@
     const STEP = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -7, PageUp: 7 };
     tr.addEventListener("keydown", (e) => {
       if (!S || e.altKey || e.ctrlKey || e.metaKey) return;
-      const base = aim !== null ? aim : Math.max(0, S.day);
+      const base = aim !== null ? aim : Math.max(0, deckDay());
       const to = e.key === "Home" ? 0 : e.key === "End" ? endDay() : e.key in STEP ? base + STEP[e.key] : null;
       if (to === null) return;
       e.preventDefault();
@@ -921,7 +1000,7 @@
   $("pick").addEventListener("click", openChooser);
   $("info").addEventListener("click", openAbout);
   $("stepBtn").addEventListener("click", () => { if (held) return; playing = false; tick(); render(); });
-  $("back").addEventListener("click", () => { if (S) rewind(S.day - 1); });
+  $("back").addEventListener("click", () => { if (S) rewind(deckDay() - 1); });
   $("restart").addEventListener("click", () => rewind(-1));
   $("vizClose").addEventListener("click", closeViz);
   $("panel").addEventListener("click", (e) => {
@@ -955,10 +1034,13 @@
     requestAnimationFrame(frame);
     if (wanted && SCN && SCN.list.some((x) => x.id === wanted)) SCN.start(wanted);
     else if (/#training\b/.test(location.hash) && SCN && SCN.course) openCourse();
-    else if (firstVisit() && !/about=off/.test(location.hash) && !/^#[a-z][a-z-]*-view$/.test(location.hash)) openAbout();
+    else if (firstVisit() && !/about=off/.test(location.hash) && !/^#[a-z][a-z-]*-view$/.test(location.hash) && !location.hash.startsWith("#portfolio-view/")) openAbout();
   });
   window.__sim = { get S() { return S; }, tick, render, openViz, openChooser, openAbout, openCourse, openStudyView, start, set tab(v) { tab = v; }, get sel() { return sel; }, set sel(v) { sel = v; },
-    back: () => rewind(S.day - 1), restart: () => rewind(-1), get lastRewind() { return lastRewind; }, seek: (to) => { const from = S.day, ok = seek(to); land(from); return ok; }, get end() { return endDay(); }, get lastSeek() { return lastSeek; }, get aim() { return aim; }, get speed() { return speed; }, caption, views, viewLabel,
+    back: () => rewind(deckDay() - 1), restart: () => rewind(-1), get lastRewind() { return lastRewind; }, seek: (to) => { const from = deckDay(), ok = seek(to); land(from); return ok; }, get end() { return endDay(); }, get lastSeek() { return lastSeek; }, get aim() { return aim; }, get speed() { return speed; }, caption, views, viewLabel,
     send: (i) => { const ok = S.dispatch(i, "You"); if (ok) acts.push({ day: S.day, kind: "monitor", site: i }); render(); return ok; }, setAuto,
+    portfolio: { pilot: COPIED, listStudies, openListed, pilotStudy, setTimeline, nowId,
+      enter: (city) => city.id === PILOT ? start("built", null, null, null, false, null, true)
+        : start("built", null, city.raw, city.id, false, city.entry.name, true) },
     stage, pickSite: (id) => { const i = S ? S.sites.findIndex((s) => s.id === id) : -1; if (i >= 0) pickSite(i); return i >= 0; }, openDept };
 })();

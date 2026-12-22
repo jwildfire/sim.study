@@ -1,3 +1,22 @@
+# sim.study v0.10.0
+
+**Portfolio map** puts the studies on one clock. Choose it in View or open `#portfolio-view`.
+Press Play to watch the cities grow. A country groups studies in one therapeutic area.
+Drag the day bar to move every study together. The turn bar counts active studies, people enrolled, sites open and sites flagged.
+
+Choose a country to see its totals. Watch houses, fields and towers fill in. The green
+numbers show enrollment over the last week. Zoom into a town for a new city drawing built
+on Classic’s layout. Pick a site for Monitoring or a department for its tab. Zoom out or
+press Back to return to the same place and turn. A link can go straight to one city.
+
+Choose Enrollment, Monitoring, Safety or Deviations to shade the map. Gray means unknown.
+Find study highlights a settlement and shows a playable study in the side panel. In a city
+the same menu switches studies without changing the turn.
+
+The portfolio map and illustrated city come from study.machine 0.3.0.
+The copied pilot works offline. Plans have no rows to play. A file that cannot open gets
+a message in its own city. All the data are synthetic.
+
 # sim.study v0.9.0
 
 **See it move:** [Sim Study](https://jwildfire.github.io/sim.study/): grab the right edge of the green readout and drag.
