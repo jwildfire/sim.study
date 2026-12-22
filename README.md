@@ -12,7 +12,7 @@ the analysis comes out. It is drawn as a small city, with the sites around a spo
 
 *Orange shows you round: 44 seconds from the first site opening to the results by arm. The stickers of Orange the cat are from Jeremy Wildfire's [R/Pharma 2026 keynote](https://jwildfire.github.io/keynote/). The clip is recorded from the page itself by [`docs/demo/record.mjs`](docs/demo/record.mjs); only the cursor, the orange rings and the captions are drawn over it.*
 
-Status: v0.9.0, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
+Status: v0.10.0, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
 submission.
 
 ## What it does
@@ -101,6 +101,46 @@ The Adverse Event Explorer counts its participants from the rows it is given. Th
 only events, so the page hands the chart one empty row for each enrolled participant with no event, which is the
 chart's own way of being told. Its percentages are then of everyone enrolled, on the Safety tab too.
 
+## Portfolio map
+
+Choose **Portfolio map** in View, or open [the map](https://jwildfire.github.io/sim.study/#portfolio-view). Press Play. Each turn is one
+calendar day. Turn zero is the first site opening in the earliest loaded study. Each study starts on
+its own date. Drag the day bar to move all studies at once, including in a city. The calendar and totals settle as the files arrive.
+
+- Each country is a therapeutic area from the list. The copied Alzheimer's pilot goes in Neurology/CNS.
+  A missing area goes in Unassigned. The map is drawn from the list and has no geographic meaning.
+- Each city is a study. Its population counts everyone enrolled so far, including people who left.
+  Cottages fill in as enrollment grows. At 25%, 50% and 90% of plan the town gains landmarks.
+  The first twelve sites add fields. Green numbers show new enrollments over the last seven days.
+- Pick a country banner or choose an area to see its studies and totals. The bar shows progress
+  against plan when all the targets are known. **World** fits the whole map again.
+- Use **Find study** in the top bar to highlight a city without changing the turn. A playable
+  study also takes over the side panel. The panel names the study and its local day. Inside a
+  city the menu switches cities. Back returns to the map. Choose another View for the regular Study menu.
+- The menu beside the area starts on **Terrain**. Choose **Enrollment** for the percent of plan,
+  or **Monitoring** for the percent of reviewed sites flagged amber or red at the latest review.
+  **Safety** counts adverse events and **Deviations** counts protocol deviations, each per 100
+  enrolled so far. Events can repeat, so these counts can exceed 100. Each legend shows the lower
+  end of each color band. The scales stay fixed as you play. Gray and a dash mean unknown.
+  These summaries do not adjust for follow-up or indicate clinical thresholds.
+- Drag to pan. Use the wheel, pinch or the zoom buttons for a closer look. Keep zooming in over a
+  playable town to enter it. Zoom out over the city to return. Motion follows the device preference.
+- Active studies have started and have yet to finish analysis. The other totals include finished studies.
+  Flags count sites once each, at their worst color in the latest available review. A dash means no review
+  data yet. Totals leave out plans and unreachable studies.
+- Enrollment closes after the last enrollment in the file. Lock and analysis use the page's simulation
+  schedule. Lock is at least seven days after the last snapshot. Results follow nine days later.
+- Pick a city to see its sites around a walled campus, built on Classic’s layout. The queue shows the next site, review, lock and
+  results. Pick a site for Monitoring or a department for its tab. The Sites menu includes sites
+  beyond the 46 places in the drawing. Back, Escape or **Back to the map** keeps the turn and map position.
+  A city has its own link, for example `#portfolio-view/preset%3Acdisc-pilot-protocol`.
+- On a phone, use **Stats & queue** for the city ledger. Full screen gives the map more room. The first visit loads the built studies two at a time.
+  Large files take time and memory. They stay in memory until the page closes or reloads.
+  Offline, the copied pilot plays alone. The made-up trial stays out of the portfolio.
+
+There is no program hierarchy, shared budget or competition for sites. A decision in one study
+doesn't change another.
+
 ## Views from study.machine
 
 [study.machine](https://github.com/jwildfire/study.machine) draws one study six ways. The View menu, at the left of the line over the stage,
@@ -142,7 +182,7 @@ switches the left stage between its views, Classic city first and the default, a
   and `views-stage.js` (the stage) link a view's stylesheets, hand it a study and move its clock. They draw nothing of
   a view themselves. `ui.js` stays a classic script and meets them through one small object, `window.__sim.stage`.
 - **Requests, all to this page's own site.** Every page load also loads `views.js`, `views-stage.js` and the
-  study.machine modules they import (37 files, about 750 KB before compression), whether or not a view is chosen. A
+  study.machine modules they import, whether or not a view is chosen. A
   view's stylesheets come the first time it is shown; `vendor/sim.data/prebuilt.json` (5.8 MB) only the first time the
   made-up trial's panel opens. Nothing goes to any other site, nothing is stored.
 - **Sizes.** The views are laid out for a 960 by 600 stage and drawn dark, whatever the page's color scheme. The
@@ -165,7 +205,7 @@ switches the left stage between its views, Classic city first and the default, a
 | Can you change it? | No. It was simulated ahead of time | Yes. Three sites have a hidden problem; send a monitor to find and fix it |
 
 - The pilot study is copied into the page and needs no network. The other ready-made studies are fetched
-  from study.builder's site when picked. Nothing is built here: to make a study of your own, use
+  from study.builder's site when picked or when the portfolio opens. Nothing is built here: to make a study of your own, use
   study.builder, and see the end of this page.
 - A study built with every monthly snapshot gets a risk review a month; one that kept only its last
   snapshot gets one, at the end.
@@ -179,7 +219,8 @@ Sim Study is a thin layer. The work is done by the projects below.
 
 | Block | What it does here | Whose |
 |---|---|---|
-| [study.machine](https://github.com/jwildfire/study.machine) 0.2.1 | The six views, each mounted by its public entry point (`mountView`); its study.builder adapter, which reads the study on the page; and its adapter for sim.data's file | Jeremy Wildfire |
+| Programs and portfolios | Several studies on one calendar, grouped by therapeutic area | Sim Study |
+| [study.machine](https://github.com/jwildfire/study.machine) 0.3.0 | The portfolio atlas and city, the six views, each mounted by its public entry point (`mountView`); its study.builder adapter, which reads the study on the page; and its adapter for sim.data's file | Jeremy Wildfire |
 | [sim.data](https://github.com/jwildfire/sim.data) 0.2.0 | The example study the views draw for the made-up trial: its built file, copied unchanged | Jeremy Wildfire |
 | [study.builder](https://github.com/jwildfire/study.builder) 0.6.1 | Builds the study in layers (raw, mapped, ADaM, analysis, reporting) with a snapshot for every month. Sim Study reads its studies feed, mounts its study view, reads its overview, and asks a study for itself as it stood on any date | Jeremy Wildfire |
 | [safety.viz](https://github.com/jwildfire/safety.viz) 1.14.0 | The safety charts: Adverse Event Explorer, Adverse Event Timelines, Hepatic Safety Explorer, Results Over Time, Safety Histogram | Jeremy Wildfire; an update of the [safetyGraphics](https://github.com/SafetyGraphics/safetyGraphics) renderers |
@@ -201,7 +242,6 @@ Sim Study is a thin layer. The work is done by the projects below.
 | [pharmaverse](https://pharmaverse.org) | Submission-grade ADaM, and tables, listings and figures from analysis results data |
 | [open.csr](https://github.com/jwildfire/open.csr) | The clinical study report at the end |
 | Stepping the simulator | Running gsm.datasim a day or a week at a time, so the study can react to what the player does |
-| Programs and portfolios | Several studies on one clock |
 
 ## What is real and what is not
 
@@ -222,8 +262,8 @@ Sim Study is a thin layer. The work is done by the projects below.
 ## Run it yourself
 
 Download the files and open `index.html`. There is no build step and no server: the libraries and
-the pilot study file are copied into the repository. The one network call is for the list of other
-ready-made studies, and for a study picked from it; without the network the pilot and the made-up
+the pilot study file are copied into the repository. The page asks study.builder for the list of studies
+and for the files the Study menu or portfolio opens. Without the network the pilot and the made-up
 trial still play. The study.machine views need the page served over http(s), from this folder's
 own files: `python3 -m http.server` or any static server will do.
 
@@ -232,6 +272,8 @@ own files: `python3 -m http.server` or any static server will do.
 | `index.html` | The page and its styles |
 | `ui.js` | The clock, the city and the five panels |
 | `views.js` | study.machine's views: what the View menu chooses, the `#<id>-view` address, and the made-up trial's panel with its clock and its one fetch of sim.data's study |
+| `portfolio-host.js`, `portfolio-feed.js` | The roster, daily measures, calendar navigation and study selection |
+| `vendor/study.machine/portfolio/` | The shared calendar, atlas, heat layers and illustrated city built on Classic |
 | `views-stage.js` | A view in the city's place, for a study.builder study, on the page's clock |
 | `built.js` | Plays a study that study.builder built |
 | `sim.js` | The made-up trial |
@@ -278,6 +320,11 @@ read, write and run, its source rules, its local server, and the files it prepar
 
 ## Checks
 
+`node --test test/portfolio.mjs` checks the map layout, feed, offsets, status and growth.
+The offline browser run includes `test/portfolio-browser.mjs`. You can also run it alone with the same Playwright and Chromium settings below.
+It checks the offline map, day bar, overlays, study finder, country zoom, city links, gestures, site and department picks, reduced motion, plans and missing files with local fixtures.
+The [framework guide](vendor/study.machine/portfolio/README.md) describes the records and the host API.
+
 `test/browser.mjs` opens the page in a real browser, plays the pilot study to its fourth monthly review and
 checks that the Hepatic Safety Explorer shows every participant. Then it plays each scenario through from its
 address, with the right answers and one wrong one, doing on the chart what a step waits for. Then it opens every
@@ -307,7 +354,7 @@ GitHub runs it twice on every pull request and on every push to dev and main. "B
 run `node test/vendor.mjs` first.
 
 `test/vendor.mjs` needs nothing but Node. It checks every file listed in `vendor/SOURCE.json` against its size and
-sha256, that `vendor/study.machine/` and `vendor/sim.data/` hold exactly the files listed, and that the views and both
+sha256, that `vendor/study.machine/` and `vendor/sim.data/` hold exactly the files listed, and that the portfolio, views and both
 adapters the page imports are among them:
 
 ```
