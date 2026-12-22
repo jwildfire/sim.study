@@ -1,14 +1,14 @@
 {
- "about": "Copies of other projects' files, byte for byte, so the page runs with no network. study.builder, safety.viz and gsm.viz checked 30 November 2026; study.machine and sim.data added 20 December 2026; study.machine moved to 0.2.0, with its study.builder adapter, the same day. test/vendor.mjs checks every listed file against its size and sha256.",
+ "about": "Copies of other projects' files, byte for byte, so the page runs with no network. study.builder, safety.viz and gsm.viz checked 30 November 2026; study.machine and sim.data added 20 December 2026; study.machine moved to 0.2.0, with its study.builder adapter, the same day; study.builder moved to 0.9.0 on 21 December 2026, the same bytes as dist/study.builder.js at its v0.9.0 tag. test/vendor.mjs checks every listed file against its size and sha256.",
  "files": [
   {
    "file": "vendor/study.builder/study.builder.js",
    "from": "https://jwildfire.github.io/study.builder/study.builder.js",
    "project": "jwildfire/study.builder",
-   "version": "0.6.1 (tag v0.6.1, commit 003fad97fc)",
+   "version": "0.9.0 (tag v0.9.0, commit b86d6c45de)",
    "license": "Apache-2.0",
-   "bytes": 175027,
-   "sha256": "df7b42db56e0385a75e0e2e6d0f87e4784bd850b6ea2f539269140f3635f5d00"
+   "bytes": 205485,
+   "sha256": "bef830745975580d4c6e5eec16834339d79ef6d0473f317fe866836333a17187"
   },
   {
    "file": "data/cdisc-pilot-protocol.study.json.gz",
