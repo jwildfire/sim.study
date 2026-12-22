@@ -391,6 +391,10 @@
     if (!$("pickMenu").hidden) { closeMenu(true); return; }
     // An open chart, About or study view closes, unless a guided case holds it (its Close key is hidden then) or the
     // view inside used the key already.
+    // A search box inside it with words in it (study.builder's "Find a table", the AE explorer's search) is cleared by
+    // the browser first; the next Escape closes.
+    const t = e.target;
+    if (!$("viz").hidden && t && t.tagName === "INPUT" && t.type === "search" && t.value && $("viz").contains(t)) return;
     if (!$("viz").hidden) { if (!e.defaultPrevented && !document.body.classList.contains("scen")) { e.preventDefault(); closeViz(true); } return; }
     // Then full screen ends, unless the made-up trial's views panel (views.js) is up: Escape is its own there.
     if (document.body.classList.contains("full") && !document.querySelector(".smv") && $("viz").hidden && !e.defaultPrevented) setFull(false);

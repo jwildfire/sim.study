@@ -112,7 +112,7 @@
       item("snaps", "Weekly operational snapshots", "running"),
       item("reviews", "Monthly risk reviews: gsm's site metrics, run by workr", "running"),
       item("lock", "Database lock", "pending"),
-      miss("sdtm", "SDTM datasets and define.xml", "study.builder has no SDTM layer yet"),
+      miss("sdtm", "SDTM datasets and define.xml", "Sim Study reads no SDTM layer yet, and there is no define.xml"),
       item("adam", "ADaM datasets, light form: " + adam, "pending"),
       item("analysis", "Analysis results: adverse events by arm" + (has("analysis", "EfficacySummary") ? ", efficacy by arm" : ""), "pending"),
       miss("tlf", "Tables, listings and figures", "planned through pharmaverse and open.csr"),

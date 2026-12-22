@@ -1180,17 +1180,23 @@ try {
       };
       const railNow = (p) => p.evaluate(async () => {
         const body = document.getElementById('vizBody'), r = document.querySelector('#vizBody .sv .sv-rail'); if (!r) return null;
-        if (getComputedStyle(r).display === 'none') return { inside: !!document.querySelector('#vizBody .sv select'), look: 'none', height: 0, maxHeight: 'none (a drop-down of tables instead)' };
+        if (getComputedStyle(r).display === 'none') return { inside: !!document.querySelector('#vizBody .sv select'), reach: true, last: 'none', look: 'none', height: 0, maxHeight: 'none (a drop-down of tables instead)' };
         body.scrollTop = body.scrollHeight; await new Promise((k) => requestAnimationFrame(() => requestAnimationFrame(k)));
         const a = r.getBoundingClientRect(), vb = body.getBoundingClientRect(), viz = document.getElementById('viz').getBoundingClientRect(), s = getComputedStyle(r);
         const out = { inside: a.left >= viz.left - 1 && a.right <= viz.right + 1 && (s.position !== 'sticky' || (a.top >= vb.top - 1 && a.bottom <= vb.bottom + 1)),
           look: ['position', 'align-self', 'background-color', 'border-top-width', 'border-top-style', 'border-radius', 'box-shadow', 'max-height', 'flex-basis', 'padding-top', 'font-size'].map((k) => k + ':' + s.getPropertyValue(k)).join('; '),
           height: Math.round(a.height), maxHeight: s.maxHeight };
-        body.scrollTop = 0; return out;
+        // Its last entry can be reached: the rail scrolled to its own end shows it whole, inside the overlay's view.
+        r.scrollTop = r.scrollHeight; await new Promise((k) => requestAnimationFrame(() => requestAnimationFrame(k)));
+        const drawnHere = (n) => { const q = n.getBoundingClientRect(), shut = n.parentElement && n.parentElement.closest('details:not([open])'), sum = shut && shut.querySelector(':scope > summary'); return q.width > 0 && q.height > 0 && (!shut || (sum && sum.contains(n))); };
+        const items = [...r.querySelectorAll('button, a, input, summary')].filter(drawnHere), last = items[items.length - 1];
+        if (last) { const q = last.getBoundingClientRect(), a2 = r.getBoundingClientRect(); out.reach = q.top >= Math.max(a2.top, vb.top) - 1 && q.bottom <= Math.min(a2.bottom, vb.bottom) + 1; out.last = last.textContent.trim().replace(/\s+/g, ' ').slice(0, 30); }
+        else { out.reach = false; out.last = 'none'; }
+        r.scrollTop = 0; body.scrollTop = 0; return out;
       });
       const clockOf = (p) => p.evaluate(() => window.__sim.S.day);
       let railPlain = null;
-      for (const [width, height] of [[1280, 800], [390, 844]]) {
+      for (const [width, height] of [[1280, 800], [768, 1024], [390, 844]]) {
         const tag = `study view, ${width} by ${height}: `;
         const { p, seen } = await watched({ viewport: { width, height } });
         await p.goto(server.url + '#about=off');
@@ -1219,7 +1225,7 @@ try {
         check(f.sh > f.ch && scrolled > 0, `${tag}#vizBody scrolls (${f.sh} high in ${f.ch})`);
         const r = await rail(p), rf = await fits(p);
         check(rf.n === 0 && rf.over === 0, `${tag}Data's tables fit inside the overlay too` + (rf.n ? ` (${rf.out.join(' | ')})` : ''));
-        check(r && r.inside, `${tag}the side rail stays inside the overlay, scrolled to the end (${r ? r.height + ' high, at most ' + r.maxHeight : 'no rail'})`);
+        check(r && r.inside && r.reach, `${tag}the side rail stays inside the overlay, scrolled to the end, and its last entry can be reached (${r ? r.height + ' high, at most ' + r.maxHeight + ', last "' + r.last + '"' + (r.reach ? '' : ' not in view') : 'no rail'})`);
         if (width === 1280) railPlain = r && r.look;
         // Space with the keyboard in the overlay: the clock stays where it is.
         const day0 = await clockOf(p);
@@ -1261,8 +1267,14 @@ try {
         check(chart && await p.evaluate(() => document.getElementById('viz').hidden && document.activeElement && document.activeElement.matches('#panel [data-viz="aeExplorer"]')), 'charts: a safety chart opens with Close holding the keyboard, Escape closes it, and the keyboard goes back to its key');
         await openStudy(p);
         const r = await rail(p), f = await fits(p);
-        check(f.n === 0 && f.over === 0 && r && r.inside && r.look === railPlain, `study view after a safety chart: it fits, and the rail sits and looks as without the chart${r && r.look !== railPlain ? ` (${r.look} | without: ${railPlain})` : ''}`);
-        await p.click('#vizClose'); await frames(p, 2);
+        check(f.n === 0 && f.over === 0 && r && r.inside && r.reach && r.look === railPlain, `study view after a safety chart: it fits, and the rail sits and looks as without the chart${r && r.look !== railPlain ? ` (${r.look} | without: ${railPlain})` : ''}`);
+        // Escape in the viewer's "Find a table" box with words in it clears the words (the browser's own clearing of a
+        // search box) and leaves the view open; the next Escape closes it.
+        await p.fill('#vizBody input.sv-find', 'lab'); await frames(p, 2);
+        await p.keyboard.press('Escape'); await frames(p, 2);
+        const cleared = await p.evaluate(() => { const i = document.querySelector('#vizBody input.sv-find'); return !!i && i.value === '' && document.activeElement === i && !document.getElementById('viz').hidden; });
+        await p.keyboard.press('Escape'); await frames(p, 2);
+        check(cleared && await p.evaluate(() => document.getElementById('viz').hidden), 'study view: Escape in "Find a table" with words in it clears them and keeps the view open; the next Escape closes it');
         await p.click('#info'); await frames(p, 2);
         const about = await p.evaluate(() => !document.getElementById('viz').hidden && document.activeElement === document.getElementById('vizClose'));
         await p.keyboard.press('Escape'); await frames(p, 2);
