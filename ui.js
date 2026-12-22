@@ -402,18 +402,34 @@
   window.addEventListener("resize", () => { if (!$("pickMenu").hidden) closeMenu(false); });
   // What the project is. Opens by itself on a first visit, and from the info button after that.
   const SEEN = "simstudy.about.seen";
+  // Its chart of the packages is four steps, left to right (one under another when the panel is narrow). The table is what
+  // works now against what does not yet, a row for each department.
   function openAbout() {
-    const body = overlay("What is simstudy?", "An end-to-end clinical trial simulator", "sb about");
-    const can = ["Run a study on a clock: sites open, participants enroll, data arrives", "Cut the raw data every day and take an operational snapshot every week", "Review every site's risk each month, with amber and red flags", "Review safety blinded, then lock the database and analyze by arm", "Draw the charts with safety.viz and gsm.viz", "Play any study that study.builder has built"];
-    const cannot = ["Open and close data queries", "Make SDTM datasets and define.xml", "Make submission-grade tables, listings and figures", "Write the clinical study report"];
-    const row = (ok) => (t) => "<li class='" + (ok ? "yes" : "no") + "'><i aria-hidden='true'>" + (ok ? "✓" : "✗") + "</i><span>" + (ok ? "" : "<span class='sr'>Not yet: </span>") + t + "</span></li>";
+    const body = overlay("What is Sim Study?", "A clinical trial simulator you can play", "sb about");
+    const link = (href, text) => "<a href='" + href + "' target='_blank' rel='noopener'>" + text + "</a>", site = "https://jwildfire.github.io/";
+    const steps = [
+      ["sim", "Simulate", "Raw trial data", [["https://github.com/jwildfire/gsm.datasim/tree/safety-results-2.1", "gsm.datasim"]]],
+      ["build", "Build", "Analysis data and site risk scores", [[site + "study.builder/", "study.builder"]]],
+      ["draw", "Draw", "Charts and views", [[site + "safety.viz/", "safety.viz"], ["https://github.com/Gilead-Public/gsm.viz", "gsm.viz"], [site + "study.machine/", "study.machine"]]],
+      ["play", "Play", "One clock for all of it", [["https://github.com/jwildfire/sim.study#readme", "Sim Study"]]]];
+    const works = [
+      ["Data", "Daily raw data cuts and weekly operational snapshots, for any study built with study.builder", "Open and close data queries"],
+      ["Monitoring", "Monthly risk review of every site, with amber and red flags", ""],
+      ["Safety", "Blinded review as adverse events arrive", ""],
+      ["Statistics", "Database lock, then results by arm", "Submission-grade tables, listings and figures"],
+      ["Regulatory", "A checklist of what a submission needs", "SDTM datasets, define.xml and the clinical study report"]];
     body.innerHTML =
-      "<p class='lead'>It's an end-to-end clinical trial simulator!</p>" +
-      "<p>simstudy uses open source tools to simulate clinical trials. It's still an experiment, but right now it can:</p>" +
-      "<ul class='cando'>" + can.map(row(true)).join("") + cannot.map(row(false)).join("") + "</ul>" +
-      "<p>Click the \"play\" button to see it in action or see the <a href='https://github.com/jwildfire/sim.study#readme' target='_blank' rel='noopener'>readme</a> for more info!</p>" +
-      "<p class='ss'><button id='aboutGo' class='primary'>▶ Play</button> <span class='soft'>Every row is synthetic.</span></p>";
+      "<p class='lead'>Watch a clinical trial run, from first site to final analysis</p>" +
+      "<p>Press Play and the days of a simulated study go by: sites open, participants enroll, data arrives, and each month every site gets a risk review.</p>" +
+      "<p class='ss about-go'><button id='aboutGo' class='primary'>▶ Play</button>" + (trainHere() ? "<button id='aboutCases'>Try a guided case</button>" : "") + " <span class='soft'>Every row is synthetic.</span></p>" +
+      "<h3>How it is made</h3>" +
+      "<ol class='made'>" + steps.map(([id, name, what, by]) => "<li class='made-" + id + "'><b>" + name + "</b><span>" + what + "</span>" + by.map((x) => link(x[0], x[1])).join("") + "</li>").join("") + "</ol>" +
+      "<h3>What works so far</h3>" +
+      "<table class='works'><thead><tr><td></td><th scope='col'>Works now</th><th scope='col'>Not yet</th></tr></thead><tbody>" +
+      works.map(([dept, now, not]) => "<tr><th scope='row'>" + dept + "</th><td>" + now + "</td><td class='not'>" + not + "</td></tr>").join("") + "</tbody></table>" +
+      "<p>Sim Study is an experiment. The " + link("https://github.com/jwildfire/sim.study#readme", "readme") + " has the details.</p>";
     $("aboutGo").addEventListener("click", () => { closeViz(); playing = true; render(); });
+    if ($("aboutCases")) $("aboutCases").addEventListener("click", openCourse);
     try { localStorage.setItem(SEEN, "1"); } catch (e) { /* no storage here: the panel opens again next visit */ }
   }
   // Training: a tab of the side panel. The cases in the order they are taught, which of them this browser has finished,

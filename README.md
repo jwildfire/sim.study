@@ -12,7 +12,7 @@ the analysis comes out. It is drawn as a small city, with the sites around a spo
 
 *Orange shows you round: 44 seconds from the first site opening to the results by arm. The stickers of Orange the cat are from Jeremy Wildfire's [R/Pharma 2026 keynote](https://jwildfire.github.io/keynote/). The clip is recorded from the page itself by [`docs/demo/record.mjs`](docs/demo/record.mjs); only the cursor, the orange rings and the captions are drawn over it.*
 
-Status: v0.10.1, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
+Status: v0.10.2, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
 submission.
 
 ## What it does
@@ -26,7 +26,8 @@ submission.
   week, Home and End to the start and the end. The clock pauses, and what you see is what playing to that day shows.
   The bar is held, like Back, while a guided case runs. Its tooltip has the date, the week and the phase. The weekday, the week and the enrolled count (or, in the made-up trial, the money
   spent) are at the top of the HQ tab.
-- **A "What is simstudy?" panel.** The ⓘ button says what the project is and what it can and cannot do yet. It opens by itself on a first visit; the
+- **A "What is Sim Study?" panel.** The ⓘ button says what the project is, which package does each of its four steps (simulate,
+  build, draw, play), and what works now and not yet. It opens by itself on a first visit; the
   browser remembers that it has been seen, and nothing else is stored.
 - **A list of studies to pick from.** The Study button lists every study in study.builder's feed, a line
   each, and the made-up trial. The list drops down from the bar. Pick one marked Data ready and it plays from day one; the others are
