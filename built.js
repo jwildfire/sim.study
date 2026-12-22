@@ -191,7 +191,8 @@
           deliv("snaps").count++;
         }
       }
-      history.forEach((h) => { if (h.day === d || (d === last && h.day > last && !h.seen)) { h.seen = true; review(h); } });
+      // each snapshot once: on its own day, or on the file's last day if it is dated after it
+      history.forEach((h) => { if (!h.seen && (h.day === d || (d === last && h.day > last))) { h.seen = true; review(h); } });
       if (S.phase === "enrolling" && d > lastEnroll) { S.phase = "treatment"; mile("Last participant enrolled (" + S.nRand + " of " + S.cfg.target + " planned)"); }
       if (d === last) { S.phase = "cleaning"; mile("Last data in this study file"); }
       if (d === lockDay) {
