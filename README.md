@@ -114,6 +114,15 @@ its own date. Drag the day bar to move all studies at once, including in a city.
   The first twelve sites add fields. Green numbers show new enrollments over the last seven days.
 - Pick a country banner or choose an area to see its studies and totals. The bar shows progress
   against plan when all the targets are known. **World** fits the whole map again.
+- Use **Find study** in the top bar to highlight a city without changing the turn. A playable
+  study also takes over the side panel. The panel names the study and its local day. Inside a
+  city the menu switches cities. Back returns to the map. Choose another View for the regular Study menu.
+- The menu beside the area starts on **Terrain**. Choose **Enrollment** for the percent of plan,
+  or **Monitoring** for the percent of reviewed sites flagged amber or red at the latest review.
+  **Safety** counts adverse events and **Deviations** counts protocol deviations, each per 100
+  enrolled so far. Events can repeat, so these counts can exceed 100. Each legend shows the lower
+  end of each color band. The scales stay fixed as you play. Gray and a dash mean unknown.
+  These summaries do not adjust for follow-up or indicate clinical thresholds.
 - Drag to pan. Use the wheel, pinch or the zoom buttons for a closer look. Keep zooming in over a
   playable town to enter it. Zoom out over the city to return. Motion follows the device preference.
 - Active studies have started and have yet to finish analysis. The other totals include finished studies.
@@ -312,7 +321,8 @@ read, write and run, its source rules, its local server, and the files it prepar
 
 `node --test test/portfolio.mjs` checks the map layout, feed, offsets, status and growth.
 The offline browser run includes `test/portfolio-browser.mjs`. You can also run it alone with the same Playwright and Chromium settings below.
-It checks the offline map, day bar, country zoom, city links, gestures, site and department picks, reduced motion, plans and missing files with local fixtures.
+It checks the offline map, day bar, overlays, study finder, country zoom, city links, gestures, site and department picks, reduced motion, plans and missing files with local fixtures.
+The [framework integration notes](STUDY-MACHINE-PORT.md) explain how to check the local drawing files against study.machine during review.
 
 `test/browser.mjs` opens the page in a real browser, plays the pilot study to its fourth monthly review and
 checks that the Hepatic Safety Explorer shows every participant. Then it plays each scenario through from its

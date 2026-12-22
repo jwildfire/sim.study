@@ -9,6 +9,10 @@ numbers show enrollment over the last week. Zoom into a town for a new city draw
 on Classic’s layout. Pick a site for Monitoring or a department for its tab. Zoom out or
 press Back to return to the same place and turn. A link can go straight to one city.
 
+Choose Enrollment, Monitoring, Safety or Deviations to shade the map. Gray means unknown.
+Find study highlights a settlement and shows a playable study in the side panel. In a city
+the same menu switches studies without changing the turn.
+
 The copied pilot works offline. Plans have no rows to play. A file that cannot open gets
 a message in its own city. All the data are synthetic.
 

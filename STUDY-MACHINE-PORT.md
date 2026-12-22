@@ -1,45 +1,29 @@
-# Moving the portfolio graphics to study.machine
+# Portfolio integration for v0.10
 
-Review only. The prototype stays in sim.study until approved.
+The graphics and calendar now live in [study.machine PR #16](https://github.com/jwildfire/study.machine/pull/16).
+The draft uses the [portfolio entry point at 68b70dc](https://github.com/jwildfire/study.machine/tree/68b70dc3887e65b8392c86b0856a4a2cf8e02355/portfolio)
+with the core and Classic already pinned here at 0.2.1. Both projects are Apache-2.0.
 
-I checked study.machine main at `cca1a6da239812badfbf00810b6082c59d84f335` (0.2.1).
-Its core and Classic sources match the pinned copies here. See its
-[view contract](https://github.com/jwildfire/study.machine/blob/cca1a6da239812badfbf00810b6082c59d84f335/core/contract.js)
-and [contribution guide](https://github.com/jwildfire/study.machine/blob/cca1a6da239812badfbf00810b6082c59d84f335/CONTRIBUTING.md).
+## During review
 
-## 1. One city
+The six top-level drawing and calendar files are a temporary copy. The import paths for core
+and Classic point to the pinned files. The provenance comments point here. The upstream modules
+are the source of changes. No network or build step is involved at runtime.
 
-Start with the city as a sibling of Classic. It already uses Classic's site positions, projection,
-department list, scene and replay. Its input can be one v0 study.
+With both branches checked out side by side, run `node test/portfolio-sync.mjs ../study.machine`.
+To refresh the six files after editing the upstream source, append `--write`. Check the diff.
+Run the study.machine tests and Sim Study's vendor, portfolio and browser checks.
 
-- Move shared Classic layout and scene helpers to core with a compatibility export from Classic.
-  Move the reusable drawing primitives in `portfolio-art.js` there as well. Hygiene checks allow
-  a view to import only core and files in its own folder. Keep the seed helper with the primitives.
-- Adapt `portfolio-town.js` to `mount(el, study, options)`. Add metadata, use the supplied stage
-  when present and fit the projection to the standard 960 by 600 box. Scope CSS to the new view.
-  Guard canvas painting when a context lacks drawing methods. The test document supplies only a stub.
-- Read the replay and study directly. The current prototype also takes a Sim Study series for flags
-  and the enrollment plan. Agree an optional, typed input for review results and plan, or leave those
-  displays with the host. Never infer a plan from the final count. Site and department picks already
-  fit v0. Keep the clock, queue of host milestones and navigation in the host.
-- Register the view, stylesheet, demo card and 480 by 300 GIF and PNG. Add provenance, README,
-  hygiene and view-count coverage. Run the framework tests on both fixtures and the sim.data study.
-  Verify multiple mounts, day-order independence, silent selection updates and teardown.
+- study.machine owns the atlas, map camera, study locator, heat layers, calendar offsets,
+  Walled city drawing, milestone display and CSS. Its single-study town accepts a v0 study.
+  Collections have a separate host API so that planned and unreachable studies can be listed.
+- Sim Study owns the feed, conversion cache, local-day summaries, tape deck, Study menu, panel,
+  history and transition between the two mounts. The code is in `portfolio-feed.js`,
+  `portfolio-host.js`, `ui.js`, `views.js` and `views-stage.js`.
 
-## 2. World and country
+## Before the v0.10 release
 
-The v0 interface takes a single study. It has no selection kind for a study, and a country may
-include plans with no study object. Keep the atlas separate from the single-study registry until
-a collection interface is agreed.
-
-- Propose a collection mount taking records with stable keys, display names, area, plan, load state,
-  UTC offsets and daily metrics. Use the host's turn and explicit updates as records arrive.
-  Emit a request to enter a study by key. Keep camera state local across drill-downs.
-- Move the hex layout, terrain, settlements, camera and country summary together. Exercise long
-  names, missing plans, staggered starts, late loads, unreachable studies, reduced motion, gestures,
-  small screens, keyboard access, multiple maps and a 36-study performance fixture.
-- Leave feed access, checksums, conversion cache, browser history, current-study changes and tape deck
-  in sim.study. The study.machine demo must stay same-origin and work with local fixtures alone.
-
-Once upstream ships, update sim.study through its pinned dependency process and run vendor, browser
-and portfolio checks. Remove the local painter only after checking visual and selection parity.
+Once the framework change has shipped, update the pinned dependency through the usual
+checksummed process. Include the portfolio subdirectory. Point the host and tests at its
+entry point and stylesheet. Remove the six temporary copies and sync helper. Verify visual
+parity, the selected study, return navigation, keyboard seeking, unknown data and the offline pilot.
