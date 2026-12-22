@@ -11,6 +11,7 @@ The portfolio map's flags now change on the same day as the study's own panels.
 - Why: the portfolio watched for the day of the latest review to match the clock's day. For a late review, those two days are never the same on the day it is applied.
 - **A late review counted twice.** The same review was applied a second time when the clock reached its own date, if that date fell before the analysis. The risk review was told twice in the news, the list of reviews held it twice, and the deliverables row counted one review too many.
 - Why: the clock's check for a review's own day did not ask whether that review had already been applied.
+- **A file the site did not update.** The 0.10.1 site went up with 0.10.0's `views.js`. The only change in that file was its version string, from 0.10.0 to 0.10.1, which left it the same size. The publish step copies a file only when its size or time differs, and here the time matched too. On the live site `views.js` still asked for `views-stage.js` by its 0.10.0 address. The new file was served under it, so only a browser holding the old one for a few minutes was affected.
 - **Names on the smallest map.** On the smallest map, a town button is read to a screen reader as its count (for example "♟ 12") or its plan line, not as its study's name. With a layer on, at any size, the rate badge is read first. That is study.machine's code, copied unchanged into `vendor/`, so it is fixed in study.machine, not here.
 
 ## What's new
@@ -18,6 +19,8 @@ The portfolio map's flags now change on the same day as the study's own panels.
 - **Flags on time.** The portfolio now takes each review on the day the clock applies it, whatever date the review carries. The map's flags and the study's panels agree on every day. The pilot study's own reviews all fall inside its file, so its map looks the same as in 0.10.1.
 - **Each review once.** The clock applies each review exactly once: on its own day if that falls inside the file, else on the file's last day.
 - **Names first: waiting for study.machine.** A fix is ready for study.machine 0.3.2, not yet released: each town button is named for its study first, at every map size and with any layer on. Sim Study gets it when that release is copied into `vendor/`. 0.10.2 still has study.machine 0.3.0 and the old names.
+
+- **The site gets every changed file.** The publish step now compares files by their contents, so a file whose only change keeps its size is copied too. 0.10.2's `views.js` is such a file.
 
 ## Network and storage
 
