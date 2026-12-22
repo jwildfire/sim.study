@@ -6,7 +6,7 @@ The portfolio map's flags now change on the same day as the study's own panels.
 
 ## What was wrong
 
-- GitHub Copilot's review of 0.10.0 raised two points. Both were checked with a test that failed first.
+- GitHub Copilot's review of 0.10.0 raised two points: stale flags and names on the smallest map. A third fault, a late review counted twice, turned up while fixing the first. Each was checked with a test that failed first; the names test is in study.machine.
 - **Stale flags.** A study file can hold a monthly review dated after the file's last day. The clock applies such a review on the file's last day, and the study's panels show it then. The portfolio map waited for the review's own date instead. Until then its red and amber flags were a month old. A review dated after the analysis never reached the map at all.
 - Why: the portfolio watched for the day of the latest review to match the clock's day. For a late review, those two days are never the same on the day it is applied.
 - **A late review counted twice.** The same review was applied a second time when the clock reached its own date, if that date fell before the analysis. The risk review was told twice in the news, the list of reviews held it twice, and the deliverables row counted one review too many.
@@ -17,7 +17,7 @@ The portfolio map's flags now change on the same day as the study's own panels.
 
 - **Flags on time.** The portfolio now takes each review on the day the clock applies it, whatever date the review carries. The map's flags and the study's panels agree on every day. The pilot study's own reviews all fall inside its file, so its map looks the same as in 0.10.1.
 - **Each review once.** The clock applies each review exactly once: on its own day if that falls inside the file, else on the file's last day.
-- **Names first: waiting for study.machine 0.3.2.** In study.machine's next release, 0.3.2, each town button is named for its study first, at every map size and with any layer on. Sim Study gets it when that release is copied into `vendor/`. 0.10.2 still has study.machine 0.3.0 and the old names.
+- **Names first: waiting for study.machine.** A fix is ready for study.machine 0.3.2, not yet released: each town button is named for its study first, at every map size and with any layer on. Sim Study gets it when that release is copied into `vendor/`. 0.10.2 still has study.machine 0.3.0 and the old names.
 
 ## Network and storage
 
