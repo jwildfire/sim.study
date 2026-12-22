@@ -25,12 +25,14 @@ export function summarize(engine, csv) {
   const has = name => engine.study.layers.some(l => l.id === 'raw' && l.tables.some(t => t.id === name));
   const [ae, pd, comp] = ['AE', 'PD', 'STUDCOMP'].map(has);
   const days = [], reviews = [];
-  let latest = null, lastEnroll = null;
+  let latest = null, lastEnroll = null, applied = engine.reviews.length;
   while (!engine.done) {
     engine.step();
     const d = engine.day;
     if (engine.nRand > (days[d - 1]?.enrolled || 0)) lastEnroll = d;
-    if (engine.gsm?.day === d) {
+    // A review the engine appended today. Its own date can be later: one dated after the file's last day is applied then.
+    if (engine.reviews.length > applied) {
+      applied = engine.reviews.length;
       reviews.push({ day: d });
       const r = engine.reviews.at(-1);
       latest = engine.sites.some(s => s.kri) ? {
