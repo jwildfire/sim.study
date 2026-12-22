@@ -137,6 +137,9 @@
      takes the whole screen while the study view is open (#viz.ss-study, above the made-up trial's panel, .smv), and
      the rail sits above the tables instead of beside them. */
   #vizBody .sv .sv-rail { max-height:calc(100vh - 260px); }
+  /* safety.viz's charts leave their own unscoped .sv-rail rules in the page once one has opened: the study view's
+     rail keeps study.builder's look (no card, no border). */
+  #vizBody .sv .sv-rail { background:none; border:0; border-radius:0; align-self:auto; }
   @media (max-width:820px) {
     #viz.ss-study { position:fixed; inset:0; z-index:31; }
     #vizBody .sv .sv-rail { position:static; max-width:none; max-height:40vh; }
@@ -324,7 +327,7 @@
 </div>
 <footer id="ticker" class="bevel"><b>NEWS</b><ul id="news" class="sunk" style="padding:3px 8px"></ul></footer>
 <div id="pickMenu" class="bevel" hidden></div>
-<script src="vendor/study.builder/study.builder.js?v=0.6.1"></script>
+<script src="vendor/study.builder/study.builder.js?v=0.9.0"></script>
 <script src="vendor/safety.viz/safety.viz.js?v=1.14.0"></script>
 <script src="vendor/gsm.viz/index.js?v=2.4.1"></script>
 <script src="data/cdisc-pilot-protocol.study.js?v=0.10.0"></script>

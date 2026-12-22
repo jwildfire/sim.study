@@ -1169,13 +1169,22 @@ try {
         const a = L(fg), b = L(bg);
         return { ratio: Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 100) / 100, text: t.textContent.trim(), fg: getComputedStyle(t).color, bg: bg.map(Math.round).join(',') };
       });
-      // The viewer's side rail (its list of tables): where it is and how it looks, scrolled halfway down the overlay.
-      const rail = (p) => p.evaluate(async () => {
+      // The viewer's side rail (its list of tables, in Data's Tables view): where it is and how it looks, with the
+      // overlay scrolled to its end, where all of a rail that keeps its place must show. Where the viewer is narrow it
+      // may show a drop-down of tables instead.
+      const rail = async (p) => {
+        await p.locator('#vizBody').getByRole('tab', { name: 'Data', exact: true }).click(); await frames(p, 4);
+        const tables = p.locator('#vizBody').getByRole('tab', { name: 'Tables', exact: true });
+        if (await tables.count()) { await tables.click(); await frames(p, 4); }
+        return railNow(p);
+      };
+      const railNow = (p) => p.evaluate(async () => {
         const body = document.getElementById('vizBody'), r = document.querySelector('#vizBody .sv .sv-rail'); if (!r) return null;
-        body.scrollTop = (body.scrollHeight - body.clientHeight) / 2; await new Promise((k) => requestAnimationFrame(() => requestAnimationFrame(k)));
+        if (getComputedStyle(r).display === 'none') return { inside: !!document.querySelector('#vizBody .sv select'), look: 'none', height: 0, maxHeight: 'none (a drop-down of tables instead)' };
+        body.scrollTop = body.scrollHeight; await new Promise((k) => requestAnimationFrame(() => requestAnimationFrame(k)));
         const a = r.getBoundingClientRect(), vb = body.getBoundingClientRect(), viz = document.getElementById('viz').getBoundingClientRect(), s = getComputedStyle(r);
         const out = { inside: a.left >= viz.left - 1 && a.right <= viz.right + 1 && (s.position !== 'sticky' || (a.top >= vb.top - 1 && a.bottom <= vb.bottom + 1)),
-          look: ['position', 'background-color', 'border-top-width', 'border-top-style', 'border-radius', 'box-shadow', 'max-height', 'flex-basis', 'padding-top', 'font-size'].map((k) => k + ':' + s.getPropertyValue(k)).join('; '),
+          look: ['position', 'align-self', 'background-color', 'border-top-width', 'border-top-style', 'border-radius', 'box-shadow', 'max-height', 'flex-basis', 'padding-top', 'font-size'].map((k) => k + ':' + s.getPropertyValue(k)).join('; '),
           height: Math.round(a.height), maxHeight: s.maxHeight };
         body.scrollTop = 0; return out;
       });
@@ -1208,8 +1217,9 @@ try {
         const f = await fits(p);
         const scrolled = await p.evaluate(() => { const b = document.getElementById('vizBody'); b.scrollTop = 200; const y = b.scrollTop; b.scrollTop = 0; return y; });
         check(f.sh > f.ch && scrolled > 0, `${tag}#vizBody scrolls (${f.sh} high in ${f.ch})`);
-        const r = await rail(p);
-        check(r && r.inside, `${tag}the side rail stays inside the overlay when scrolled (${r ? r.height + ' high, at most ' + r.maxHeight : 'no rail'})`);
+        const r = await rail(p), rf = await fits(p);
+        check(rf.n === 0 && rf.over === 0, `${tag}Data's tables fit inside the overlay too` + (rf.n ? ` (${rf.out.join(' | ')})` : ''));
+        check(r && r.inside, `${tag}the side rail stays inside the overlay, scrolled to the end (${r ? r.height + ' high, at most ' + r.maxHeight : 'no rail'})`);
         if (width === 1280) railPlain = r && r.look;
         // Space with the keyboard in the overlay: the clock stays where it is.
         const day0 = await clockOf(p);
@@ -1250,7 +1260,7 @@ try {
         await p.keyboard.press('Escape'); await frames(p, 2);
         check(chart && await p.evaluate(() => document.getElementById('viz').hidden && document.activeElement && document.activeElement.matches('#panel [data-viz="aeExplorer"]')), 'charts: a safety chart opens with Close holding the keyboard, Escape closes it, and the keyboard goes back to its key');
         await openStudy(p);
-        const f = await fits(p), r = await rail(p);
+        const r = await rail(p), f = await fits(p);
         check(f.n === 0 && f.over === 0 && r && r.inside && r.look === railPlain, `study view after a safety chart: it fits, and the rail sits and looks as without the chart${r && r.look !== railPlain ? ` (${r.look} | without: ${railPlain})` : ''}`);
         await p.click('#vizClose'); await frames(p, 2);
         await p.click('#info'); await frames(p, 2);
