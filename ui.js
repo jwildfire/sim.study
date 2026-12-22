@@ -760,9 +760,10 @@
     const tt = $("tab-train"); if (tt) { tt.hidden = !trainHere(); if (tt.hidden && tab === "train") tab = "over"; }
     document.querySelectorAll("[data-tab]").forEach((b) => { b.classList.toggle("on", b.dataset.tab === tab); b.setAttribute("aria-selected", b.dataset.tab === tab); });
     const p = $("panel"), top = p.scrollTop;
+    charts.length = 0; // before the panel is built: building it lists the charts to draw below
     const html = PANELS[tab]();
     // The Training tab is left alone while nothing on it has changed, so a link under the pointer stays put while the clock runs.
-    if (tab !== "train" || html !== trainHtml || !p.firstChild) { charts.length = 0; p.innerHTML = html; p.scrollTop = top; }
+    if (tab !== "train" || html !== trainHtml || !p.firstChild) { p.innerHTML = html; p.scrollTop = top; }
     trainHtml = tab === "train" ? html : null;
     charts.forEach(([id, fn]) => { const el = $(id); if (el) fn(el); });
     if (S.news.length !== newsN) { newsN = S.news.length; const ul = $("news"); ul.textContent = "";

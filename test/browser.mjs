@@ -1302,6 +1302,13 @@ try {
         await p.click('#info'); const day = await p.evaluate(() => window.__sim.S.day);
         await p.click('#aboutGo');
         check(await p.waitForFunction((d) => document.getElementById('viz').hidden && window.__sim.S.day > d, day, { timeout: 10000 }).then(() => true, () => false), 'About: Play closes the panel and the clock runs');
+        // The panel's own small charts: each was left blank when the list of charts was emptied after the panel was built.
+        await p.evaluate(() => window.__sim.seek(100)); await frames(p, 3); // Monitoring has no chart before its first snapshot, on day 7
+        for (const [id, name] of [['today', 'Data hub'], ['week', 'Monitoring'], ['safety', 'Safety']]) {
+          await p.click('#tab-' + id); await frames(p, 3);
+          const ink = await p.evaluate(() => [...document.querySelectorAll('#panel canvas.chart')].map((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) k++; return k; }));
+          check(ink.length > 0 && ink.every((k) => k > 500), `panel charts: every chart on the ${name} tab is drawn (${ink.join(', ')} pixels)`);
+        }
       }
       check(clean(seen), `About at ${w}: no console error, no page error, no outside request` + (clean(seen) ? '' : ` (${told(seen)})`));
       await p.close();
