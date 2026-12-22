@@ -87,6 +87,15 @@ check(trees.size === 1, `every study.machine file comes from one tree (${[...tre
   const versions = new Set(files.filter(isSM).map((e) => e.version));
   check(need.every((f) => files.some((e) => e.file === f)) && versions.size === 1, `the portfolio, views and both adapters the page imports are listed, all of study.machine ${[...versions].join(', ')}`);
 }
+// study.machine is pinned to v0.3.2: every entry names that tag, commit and tree, and each file's git blob id is the one at that tag.
+{
+  const PIN = { version: '0.3.2', tag: 'v0.3.2', commit: '4e1f260a4076ec18531b277dd57f5c06ef662f98', tree: 'be49c8a1865baeb0eb33ec99d62f866d155c2634' };
+  const sm = files.filter(isSM);
+  check(sm.length > 0 && sm.every((e) => e.version === PIN.version && e.tag === PIN.tag && e.commit === PIN.commit && e.tree === PIN.tree), `every study.machine entry is pinned to ${PIN.tag}, commit ${PIN.commit.slice(0, 10)}, tree ${PIN.tree.slice(0, 10)}`);
+  const gitBlob = (buf) => createHash('sha1').update(`blob ${buf.length}\0`).update(buf).digest('hex');
+  const off = sm.filter((e) => existsSync(path.join(ROOT, e.file)) && gitBlob(readFileSync(path.join(ROOT, e.file))) !== e.blob);
+  check(off.length === 0, `every study.machine file's git blob id matches its entry${off.length ? `; not: ${off.map((e) => e.file).join(', ')}` : ''}`);
+}
 if (reminders) console.log(`  note: ${reminders} study.machine entries wait for the tag and commit; fill them once the tag exists on GitHub, then run this again.`);
 
 console.log(failed ? `\n${failed} check(s) failed.` : '\nAll checks passed.');
