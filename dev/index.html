@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sim Study</title>
+<link rel="icon" href="data:,">
 <!-- The card a link to this page shows where it is shared. card.png is 1200 by 630, a picture of the adverse event
      case at its first step (synthetic data). The address is the released copy's. -->
 <meta name="description" content="A clinical trial you can watch run, in the browser. Play a study week by week, then work through guided cases on reading safety and site-risk charts. Synthetic data, teaching material.">
@@ -90,6 +91,8 @@
   #city { display:block; width:100%; height:100%; cursor:pointer; }
   #phase { position:absolute; left:10px; top:10px; padding:5px 9px; font-weight:700; }
   #hint { position:absolute; left:10px; bottom:10px; padding:4px 8px; font-size:11.5px; max-width:60%; }
+  #panelStudy { padding:4px 7px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:none;
+    background:#152d40; color:#ffdf96; font:bold 11px var(--mono); }
   #side { width:min(500px, 48vw); display:flex; flex-direction:column; min-height:0; }
   #tabs { display:flex; flex-wrap:wrap; gap:2px; padding:4px 4px 0; }
   #tabs button { flex:1 1 auto; padding:6px 6px; white-space:nowrap; }
@@ -205,6 +208,7 @@
   .staged > #city, .staged > #phase, .staged > #hint { display:none; }
   .sv { position:absolute; inset:0; z-index:1; display:flex; flex-direction:column; background:#15171a; }
   .sv-cap { margin:0; padding:3px 8px; flex:1; font:11.5px/1.35 var(--mono); color:#e8e6df; background:#1c1f25; border-bottom:1px solid #2c3038; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sv[data-view=portfolio] .sv-host { overflow:hidden; }
   .sv-host { flex:1; min-height:0; position:relative; }
   .sv-host > .sm-stage-frame { position:absolute !important; inset:0; }
   .sv-msg { color:#e8e6df; margin:16px; max-width:560px; font-size:13px; }
@@ -270,7 +274,7 @@
 <header id="bar" class="bevel ss">
   <h1>SIM STUDY<button id="info" class="inf" type="button" aria-label="What is simstudy?" title="What is simstudy?"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg></button></h1>
   <span class="br br1" aria-hidden="true"></span>
-  <span class="tag" aria-hidden="true">STUDY</span>
+  <span id="pickLabel" class="tag" aria-hidden="true">STUDY</span>
   <button id="pick" class="menu" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="pickMenu" aria-label="Study" title="Choose a study from study.builder's portfolio, or the made-up trial"><span class="t" id="pickName">…</span><span aria-hidden="true">▾</span></button>
   <span class="grow"></span>
   <span class="br br2" aria-hidden="true"></span>
@@ -303,6 +307,7 @@
     </div>
   </div>
   <aside id="side" class="bevel ss">
+    <div id="panelStudy" hidden></div>
     <div id="tabs" role="tablist"></div>
     <div id="panel" class="sunk" role="tabpanel"></div>
     <div id="scen" class="sunk" aria-label="Scenario" hidden></div>
@@ -313,27 +318,27 @@
 <script src="vendor/study.builder/study.builder.js?v=0.6.1"></script>
 <script src="vendor/safety.viz/safety.viz.js?v=1.14.0"></script>
 <script src="vendor/gsm.viz/index.js?v=2.4.1"></script>
-<script src="data/cdisc-pilot-protocol.study.js?v=0.9.0"></script>
+<script src="data/cdisc-pilot-protocol.study.js?v=0.10.0"></script>
 <!-- These scripts change together: the version on each makes a browser fetch them together, so a page never mixes
      ui.js's day bar with a cached copy of an older built.js. -->
-<script src="sim.js?v=0.9.0"></script>
-<script src="built.js?v=0.9.0"></script>
-<script src="scenario.js?v=0.9.0"></script>
-<script src="scenarios/hys-law-first-look.js?v=0.9.0"></script>
-<script src="scenarios/ae-explorer-first-read.js?v=0.9.0"></script>
-<script src="scenarios/quiet-site.js?v=0.9.0"></script>
-<script src="scenarios/review-cycle.js?v=0.9.0"></script>
-<script src="scenarios/read-the-chart.js?v=0.9.0"></script>
-<script src="scenarios/rare-event-low-flag.js?v=0.9.0"></script>
-<script src="scenarios/big-site-deviations.js?v=0.9.0"></script>
-<script src="scenarios/lab-abnormalities-accrue.js?v=0.9.0"></script>
-<script src="scenarios/lab-boxes-over-time.js?v=0.9.0"></script>
-<script src="scenarios/three-who-left.js?v=0.9.0"></script>
-<script src="scenarios/events-before-day-one.js?v=0.9.0"></script>
-<script src="scenarios/course.js?v=0.9.0"></script>
-<script src="ui.js?v=0.9.0"></script>
+<script src="sim.js?v=0.10.0"></script>
+<script src="built.js?v=0.10.0"></script>
+<script src="scenario.js?v=0.10.0"></script>
+<script src="scenarios/hys-law-first-look.js?v=0.10.0"></script>
+<script src="scenarios/ae-explorer-first-read.js?v=0.10.0"></script>
+<script src="scenarios/quiet-site.js?v=0.10.0"></script>
+<script src="scenarios/review-cycle.js?v=0.10.0"></script>
+<script src="scenarios/read-the-chart.js?v=0.10.0"></script>
+<script src="scenarios/rare-event-low-flag.js?v=0.10.0"></script>
+<script src="scenarios/big-site-deviations.js?v=0.10.0"></script>
+<script src="scenarios/lab-abnormalities-accrue.js?v=0.10.0"></script>
+<script src="scenarios/lab-boxes-over-time.js?v=0.10.0"></script>
+<script src="scenarios/three-who-left.js?v=0.10.0"></script>
+<script src="scenarios/events-before-day-one.js?v=0.10.0"></script>
+<script src="scenarios/course.js?v=0.10.0"></script>
+<script src="ui.js?v=0.10.0"></script>
 <!-- study.machine's views, at #<id>-view addresses: a module, so it runs after the scripts above. It imports
      views-stage.js with the same version. -->
-<script type="module" src="views.js?v=0.9.0"></script>
+<script type="module" src="views.js?v=0.10.0"></script>
 </body>
 </html>
