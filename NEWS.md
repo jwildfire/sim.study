@@ -1,3 +1,44 @@
+# sim.study v0.10.1
+
+**See it:** [Sim Study](https://jwildfire.github.io/sim.study/): on the HQ tab, press "Open the full study view".
+
+The full study view is readable again. It fits its panel, works from the keyboard and shows study.builder 0.9.0's viewer.
+
+## What was wrong
+
+- Since 0.8.0 the study view was hard to use: dark words on a dark background, content running past the panel over the news and the side panel, and its Close button covered. 0.9.0 and 0.10.0 had the same fault.
+- Why: Sim Study gave its own stage the class name `sv`, the name study.builder gives its viewer, so each project's styles reached the other's page.
+
+## What's new
+
+- **Readable.** Sim Study's stage has names of its own now (`ss-view`, `ss-view-cap`, `ss-view-host` and `ss-view-msg`). study.builder's viewer draws as it does on its own site: dark words on white.
+- **Fits.** Everything in the study view stays inside its panel, and the panel scrolls. The list of tables stays inside it too. On a screen 820 pixels wide or less, the study view takes the whole screen.
+- **The keyboard.** Every panel over the stage (a chart, About and the study view) puts the keyboard on its Close button when it opens. Escape closes it, and the keyboard goes back to the button that opened it. In a search box with words in it (the study view's "Find a table", the AE explorer's search), the first Escape clears the words and the next one closes the panel. In a guided case Escape leaves the chart open, since Close is hidden there. Space inside a panel no longer starts the clock.
+- **study.builder 0.9.0.** The viewer has study.builder's redesign: a "Where next" row on the Overview, Data opens on its tables, and the list of tables sits beside the table on a wide screen and becomes a drop-down on a narrow one. The study file and the copied pilot study are unchanged.
+- **The stage stays whole.** With study.builder 0.9.0 and the old shared name, opening and closing the study view would shrink the stage's view to nothing until a reload. The new names prevent that.
+- **After a safety chart.** A safety chart leaves styles for its own side list in the page. The study view's list of tables keeps study.builder's look after one.
+
+## Network and storage
+
+- Nothing new: the same hosts as 0.10.0, and no new request, font, tracker or storage. study.builder's file is still a copy in `vendor/`: 205,485 bytes, the same bytes as `dist/study.builder.js` at study.builder's v0.9.0 tag.
+- Every script's version moved to 0.10.1, so a browser fetches them together.
+
+## Checked
+
+- `node test/browser.mjs`: 477 checks pass, none fail. `node test/browser.mjs --offline`: 484 checks pass, none fail, the portfolio checks included.
+- New checks, at 1280 by 800, 768 by 1024 and 390 by 844, with the pilot study's study view open: the Close button is on top and has the keyboard; on all five tabs (Overview, Design, Data, Operations, Reporting) every part of the view stays inside the panel and nothing is drawn outside it; the panel scrolls; the chosen tab's words stand 15.8 to 1 against their background; the list of tables stays inside the panel and its last entry can be reached; Space leaves the clock alone; Escape closes the view and the keyboard goes back to "Open the full study view".
+- After opening and closing the study view, the stage's view is as wide as the stage, in Classic city and in the portfolio map. On 0.10.0 with study.builder 0.9.0 swapped in, the same view is 0 pixels wide.
+- A safety chart, then the study view: the view fits, and its list of tables sits and looks as it does without the chart. Escape closes a safety chart and About, with the keyboard back on their buttons. Escape in "Find a table" with words in it clears them and keeps the view open, and the next Escape closes it.
+- One older check changed: in full screen, Escape with About open now closes About and keeps full screen; the next Escape ends it.
+- `node test/vendor.mjs`: 69 checks pass, with study.builder 0.9.0's size and sha256. `node test/viz-skill.mjs`: 37 pass. The skill's notes on the pilot study were written again by its own tool, and only study.builder's checksum line changed.
+- Screenshots of all five tabs at both sizes, before and after, were looked at by eye.
+
+## Not checked
+
+- Real phones and tablets, Safari, Firefox, a screen reader in use, and the copy on GitHub Pages.
+- Sizes other than 1280 by 800, 768 by 1024 and 390 by 844 for the study view in the tests. 820 by 1180 was looked at once by eye.
+- study.builder 0.9.0's own known issue: on a phone the Reporting tab sits past the edge until the tab row is scrolled sideways.
+
 # sim.study v0.10.0
 
 **Portfolio map** puts the studies on one clock. Choose it in View or open `#portfolio-view`.

@@ -167,8 +167,25 @@
   // ---------- the other projects' charts, opened over the city ----------
   const SB_BASE = "https://jwildfire.github.io/study.builder/";
   const SCN = window.SimStudy.scenarios || null;
-  function closeViz() { if (widget && widget.destroy) { try { widget.destroy(); } catch (e) { /* the widget is gone already */ } } widget = null; $("viz").hidden = true; $("vizBody").textContent = ""; }
-  function overlay(title, sub, cls) { closeViz(); playing = false; const body = $("vizBody"); body.className = cls || ""; $("viz").hidden = false; $("vizTitle").textContent = title; $("vizSub").textContent = sub; return body; }
+  // The overlay remembers what opened it (a key in the panel, the info button) and gives the keyboard back to it when
+  // it closes: always for Close and Escape, and otherwise only when the keyboard was inside the overlay.
+  let opener = null;
+  function clearViz() { if (widget && widget.destroy) { try { widget.destroy(); } catch (e) { /* the widget is gone already */ } } widget = null; $("viz").hidden = true; $("viz").classList.remove("ss-study"); $("vizBody").textContent = ""; }
+  function closeViz(back) {
+    const inside = $("viz").contains(document.activeElement), was = opener; opener = null; clearViz();
+    if (!was || !(back === true || inside)) return;
+    // The panel draws its keys again, so the one that opened the overlay may be gone: its twin by the same name stands in.
+    let to = was.el.isConnected ? was.el : null;
+    if (!to && was.attr) to = [...document.querySelectorAll("[" + was.attr + "]")].find((n) => n.getAttribute(was.attr) === was.val) || null;
+    if (to) to.focus({ preventScroll: true });
+  }
+  function overlay(title, sub, cls) {
+    const a = document.activeElement;
+    if (a && a !== document.body && a !== document.documentElement && !$("viz").contains(a)) { const attr = ["id", "data-view", "data-viz", "data-kri", "data-tab"].find((k) => a.hasAttribute(k)); opener = { el: a, attr, val: attr ? a.getAttribute(attr) : null }; }
+    clearViz(); playing = false; const body = $("vizBody"); body.className = cls || ""; $("viz").hidden = false; $("vizTitle").textContent = title; $("vizSub").textContent = sub;
+    $("vizClose").focus({ preventScroll: true });
+    return body;
+  }
 
   // The studies to play, a line each: study.builder's picker over its studies feed.
   // Every study in the feed is listed. Only one with its data ready can be played; the others say so when picked.
@@ -372,7 +389,14 @@
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     if (!$("pickMenu").hidden) { closeMenu(true); return; }
-    // Escape's other uses come first: the made-up trial's views panel (views.js) and the open chart or About panel.
+    // An open chart, About or study view closes, unless a guided case holds it (its Close key is hidden then) or the
+    // view inside used the key already.
+    // A search box inside it with words in it (study.builder's "Find a table", the AE explorer's search) is cleared by
+    // the browser first; the next Escape closes.
+    const t = e.target;
+    if (!$("viz").hidden && t && t.tagName === "INPUT" && t.type === "search" && t.value && $("viz").contains(t)) return;
+    if (!$("viz").hidden) { if (!e.defaultPrevented && !document.body.classList.contains("scen")) { e.preventDefault(); closeViz(true); } return; }
+    // Then full screen ends, unless the made-up trial's views panel (views.js) is up: Escape is its own there.
     if (document.body.classList.contains("full") && !document.querySelector(".smv") && $("viz").hidden && !e.defaultPrevented) setFull(false);
   });
   window.addEventListener("resize", () => { if (!$("pickMenu").hidden) closeMenu(false); });
@@ -439,6 +463,7 @@
 
   function openStudyView() {
     const body = overlay(S.cfg.id + " · study view", "study.builder " + window.StudyBuilder.version + " · the whole study, every layer and every snapshot · not limited to the clock's date", "sb");
+    $("viz").classList.add("ss-study"); // on a phone the study view takes the whole screen (index.html)
     const host = document.createElement("div"); body.appendChild(host);
     try { widget = window.StudyBuilder.mountStudy(host, { study: S.study, theme: "light" }); } catch (e) { host.textContent = "The study view could not be drawn here: " + e.message; }
   }
@@ -1002,7 +1027,7 @@
   $("stepBtn").addEventListener("click", () => { if (held) return; playing = false; tick(); render(); });
   $("back").addEventListener("click", () => { if (S) rewind(deckDay() - 1); });
   $("restart").addEventListener("click", () => rewind(-1));
-  $("vizClose").addEventListener("click", closeViz);
+  $("vizClose").addEventListener("click", () => closeViz(true));
   $("panel").addEventListener("click", (e) => {
     const c = e.target.closest("[data-scenario]"); if (c && SCN) { closeViz(); SCN.start(c.dataset.scenario); return; }
     const more = e.target.closest("[data-train]");
@@ -1019,7 +1044,8 @@
     if (dept) { openDept(dept); return; }
     pickSite(best);
   });
-  document.addEventListener("keydown", (e) => { if (e.code === "Space" && !/^(BUTTON|INPUT|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); if (!held) { playing = !playing; render(); } } });
+  // Space plays and pauses, but not from a key or a field, and not inside the overlay, where it scrolls or works the view.
+  document.addEventListener("keydown", (e) => { if (e.code === "Space" && !/^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && !(e.target.closest && e.target.closest("#viz"))) { e.preventDefault(); if (!held) { playing = !playing; render(); } } });
   window.addEventListener("resize", () => { dirty = true; });
 
   // What a scenario may do to the page: open its study, move the clock, open and close a chart, and hold Play.
