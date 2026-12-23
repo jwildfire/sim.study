@@ -1,3 +1,40 @@
+# sim.study v0.10.4
+
+**See it:** [Sim Study](https://jwildfire.github.io/sim.study/): press the info icon beside the title.
+
+The About panel says what Sim Study is, how it is made and what works so far. The side panel's small charts are drawn again.
+
+## What was wrong
+
+- **Blank charts.** Since 0.7.1 the small charts in the side panel, such as enrollment on Monitoring and adverse events by week on Safety, were empty white boxes.
+- Why: building a tab lists the charts to draw. The page emptied that list after building the tab, so nothing was left to draw. It now empties the list first.
+
+## What's new
+
+- **Play first.** Play is near the top of the panel. Beside it, "Try a guided case" opens the Training tab, on a study that has cases.
+- **How it is made.** A chart of four steps, Simulate, Build, Draw and Play, names the package behind each and links to it.
+- **What works so far.** A table with a row for each department replaces the list of ticks and crosses: what works now, and what does not yet.
+- **One name.** The panel and its info icon say Sim Study, where they said simstudy.
+- **Narrow panels.** The steps stack one under another when the panel is narrow.
+
+## Network and storage
+
+- Nothing new: no new request, font, tracker or storage. The links open in a new tab.
+- Every script's version moved to 0.10.4, so a browser fetches them together.
+
+## Checked
+
+- `node test/browser.mjs`: 491 checks pass, none fail. `node test/browser.mjs --offline`: 498 checks pass, none fail, the portfolio checks included.
+- New checks, at 1280 by 800, 768 by 1024 and 390 by 844: the four steps are in order, the table has its five rows, the links open outside the page, and nothing is wider than the panel. The steps are side by side at the two wider sizes and stacked at 390. "Try a guided case" opens Training, and Play closes the panel and starts the clock.
+- New checks that every small chart on the Data hub, Monitoring and Safety tabs has something drawn on it. The same measurement on 0.10.1 finds none.
+- One older check changed: it expects the info icon's new name.
+- `node test/vendor.mjs`: 71 checks pass. `node test/viz-skill.mjs`: 37 pass. `node test/portfolio.mjs`: 8 tests pass.
+- Screenshots of the panel at 1280 and 390 wide were looked at by eye.
+
+## Not checked
+
+- Real phones and tablets, Safari, Firefox, a screen reader in use, and the copy on GitHub Pages.
+
 # sim.study v0.10.3
 
 **See it:** [Sim Study's portfolio map](https://jwildfire.github.io/sim.study/#portfolio-view): turn on a layer and use a screen reader on a town.
