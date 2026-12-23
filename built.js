@@ -79,13 +79,13 @@
     const say = (text, kind) => S.news.push({ day: S.day, text, kind: kind || "info" });
     const mile = (name) => { S.milestones.push({ name, day: S.day }); say(name + ".", "mile"); };
 
-    const siteIx = {};
+    const siteIx = Object.create(null);
     SITE.slice().sort((a, b) => (D(a.site_active_dt) || 0) - (D(b.site_active_dt) || 0)).forEach((r, i) => {
       siteIx[r.invid] = i;
       S.sites.push({ i, id: r.invid, no: String(r.invid).replace(/^SITE/, ""), city: r.City || "", country: r.Country || "", pi: r.InvestigatorLastName || "",
         actDay: D(r.site_active_dt) || 0, active: false, screened: 0, rand: 0, completed: 0, dropped: 0, aeN: 0, pdN: 0, on: 0, flag: 0, kri: null, monitor: null, visitsBy: 0 });
     });
-    const subjSite = {}, subjArm = {}, nsvSite = {};
+    const subjSite = Object.create(null), subjArm = Object.create(null), nsvSite = Object.create(null);
     SUBJ.forEach((r) => { subjSite[r.subjid] = siteIx[r.invid]; subjArm[r.subjid] = r.arm; if (r.subject_nsv) nsvSite[r.subject_nsv] = siteIx[r.invid]; });
     S.arms = Array.from(new Set(SUBJ.map((r) => r.arm).filter(Boolean))).sort((a, b) => (/placebo/i.test(a) ? -1 : /placebo/i.test(b) ? 1 : a < b ? -1 : 1));
 
@@ -168,9 +168,12 @@
     const finish = (k) => { const x = deliv(k); x.status = "done"; x.day = S.day; say(x.name + ": done.", "mile"); };
     const timers = [];
 
+    // A study file can also carry metrics by country, by participant and for the whole study, and a site risk score. The page
+    // shows a site's metrics, so it keeps those; an older file has nothing else.
+    const siteMetric = (m) => (!m.GroupLevel || m.GroupLevel === "Site") && !/^(Analysis_)?srs/i.test(m.MetricID || m.ID || "");
     function review(h) {
       const snap = study.at(h.date); if (!snap) return;
-      const results = table("reporting", "Results", snap), metrics = table("reporting", "Metrics", snap);
+      const results = table("reporting", "Results", snap), metrics = table("reporting", "Metrics", snap).filter(siteMetric);
       S.gsm = { date: h.date, number: h.number, day: h.day, snap, results, metrics };
       S.sites.forEach((s) => {
         const mine = results.filter((r) => r.GroupID === s.id && r.GroupLevel === "Site");

@@ -229,6 +229,18 @@ try {
     }, LAST);
     check(odd.kind === 'built' && odd.rows[LAST][0] === Q.length && odd.rows[LAST][3] === E.length && odd.rows.every((r) => r[2] >= 0 && r[1] <= r[0]), 'data cleaning: a negative, fractional or non-numeric lag or age (-1, 2.5, -9999, text, nothing) does not stop the study opening, and no query closes before it was raised');
     // the sites that sent data are named on a day with only data-entry rows
+    const levels = await cp.evaluate(async () => {
+      // the pilot as a fuller study.builder file would give it: metrics by country and for the study, and a site risk score
+      const sim = window.__sim, csv = window.SimStudy.csv; await sim.start('built'); const study = sim.S.study;
+      const more = (text) => { const rows = csv(text), heads = Object.keys(rows[0]), q = (v) => '"' + String(v === undefined ? '' : v).replace(/"/g, '""') + '"';
+        const add = [['Analysis_cou0001', 'Country'], ['Analysis_qtl0002', 'Study'], ['Analysis_srs0001', 'Site']].map(([id, level]) => Object.assign({}, rows[0], { MetricID: id, GroupLevel: level }));
+        return [heads.map(q).join(',')].concat(rows.concat(add).map((r) => heads.map((h) => q(r[h])).join(','))).join('\n'); };
+      const wrap = (s) => new Proxy(s, { get: (o, k) => { if (k === 'table') return (l, id) => { const x = o.table(l, id); return x && l === 'reporting' && id === 'Metrics' ? { text: more(x.text) } : x; };
+        if (k === 'at') return (d) => { const x = o.at(d); return x && wrap(x); }; const v = o[k]; return typeof v === 'function' ? v.bind(o) : v; } });
+      const run = (s) => { const E = window.SimStudy.fromBuilt(s, window.SIM_STUDY_FILE); while (E.day < 40) E.step(); return { ids: E.gsm.metrics.map((m) => m.MetricID), news: E.news.filter((x) => /Risk review/.test(x.text)).map((x) => x.text), flags: E.sites.map((x) => x.flag) }; };
+      return { rows: csv(more(study.table('reporting', 'Metrics').text)).length, plain: run(study), fuller: run(wrap(study)) };
+    });
+    check(levels.rows === 11 && levels.plain.ids.length === 8 && JSON.stringify(levels.plain) === JSON.stringify(levels.fuller), `a study file with country, study and risk-score metrics shows its site metrics only (${levels.plain.ids.length} and ${levels.fuller.ids.length})`);
     const only = fwd.cuts.length && await cp.evaluate(async () => { const sim = window.__sim, study = await window.StudyBuilder.openStudy(await (await fetch('/test/fixtures/queries-study.json')).json()); await sim.start('built', null, study, 'fixture-sites'); let n = 0; while (sim.S.day < 200 && n++ < 400) sim.tick();
       return sim.S.cuts.filter((c) => c.DATAENT > 0 && c.n === c.DATAENT + c.QUERY + c.DATACHG && c.QUERY === 0 && c.DATACHG === 0).map((c) => [c.day, c.senders.length]); });
     check(only.length > 0 && only.every(([, s]) => s === 1), `data cleaning: a day with only data-entry rows names the site that sent them (${only.length} such days, each with 1 site)`);

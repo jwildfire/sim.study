@@ -772,7 +772,7 @@
     TABS.forEach(([k, , b]) => { const el = $("tab-" + k); if (el) el.classList.toggle("lit", campusOn(b)); });
     const tt = $("tab-train"); if (tt) { tt.hidden = !trainHere(); if (tt.hidden && tab === "train") tab = "over"; }
     document.querySelectorAll("[data-tab]").forEach((b) => { b.classList.toggle("on", b.dataset.tab === tab); b.setAttribute("aria-selected", b.dataset.tab === tab); });
-    const p = $("panel"), top = p.scrollTop;
+    const p = $("panel"), top = p.scrollTop, protoAt = panelProto.hidden ? null : panelProto.offsetTop;
     charts.length = 0; // before the panel is built: building it lists the charts to draw below
     const html = PANELS[tab]();
     // The Training tab is left alone while nothing on it has changed, so a link under the pointer stays put while the clock runs.
@@ -781,6 +781,8 @@
     const protoWant = built() ? S.study : null;
     if (protoFor !== protoWant) { protoFor = protoWant; panelProto.innerHTML = built() && S.protocolFacts ? protocolPart() : ""; }
     panelProto.hidden = tab !== "over" || !panelProto.firstChild;
+    // when what is above the protocol grows or shrinks, a visitor reading the protocol stays where they were
+    if (protoAt !== null && !panelProto.hidden && protoAt - p.offsetTop <= top) p.scrollTop = top + panelProto.offsetTop - protoAt;
     trainHtml = tab === "train" ? html : null;
     charts.forEach(([id, fn]) => { const el = $(id); if (el) fn(el); });
     if (S.news.length !== newsN) { newsN = S.news.length; const ul = $("news"); ul.textContent = "";
