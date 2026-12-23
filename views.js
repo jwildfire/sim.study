@@ -22,7 +22,7 @@
 
 import { VIEW_IDS, listViews, mountView } from './vendor/study.machine/views/index.js';
 import { fromDatasimPrebuilt } from './vendor/study.machine/adapter/datasim.js';
-import { createStage } from './views-stage.js?v=0.10.2';
+import { createStage } from './views-stage.js?v=0.10.3';
 
 const VIEW_HASH = /^#([a-z][a-z-]*)-view$/;
 const STUDY_URL = new URL('vendor/sim.data/prebuilt.json?v=0.2.0', import.meta.url);
@@ -39,7 +39,7 @@ export function parseViewHash(hash) {
 function shareUrl(id) { return location.href.split('#')[0] + '#' + id + '-view'; }
 
 const views = listViews();
-const menu = [...views, { id: 'portfolio', name: 'Portfolio map', stylesheets: [...views.find(v => v.id === 'classic').stylesheets, 'vendor/study.machine/portfolio/portfolio.css?v=0.3.0'] }];
+const menu = [...views, { id: 'portfolio', name: 'Portfolio map', stylesheets: [...views.find(v => v.id === 'classic').stylesheets, 'vendor/study.machine/portfolio/portfolio.css?v=0.3.2'] }];
 const byId = new Map(menu.map((v) => [v.id, v]));
 const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
