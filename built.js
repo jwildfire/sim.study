@@ -32,6 +32,28 @@
     ["QUERY", "Queries", null], ["DATAENT", "Data entry", null], ["DATACHG", "Data changes", null],
   ];
 
+  // What a study.builder protocol says, as plain text and numbers: its title, arms (with a ratio when it gives one), visit
+  // schedule (name, study day, window), and objectives with their endpoints. The file is not trusted: anything that is not
+  // text or a finite number is left out, and long texts and long lists are cut. Returns null for a study with no protocol.
+  function protocolFacts(p) {
+    if (!p || typeof p !== "object") return null;
+    const text = (x, n) => (typeof x === "string" || typeof x === "number" ? String(x).trim().slice(0, n || 1000) : "");
+    const num = (x) => (typeof x === "number" && isFinite(x) ? x : null);
+    const list = (x) => (Array.isArray(x) ? x.slice(0, 200) : []);
+    const design = p.design && typeof p.design === "object" ? p.design : {};
+    const byName = {}; list(design.arms).forEach((a) => { if (a && typeof a === "object") byName[text(a.name)] = a; });
+    const arms = list(p.arms).map((a) => {
+      const name = text(a && typeof a === "object" ? a.name : a, 120), d = byName[name] || {}, o = a && typeof a === "object" ? a : {};
+      const ratio = text(o.ratio !== undefined ? o.ratio : o.allocation !== undefined ? o.allocation : d.ratio !== undefined ? d.ratio : d.allocation, 20);
+      return name ? { name, ratio } : null;
+    }).filter(Boolean);
+    const visits = list(p.visits).map((v) => (v && typeof v === "object" && num(v.day) !== null && text(v.name) ? { n: text(v.name, 120), d: v.day, before: num(v.before) || 0, after: num(v.after) || 0, epoch: text(v.epoch, 120) } : null)).filter(Boolean);
+    const objectives = list(design.objectives).map((o) => (o && typeof o === "object" && text(o.text) ? { level: text(o.level, 80), text: text(o.text), endpoints: list(o.endpoints).map((e) => ({ level: text(e && e.level, 80), text: text(e && e.text) })).filter((e) => e.text) } : null)).filter(Boolean);
+    const title = text(p.title, 200), name = text(p.name, 200);
+    if (!title && !name && !arms.length && !visits.length && !objectives.length) return null;
+    return { title: title || name, name, arms, visits, objectives };
+  }
+
   function fromBuilt(study, file) {
     const table = (l, id, s) => { try { const t = (s || study).table(l, id); return t ? csv(t.text) : []; } catch (e) { return []; } };
     const has = (l, id) => { const L = study.layers.find((x) => x.id === l); return !!(L && L.tables.some((t) => t.id === id)); };
@@ -48,12 +70,15 @@
       sites: [], subjects: [], aes: [], cuts: [], snapshots: [], news: [], milestones: [], reviews: [], gsm: null,
       openQ: 0, qClosed: 0, pending: 0, nRand: 0, nScreened: 0, results: null, total: {}, forms: [], spent: 0,
       packages: study.packages || {}, key: (study.manifest && study.manifest.key) || file.key || "",
-      visits: [], cfg: {
+      visits: [], protocolFacts: null, cfg: {
         id: STUDY.studyid || "study", nick: STUDY.nickname || "", phase: STUDY.phase || "", indication: STUDY.protocol_indication || "",
         title: (study.protocol && (study.protocol.name || study.protocol.title)) || STUDY.protocol_title || "", protocol: study.protocol ? study.protocol.name : null,
         target: +STUDY.num_plan_subj || SUBJ.length, planFrom: D(STUDY.est_fpfv || STUDY.act_fpfv) || 0, planTo: D(STUDY.est_lpfv) || last, qtl: 0.15,
       },
     };
+    // The protocol's visits go where the engine keeps visits ({n: name, d: day}, as the made-up trial has them). Only the made-up
+    // trial's own pages read them, so a built study's pages and clock are the same with them filled.
+    S.protocolFacts = protocolFacts(study.protocol); if (S.protocolFacts) S.visits = S.protocolFacts.visits.slice();
     const say = (text, kind) => S.news.push({ day: S.day, text, kind: kind || "info" });
     const mile = (name) => { S.milestones.push({ name, day: S.day }); say(name + ".", "mile"); };
 
@@ -239,5 +264,5 @@
   }
 
   window.SimStudy = window.SimStudy || {};
-  window.SimStudy.csv = csv; window.SimStudy.openFile = openFile; window.SimStudy.fromBuilt = fromBuilt;
+  window.SimStudy.csv = csv; window.SimStudy.openFile = openFile; window.SimStudy.fromBuilt = fromBuilt; window.SimStudy.protocolFacts = protocolFacts;
 })();

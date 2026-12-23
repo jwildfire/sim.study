@@ -106,7 +106,7 @@ try {
     check(/^https:\/\/jwildfire\.github\.io\/sim\.study\//.test(card.image) && card.w === 1200 && card.h === 630, `link card: the picture has a full https address and is ${card.w} by ${card.h}`);
   }
 
-  // ---- Data cleaning, on a small study that has queries, data entry and data changes ----
+  // ---- Data cleaning and the protocol, on a small study that has queries, data entry and data changes ----
   // test/fixtures/queries-study.json is a few dozen rows of study.builder's monitoring preset (test/fixtures/make-queries-study.mjs
   // makes it). The expected counts are worked out here, from the fixture's own rows, and compared with what the page counts on
   // every day: a row is on the clock the day it could first exist (a query: raised; data entry: visit day plus its lag; a data
@@ -130,6 +130,7 @@ try {
     await cp.goto(server.url + '#about=off');
     await cp.waitForFunction(() => window.__sim && window.__sim.S && window.__sim.S.cfg);
     const pilotText = await cp.evaluate(() => { const sim = window.__sim; sim.seek(60); sim.tab = 'clean'; sim.render(); return document.getElementById('panel').innerText.replace(/\s+/g, ' ').trim(); });
+    const pilotHQ = await cp.evaluate(() => { const sim = window.__sim; sim.tab = 'over'; sim.render(); const P = document.getElementById('panel'); return { heads: [...P.querySelectorAll('h3')].map((h) => h.textContent), text: P.innerText, visits: sim.S.visits.length, sum: [...P.querySelectorAll('details summary')].map((x) => x.textContent), open: [...P.querySelectorAll('details')].map((x) => x.open) }; });
     // the fixture, played forward a day at a time
     const fwd = await cp.evaluate(async (last) => {
       const sim = window.__sim, study = await window.StudyBuilder.openStudy(await (await fetch('/test/fixtures/queries-study.json')).json());
@@ -162,7 +163,33 @@ try {
     }
     check(seekBad.length === 0, 'data cleaning: after a seek forward, a seek back and Back, the panel shows the counts that playing forward gives (raised, closed, open, the three tables, the open-queries chart)' + (seekBad.length ? ` (${seekBad[0].slice(0, 300)})` : ''));
     check(pilotText === 'Data cleaning Queries raised and answered, data entry and data changes. Nothing to clean in this study file. It was built without the query, data-entry and data-change tables, which gsm.datasim can make. A study built with them fills this department.', `data cleaning: the pilot study has none of these tables and its panel reads as before ("${pilotText.slice(0, 60)}…")`);
-    check(cerrors.length === 0, 'data cleaning: no page error' + (cerrors.length ? ` (${cerrors[0]})` : ''));
+    // the protocol, on the HQ tab
+    const hq = (without) => cp.evaluate(async (without) => {
+      const sim = window.__sim, json = await (await fetch('/test/fixtures/queries-study.json')).json();
+      if (without) { json.settings.protocol = null; json.settings.efficacy = null; }
+      const study = await window.StudyBuilder.openStudy(json);
+      await sim.start('built', null, study, 'fixture-hq'); sim.seek(40); sim.tab = 'over'; sim.render();
+      const P = document.getElementById('panel');
+      return { heads: [...P.querySelectorAll('h3')].map((h) => h.textContent), text: P.textContent, imgs: P.querySelectorAll('img').length, bolds: [...P.querySelectorAll('b')].filter((b) => b.textContent === 'bold').length, xss: window.__protocolXss === undefined,
+        details: [...P.querySelectorAll('details')].map((d) => [d.open, d.querySelector('summary').textContent]), tables: [...P.querySelectorAll('table')].map((t) => t.rows.length), visits: sim.S.visits.map((v) => [v.n, v.d]), deliv: sim.S.deliverables.find((x) => x.key === 'protocol').status };
+    }, without);
+    const hf = await hq(false), proto = fx.settings.protocol;
+    check(hf.heads.includes('Protocol') && hf.text.includes('Title. ' + proto.title) && proto.title.includes('<img'), 'protocol: the HQ tab shows the protocol\'s title as the file has it, its HTML as text');
+    check(hf.imgs === 0 && hf.bolds === 0 && hf.xss && hf.text.includes('Week 2 <b>bold</b>') && hf.text.includes('<i>arm</i>') && hf.text.includes('<img src=x onerror='), 'protocol: HTML in the title, an arm and a visit name is shown as text: no image, no bold, no script ran');
+    const sched = hf.details.find((d) => /Visit schedule/.test(d[1]));
+    check(!!sched && sched[0] === false && sched[1] === `Visit schedule · ${proto.visits.length} visits` && hf.tables.includes(proto.visits.length + 1), `protocol: the ${proto.visits.length}-visit schedule is a table of name, day and window, folded away until opened`);
+    check(proto.arms.every((a) => hf.text.includes(a)) && hf.text.includes('Arms.') && hf.details.some((d) => /Objectives and endpoints · 2 objectives/.test(d[1]) && d[0] === false), 'protocol: the arms are listed, and the objectives and endpoints are folded away');
+    check(hf.visits.length === proto.visits.length && hf.visits[1][0] === proto.visits[1].name && hf.visits[1][1] === proto.visits[1].day && hf.deliv === 'done', `protocol: the study's own visit list holds the protocol's ${hf.visits.length} visits`);
+    check(pilotHQ.heads.includes('Protocol') && /Title\. LZZT/.test(pilotHQ.text) && /Xanomeline High Dose/.test(pilotHQ.text) && pilotHQ.visits === 16 && pilotHQ.sum.some((x) => /Visit schedule · 16 visits/.test(x)) && pilotHQ.open.every((o) => !o), `protocol: the pilot study's HQ tab shows its title ("LZZT", as the file has it), arms and ${pilotHQ.visits}-visit schedule`);
+    const none = await hq(true);
+    check(!none.heads.includes('Protocol') && none.visits.length === 0 && none.deliv === 'missing' && !/Visit schedule|Objectives and endpoints/.test(none.text), 'protocol: a study with no protocol shows no Protocol part and keeps no visit list');
+    // a ratio is shown when the protocol gives one (study.builder 0.9 keeps none of it when it opens a file, so this is checked on the reader itself), and anything that is not text or a number is left out
+    const pf = await cp.evaluate(() => { const f = window.SimStudy.protocolFacts, x = f({ title: 'T', arms: [{ name: 'A', ratio: 2 }, { name: 'B', allocation: '1' }, 'C', { ratio: 5 }, 7, null, { name: { x: 1 } }], design: { arms: [{ name: 'C', ratio: 3 }] }, visits: [{ name: 'V', day: 1, before: 2, after: 3 }, { name: 'no day' }, { name: 'bad', day: 'x' }, 'v', { name: 'inf', day: Infinity }] });
+      return { arms: x.arms.map((a) => a.name + ':' + a.ratio), visits: x.visits, none: [f(null), f(5), f({}), f({ arms: 'abc', visits: {}, design: 3 })] }; });
+    check(JSON.stringify(pf.arms) === '["A:2","B:1","C:3","7:"]' && pf.visits.length === 1 && pf.visits[0].n === 'V' && pf.visits[0].d === 1 && pf.none.every((x) => x === null), 'protocol: the reader keeps a ratio when the protocol has one, and drops what is not text or a number');
+    const arc = await cp.evaluate(() => { const sim = window.__sim; sim.start('arcade', 301); sim.tab = 'over'; sim.render(); const P = document.getElementById('panel'); return { heads: [...P.querySelectorAll('h3')].map((h) => h.textContent), visits: sim.S.visits.length }; });
+    check(!arc.heads.includes('Protocol') && arc.heads.includes('Visits') && arc.visits === 7, 'protocol: the made-up trial\'s HQ tab is as before (its own Visits table, no Protocol part)');
+    check(cerrors.length === 0, 'data cleaning and protocol: no page error' + (cerrors.length ? ` (${cerrors[0]})` : ''));
     await cp.close();
   }
 

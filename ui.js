@@ -582,6 +582,20 @@
     const d = Math.max(0, S.day);
     return "<p id='clockLine' class='soft'>" + date(d) + " · day " + d + " · week " + (Math.floor(d / 7) + 1) + " · " + (built() ? S.nRand + " of " + S.cfg.target + " enrolled" : "$" + (S.spent / 1e6).toFixed(1) + "M spent so far") + "</p>";
   }
+  // The protocol part of the HQ tab: what the study file's protocol says (built.js reads it as text and numbers), each text escaped.
+  function protocolPart() {
+    const P = S.protocolFacts; if (!P) return "";
+    const win = (v) => (v.before || v.after ? (v.before === v.after ? "±" + v.before : "−" + v.before + " / +" + v.after) + " days" : "–");
+    let h = "<h3>Protocol</h3><p><b>Title.</b> " + esc(P.title) + "</p>";
+    if (P.arms.length) h += "<p><b>Arms.</b> " + P.arms.map((a) => esc(a.name) + (a.ratio ? " <span class='soft'>(ratio " + esc(a.ratio) + ")</span>" : "")).join(" · ") + "</p>";
+    if (P.visits.length) {
+      const t = "<table><tr><th>Visit</th><th class='num'>Day</th><th class='num'>Window</th></tr>" + P.visits.map((v) => "<tr><td>" + esc(v.n) + "</td><td class='num'>" + v.d + "</td><td class='num'>" + win(v) + "</td></tr>").join("") + "</table>";
+      h += P.visits.length > 6 ? "<details><summary>Visit schedule · " + P.visits.length + " visits</summary>" + t + "</details>" : "<p><b>Visit schedule.</b></p>" + t;
+    }
+    if (P.objectives.length) h += "<details><summary>Objectives and endpoints · " + P.objectives.length + " objectives</summary>" + P.objectives.map((o) => "<p><b>" + esc(o.level || "Objective") + ".</b> " + esc(o.text) + "</p>" + o.endpoints.map((e) => "<p class='soft'>" + esc(e.level || "Endpoint") + ": " + esc(e.text) + "</p>").join("")).join("") + "</details>";
+    return h;
+  }
+
   function pOver() {
     if (!built()) {
       const C = S.cfg;
@@ -598,6 +612,7 @@
       h += "<h3>By country · as of " + esc(S.gsm.date) + ", snapshot " + S.gsm.number + "</h3><table><tr><th>Country</th><th>Sites</th><th>Participants</th></tr>" + O.countries.map((c) => "<tr><td>" + esc(c.country) + "</td><td>" + c.sites + "</td><td>" + c.participants + "</td></tr>").join("") + "</table>";
     }
     if (S.arms.length) h += "<h3>Arms</h3><p>" + S.arms.map(esc).join(" · ") + (S.unblinded ? "" : " <span class='soft'>(blinded in the safety review until lock)</span>") + "</p>";
+    h += protocolPart();
     h += "<h3>What the study holds, in all</h3><table><tr><th>Layer</th><th>Tables</th><th>Rows</th></tr>" + W.layers.map((l) => "<tr><td>" + esc(l.label) + "</td><td>" + l.tables + "</td><td>" + Number(l.rows).toLocaleString("en-GB") + "</td></tr>").join("") + "</table>";
     if (W.growth && W.growth.length > 1) h += "<h3>How it grows, snapshot by snapshot</h3><table><tr><th>Date</th><th>Participants</th><th>Sites</th><th>Visits</th><th>Events</th></tr>" + W.growth.map((g) => "<tr" + (S.gsm && g.number === S.gsm.number ? " class='sel'" : "") + "><td>" + esc(g.date) + "</td><td>" + g.participants + "</td><td>" + g.sites + "</td><td>" + g.visits + "</td><td>" + g.events + "</td></tr>").join("") + "</table>";
     else h += "<div class='note'>This study file keeps only its last snapshot, so there is one risk review, at the end. Studies built with every snapshot have one a month.</div>";
