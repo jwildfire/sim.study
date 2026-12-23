@@ -83,7 +83,7 @@
     SITE.slice().sort((a, b) => (D(a.site_active_dt) || 0) - (D(b.site_active_dt) || 0)).forEach((r, i) => {
       siteIx[r.invid] = i;
       S.sites.push({ i, id: r.invid, no: String(r.invid).replace(/^SITE/, ""), city: r.City || "", country: r.Country || "", pi: r.InvestigatorLastName || "",
-        actDay: D(r.site_active_dt) || 0, active: false, screened: 0, rand: 0, completed: 0, dropped: 0, aeN: 0, pdN: 0, on: 0, flag: 0, kri: null, monitor: null, visitsBy: 0 });
+        actDay: D(r.site_active_dt) || 0, active: false, screened: 0, rand: 0, completed: 0, dropped: 0, aeN: 0, pdN: 0, on: 0, flag: 0, kri: null, risk: null, monitor: null, visitsBy: 0 });
     });
     const subjSite = Object.create(null), subjArm = Object.create(null), nsvSite = Object.create(null);
     SUBJ.forEach((r) => { subjSite[r.subjid] = siteIx[r.invid]; subjArm[r.subjid] = r.arm; if (r.subject_nsv) nsvSite[r.subject_nsv] = siteIx[r.invid]; });
@@ -168,24 +168,45 @@
     const finish = (k) => { const x = deliv(k); x.status = "done"; x.day = S.day; say(x.name + ": done.", "mile"); };
     const timers = [];
 
-    // A study file can also carry metrics by country, by participant and for the whole study, and a site risk score. The page
-    // shows a site's metrics, so it keeps those; an older file has nothing else.
-    const siteMetric = (m) => (!m.GroupLevel || m.GroupLevel === "Site") && !/^(Analysis_)?srs/i.test(m.MetricID || m.ID || "");
+    // A study file can also carry metrics by country, by participant and for the whole study, and a site risk score; an older
+    // file has a site's metrics only. A site's flag, the news and the counts of red and amber sites come from the site metrics
+    // alone. The country metrics, the risk score and the study limits are kept beside them; the participant metric is left out.
+    const isRisk = (x) => /^(Analysis_)?srs/i.test(x.MetricID || x.ID || "");
+    const siteMetric = (m) => (!m.GroupLevel || m.GroupLevel === "Site") && !isRisk(m);
+    const number = (v) => (v === null || v === undefined || v === "" || isNaN(v) ? null : +v);
+    const cell = (r) => ({ score: r.Score, flag: r.Flag, num: r.Numerator, den: r.Denominator });
+    // a row for each country the study has a site in, in the order they open, and then any other country gsm gives a result for
+    function countriesOf(results) {
+      const by = new Map(S.sites.filter((s) => s.country).map((s) => [String(s.country), Object.create(null)]));
+      results.filter((r) => r.GroupLevel === "Country").forEach((r) => { const k = String(r.GroupID); if (!by.has(k)) by.set(k, Object.create(null)); by.get(k)[r.MetricID] = cell(r); });
+      return Array.from(by, ([name, kri]) => ({ name, kri }));
+    }
+    // A study limit (gsm.qtl). The file gives the expected rate and how many standard deviations over it are too many, not the
+    // limit; the Bounds rows of these metrics do not hold it either. This is gsm.qtl's own formula (Analyze_OneSideProp).
+    function limitOf(m, results) {
+      const r = results.find((x) => x.GroupLevel === "Study" && x.MetricID === m.MetricID); if (!r) return null;
+      const n = number(r.Numerator), of = number(r.Denominator), rate = number(r.Metric), expected = number(m.nPropRate), k = number(m.nNumDeviations), flag = number(r.Flag);
+      const limit = expected > 0 && expected < 1 && k !== null && of > 0 ? expected + k * Math.sqrt((expected * (1 - expected)) / of) : null;
+      return { id: m.MetricID, name: m.Metric, n, of, rate, expected, limit, crossed: limit !== null && rate !== null ? rate >= limit : flag !== null ? Math.abs(flag) >= 2 : null };
+    }
     function review(h) {
       const snap = study.at(h.date); if (!snap) return;
-      const results = table("reporting", "Results", snap), metrics = table("reporting", "Metrics", snap).filter(siteMetric);
-      S.gsm = { date: h.date, number: h.number, day: h.day, snap, results, metrics };
+      const results = table("reporting", "Results", snap), every = table("reporting", "Metrics", snap), metrics = every.filter(siteMetric);
+      const countryMetrics = every.filter((m) => m.GroupLevel === "Country"), siteRows = results.filter((r) => r.GroupLevel === "Site" && !isRisk(r)), riskRows = results.filter((r) => r.GroupLevel === "Site" && isRisk(r));
+      S.gsm = { date: h.date, number: h.number, day: h.day, snap, results, metrics, countryMetrics, countries: countryMetrics.length ? countriesOf(results) : [],
+        risk: every.find((m) => m.GroupLevel === "Site" && isRisk(m)) || null, limits: every.filter((m) => m.GroupLevel === "Study").map((m) => limitOf(m, results)).filter(Boolean) };
       S.sites.forEach((s) => {
-        const mine = results.filter((r) => r.GroupID === s.id && r.GroupLevel === "Site");
+        const mine = siteRows.filter((r) => r.GroupID === s.id), risk = riskRows.find((r) => r.GroupID === s.id);
+        s.risk = risk ? cell(risk) : null;
         if (!mine.length) { s.kri = null; s.flag = 0; return; }
         const was = s.flag; s.kri = {}; let worst = 0;
-        mine.forEach((r) => { s.kri[r.MetricID] = { score: r.Score, flag: r.Flag, num: r.Numerator, den: r.Denominator }; worst = Math.max(worst, Math.abs(+r.Flag || 0)); });
+        mine.forEach((r) => { s.kri[r.MetricID] = cell(r); worst = Math.max(worst, Math.abs(+r.Flag || 0)); });
         s.flag = Math.min(2, worst);
         if (s.flag === 2 && was < 2) say("Risk signal: site " + s.no + " (" + s.city + ") is red in gsm's review.", "rbqm");
       });
       const red = S.sites.filter((s) => s.flag === 2).length, amber = S.sites.filter((s) => s.flag === 1).length;
       // `flags` keeps which site was flagged on which metric, so a later review can say how long a flag has stood.
-      S.reviews.push({ number: h.number, date: h.date, day: h.day, red, amber, flags: results.filter((r) => r.GroupLevel === "Site" && +r.Flag).map((r) => [r.MetricID, r.GroupID, +r.Flag, +r.Score]) });
+      S.reviews.push({ number: h.number, date: h.date, day: h.day, red, amber, flags: siteRows.filter((r) => +r.Flag).map((r) => [r.MetricID, r.GroupID, +r.Flag, +r.Score]) });
       deliv("reviews").count++;
       say("Risk review " + h.number + " (gsm, " + metrics.length + " metrics): " + red + " red, " + amber + " amber of " + S.sites.filter((s) => s.kri).length + " sites.", "rbqm");
     }

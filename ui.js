@@ -504,10 +504,10 @@
     const head = (t, s) => { $("vizTitle").textContent = t; $("vizSub").textContent = s; };
     try {
       if (kind === "kri") {
-        const csv = window.SimStudy.csv, snap = S.gsm.snap, m = S.gsm.metrics.find((x) => x.MetricID === arg);
-        head(m.Metric + " by site", "gsm.viz 2.4.1 · gsm's risk review " + S.gsm.number + " of " + S.gsm.date + " · scores from gsm.kri, run by workr");
+        const csv = window.SimStudy.csv, snap = S.gsm.snap, nation = (S.gsm.countryMetrics || []).find((x) => x.MetricID === arg), m = nation || S.gsm.metrics.find((x) => x.MetricID === arg);
+        head(m.Metric + (nation ? " by country" : " by site"), "gsm.viz 2.4.1 · gsm's risk review " + S.gsm.number + " of " + S.gsm.date + " · scores from gsm.kri, run by workr");
         const wrap = document.createElement("div"); wrap.style.cssText = "height:min(520px,70vh);position:relative"; const cv = document.createElement("canvas"); wrap.appendChild(cv); body.appendChild(wrap);
-        const mine = S.gsm.results.filter((r) => r.MetricID === arg);
+        const mine = S.gsm.results.filter((r) => r.MetricID === arg && (!nation || r.GroupLevel === "Country"));
         const drawn = window.gsmViz.default.scatterPlot(cv, forGsmViz(mine), m, csv(snap.table("reporting", "Bounds").text).filter((r) => r.MetricID === arg), csv(snap.table("reporting", "Groups").text));
         // What a scenario may read of the review: each site's numbers as gsm gave them, and how many reviews in a row have flagged it.
         const num = (v) => (v === "" || v === null || v === undefined ? null : +v), sum = (k) => mine.reduce((t, r) => t + (+r[k] || 0), 0);
@@ -518,7 +518,7 @@
         const sites = {}; S.gsm.results.forEach((r) => { if (r.GroupLevel === "Site") (sites[r.GroupID] = sites[r.GroupID] || {})[r.MetricID] = { y: +r.Numerator, x: +r.Denominator, flag: num(r.Flag) }; });
         made = { kind: "kri", metric: m.Metric, review: S.gsm.number, scatterChart: drawn && drawn.scales ? drawn : null, numerator: sum("Numerator"), denominator: sum("Denominator"),
           low: mine.filter((r) => +r.Flag < 0).length, high: mine.filter((r) => +r.Flag > 0).length, scored: mine.filter((r) => num(r.Flag) !== null).length,
-          points: mine.map((r) => ({ id: r.GroupID, x: +r.Denominator, y: +r.Numerator, flag: num(r.Flag), score: num(r.Score) === null ? null : r2(r.Score), in_a_row: run(r.GroupID).length, scores: run(r.GroupID) })), sites };
+          points: mine.map((r) => ({ id: r.GroupID, x: +r.Denominator, y: +r.Numerator, flag: num(r.Flag), score: num(r.Score) === null ? null : r2(r.Score), in_a_row: nation ? null : run(r.GroupID).length, scores: run(r.GroupID) })), sites };
       } else if (kind === "trend") {
         // One metric at every review so far, with one site picked out: gsm.viz's time series. `settings.site` is the site's id.
         const csv = window.SimStudy.csv, m = S.gsm.metrics.find((x) => x.MetricID === arg), site = (settings && settings.site) || null, at = S.sites.find((s) => s.id === site);
@@ -661,6 +661,21 @@
       "<br><button data-monitor='" + s.i + "'" + (can ? "" : " disabled") + " style='margin-top:6px'>" + (s.monitor !== null ? "Monitor on the way" : "Send a monitor · $15k") + "</button></div>";
   }
 
+  // gsm's results by country and for the whole study, under the site table. A study file without them shows nothing here
+  // (nor does a browser that holds an older built.js for a few minutes after a release).
+  function countryRisk(kriCells) {
+    const M = S.gsm.countryMetrics || [], C = S.gsm.countries || []; if (!M.length || !C.length) return "";
+    return "<h3>Country risk</h3><table class='kri'><tr><th>Country</th>" + M.map((m) => "<th><button class='lnk' data-kri='" + esc(m.MetricID) + "' title='" + esc(m.Metric) + " by country: open gsm.viz chart'>" + esc(m.Abbreviation) + "</button></th>").join("") + "</tr>" +
+      C.map((c) => "<tr><td>" + esc(c.name) + "</td>" + kriCells(c.kri, M) + "</tr>").join("") +
+      "</table><p class='soft'>The same review by country, from gsm.kri's country metrics." + (C.length <= 3 ? " With so few countries, a score that compares them stays small and can hardly turn red." : "") + "</p>";
+  }
+  function studyLimits() {
+    const L = S.gsm.limits || [], rate = (x) => (x === null ? "–" : (100 * x).toFixed(1) + "%"); if (!L.length) return "";
+    return "<h3>Study limits</h3>" + L.map((q) => { const over = !q.crossed && q.expected !== null && q.rate >= q.expected;
+      return "<p><span class='dot " + (q.crossed === null ? "fx" : q.crossed ? "f2" : over ? "f1" : "f0") + "'></span> <b>" + esc(q.name) + ".</b> " + rate(q.rate) + " (" + esc(q.n) + " of " + esc(q.of) + "), " + (q.limit === null ? "no limit in the file" : "limit " + rate(q.limit)) + ": " + (q.crossed === null ? "not known if crossed" : q.crossed ? "crossed" : "not crossed" + (over ? ", but over the expected " + rate(q.expected) : "")) + ".</p>"; }).join("") +
+      "<p class='soft'>The same review for the whole study, from gsm.qtl. The limit is worked out here with gsm.qtl's formula, from the expected rate in the file and the number of participants.</p>";
+  }
+
   function pWeek() {
     const sn = S.snapshots[S.snapshots.length - 1], word = built() ? "enrolled" : "randomized";
     let h = sel !== null && S.sites[sel] ? siteCard(S.sites[sel]) : "";
@@ -672,11 +687,14 @@
     h += cv("ce", (el) => chart(el, { xmax: xm, ymax: S.cfg.target * 1.05, xl: weekTicks(xm), series: [{ name: "plan", color: "#888", dash: [4, 3], width: 1.5, pts: [[0, 0], [S.cfg.planFrom, 0], [S.cfg.planTo, S.cfg.target], [xm, S.cfg.target]] }, { name: word, color: "#1f3a6e", pts: S.snapshots.map((x) => [x.day, x.rand]) }] }));
     if (built()) {
       if (!S.gsm) return h + "<h3>Site risk</h3><p class='soft'>gsm reviews the sites at each month's end. The first review has not happened yet.</p>";
-      const M = S.gsm.metrics;
-      h += "<h3>Site risk · gsm's review " + S.gsm.number + ", " + esc(S.gsm.date) + "</h3><table class='kri'><tr><th>Site</th><th>Enr.</th>" + M.map((m) => "<th><button class='lnk' data-kri='" + esc(m.MetricID) + "' title='" + esc(m.Metric) + ": open gsm.viz chart'>" + esc(m.Abbreviation) + "</button></th>").join("") + "</tr>";
-      S.sites.forEach((s) => { h += "<tr class='pick" + (sel === s.i ? " sel" : "") + "' data-site='" + s.i + "'><td><span class='dot " + (s.kri ? "f" + s.flag : "fx") + "'></span> " + esc(s.no) + "</td><td>" + s.rand + "</td>" + M.map((m) => { const k = s.kri && s.kri[m.MetricID]; return k ? "<td class='c" + Math.min(2, Math.abs(+k.flag || 0)) + "' title='" + esc(m.Metric) + ": " + k.num + " / " + k.den + "'>" + n1(k.score) + "</td>" : "<td>–</td>"; }).join("") + "</tr>"; });
-      h += "</table><p class='soft'>Scores and flags are gsm's own: its " + M.length + " site metrics, worked out by gsm.kri workflows that workr runs inside study.builder, once a month. Press a column head for gsm.viz's chart of that metric.</p>";
-      return h;
+      const M = S.gsm.metrics, risk = S.gsm.risk;
+      const kriCells = (kri, list) => list.map((m) => { const k = kri && kri[m.MetricID]; return k ? "<td class='c" + Math.min(2, Math.abs(+k.flag || 0)) + "' title='" + esc(m.Metric) + ": " + esc(k.num) + " / " + esc(k.den) + "'>" + n1(k.score) + "</td>" : "<td>–</td>"; }).join("");
+      h += "<h3>Site risk · gsm's review " + S.gsm.number + ", " + esc(S.gsm.date) + "</h3><table class='kri'><tr><th>Site</th><th>Enr.</th>" + M.map((m) => "<th><button class='lnk' data-kri='" + esc(m.MetricID) + "' title='" + esc(m.Metric) + ": open gsm.viz chart'>" + esc(m.Abbreviation) + "</button></th>").join("") +
+        (risk ? "<th title='" + esc(risk.Metric) + ": gsm&#39;s weighted sum of a site&#39;s flags, 0 to 100'>" + esc(risk.Abbreviation) + "</th>" : "") + "</tr>";
+      S.sites.forEach((s) => { h += "<tr class='pick" + (sel === s.i ? " sel" : "") + "' data-site='" + s.i + "'><td><span class='dot " + (s.kri ? "f" + s.flag : "fx") + "'></span> " + esc(s.no) + "</td><td>" + s.rand + "</td>" + kriCells(s.kri, M) +
+        (!risk ? "" : s.risk ? "<td title='" + esc(risk.Metric) + ": " + esc(s.risk.num) + " / " + esc(s.risk.den) + "'>" + n1(s.risk.score) + "</td>" : "<td>–</td>") + "</tr>"; });
+      h += "</table><p class='soft'>Scores and flags are gsm's own: its " + M.length + " site metrics, worked out by gsm.kri workflows that workr runs inside study.builder, once a month. Press a column head for gsm.viz's chart of that metric." + (risk ? " The last column is gsm's site risk score: a weighted sum of the site's flags, 0 to 100." : "") + "</p>";
+      return h + countryRisk(kriCells) + studyLimits();
     }
     h += "<h3>Site risk · since each site's last monitoring visit</h3><table><tr><th>Site</th><th>Rand.</th><th title='Adverse events per patient-week'>AE /pt-wk</th><th title='Queries per 100 records'>Queries /100</th><th title='Days from visit to data entry'>Entry days</th><th></th></tr>";
     S.sites.forEach((s) => { const k = s.kri;
