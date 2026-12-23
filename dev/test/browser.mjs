@@ -43,6 +43,7 @@
 
 import { createRequire } from 'module';
 import path from 'path';
+import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { serve } from './serve.mjs';
 
@@ -103,6 +104,160 @@ try {
     });
     check(card.title && card.text && card.kind === 'summary_large_image', `link card: a title, a description and the large picture kind ("${card.title}")`);
     check(/^https:\/\/jwildfire\.github\.io\/sim\.study\//.test(card.image) && card.w === 1200 && card.h === 630, `link card: the picture has a full https address and is ${card.w} by ${card.h}`);
+  }
+
+  // ---- Data cleaning and the protocol, on a small study that has queries, data entry and data changes ----
+  // test/fixtures/queries-study.json is a few dozen rows of study.builder's monitoring preset (test/fixtures/make-queries-study.mjs
+  // makes it). The expected counts are worked out here, from the fixture's own rows, and compared with what the page counts on
+  // every day: a row is on the clock the day it could first exist (a query: raised; data entry: visit day plus its lag; a data
+  // change: the entry day of its form) and a closed query closes `queryage` days after it was raised.
+  {
+    const fx = JSON.parse(readFileSync(path.join(ROOT, 'test/fixtures/queries-study.json'), 'utf8'));
+    const rowsOf = (id) => { const [h, ...rs] = fx.study.layers[0].tables.find((t) => t.id === id).text.trim().split('\n').map((l) => l.slice(1, -1).split('","')); return rs.map((r) => Object.fromEntries(h.map((k, i) => [k, r[i]]))); };
+    const ms = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+    const t0 = ms(rowsOf('SITE')[0].site_active_dt), dayOf = (d) => Math.max(0, Math.round((ms(d) - t0) / 864e5));
+    const LAST = dayOf(fx.study.snapshot_date), cap = (d) => Math.min(d, LAST);
+    const Q = rowsOf('QUERY'), E = rowsOf('DATAENT'), C = rowsOf('DATACHG');
+    const entryDay = (r) => { const e = E.find((x) => x.subject_nsv === r.subject_nsv && x.visnam === r.visnam && x.form === r.form && x.visit_date === r.visit_date); return cap(dayOf(e.visit_date) + +e.data_entry_lag); };
+    const exp = (d) => ({ QUERY: Q.filter((r) => cap(dayOf(r.created)) <= d).length,
+      closed: Q.filter((r) => r.querystatus === 'Closed' && cap(dayOf(r.created) + +r.queryage) <= d).length,
+      DATAENT: E.filter((r) => cap(dayOf(r.visit_date) + +r.data_entry_lag) <= d).length,
+      DATACHG: C.filter((r) => +r.n_changes > 0 && entryDay(r) <= d).length,
+      byVisitDay: E.filter((r) => cap(dayOf(r.visit_date)) <= d).length });
+    const want = Array.from({ length: LAST + 4 }, (_, d) => exp(d));
+    const cp = await newPage({ viewport: { width: 1280, height: 810 } });
+    const cerrors = []; cp.on('pageerror', (e) => cerrors.push(e.message));
+    await cp.goto(server.url + '#about=off');
+    await cp.waitForFunction(() => window.__sim && window.__sim.S && window.__sim.S.cfg);
+    const pilotText = await cp.evaluate(() => { const sim = window.__sim; sim.seek(60); sim.tab = 'clean'; sim.render(); return document.getElementById('panel').innerText.replace(/\s+/g, ' ').trim(); });
+    const pilotHQ = await cp.evaluate(() => { const sim = window.__sim; sim.tab = 'over'; sim.render(); const P = document.getElementById('panel'); return { heads: [...P.querySelectorAll('h3')].map((h) => h.textContent), text: P.innerText, visits: sim.S.visits.length, sum: [...P.querySelectorAll('details summary')].map((x) => x.textContent), open: [...P.querySelectorAll('details')].map((x) => x.open) }; });
+    // the fixture, played forward a day at a time
+    const fwd = await cp.evaluate(async (last) => {
+      const sim = window.__sim, study = await window.StudyBuilder.openStudy(await (await fetch('/test/fixtures/queries-study.json')).json());
+      await sim.start('built', null, study, 'fixture-queries');
+      const rows = [];
+      for (let n = 0; n < last + 4; n++) { sim.tick(); const S = sim.S; rows.push({ day: S.day, QUERY: S.total.QUERY, closed: S.qClosed, open: S.openQ, DATAENT: S.total.DATAENT, DATACHG: S.total.DATACHG }); }
+      return { rows, forms: sim.S.forms.map((f) => f[0]), cuts: sim.S.cuts.map((c) => [c.day, c.qo, c.qc, c.open]) };
+    }, LAST);
+    check(['QUERY', 'DATAENT', 'DATACHG'].every((k) => fwd.forms.includes(k)), `data cleaning: the study with queries lists its query, data-entry and data-change tables (${fwd.forms.join(', ')})`);
+    const bad = fwd.rows.map((r, d) => ['QUERY', 'closed', 'DATAENT', 'DATACHG'].filter((k) => r[k] !== want[d][k]).map((k) => `day ${d} ${k} ${r[k]} not ${want[d][k]}`)).flat();
+    check(fwd.rows.length === LAST + 4 && bad.length === 0, `data cleaning: on each of ${LAST + 4} days the counts of queries raised, queries closed, data entry and data changes are those worked out from the rows` + (bad.length ? ` (${bad.slice(0, 3).join('; ')})` : ''));
+    const end = want[LAST];
+    check(end.QUERY === Q.length && end.closed === Q.filter((r) => r.querystatus === 'Closed').length && end.DATAENT === E.length && end.DATACHG === C.filter((r) => +r.n_changes > 0).length && fwd.rows.slice(LAST).every((r) => r.QUERY === end.QUERY && r.closed === end.closed && r.DATAENT === end.DATAENT && r.DATACHG === end.DATACHG),
+      `data cleaning: on the last day every row is in (${end.QUERY} queries, ${end.closed} closed; ${end.DATAENT} data entries; ${end.DATACHG} data changes of ${C.length} rows, the rest recording none) and it stays so after`);
+    const early = want.findIndex((w, d) => w.DATAENT < w.byVisitDay && d < LAST);
+    check(early >= 0 && fwd.rows.every((r, d) => r.DATAENT <= want[d].byVisitDay), `data cleaning: a data entry is counted on its entry day, visit day plus its lag, not on its visit day (day ${early}: ${early >= 0 ? fwd.rows[early].DATAENT : '–'} entries, ${early >= 0 ? want[early].byVisitDay : '–'} visits dated)`);
+    const midClose = Q.filter((r) => r.querystatus === 'Closed' && dayOf(r.created) + +r.queryage < LAST).length;
+    check(midClose > 0 && fwd.rows.every((r) => r.open >= 0 && r.open === r.QUERY - r.closed) && fwd.rows[LAST].open === Q.length - end.closed && fwd.rows[LAST].open > 0 && fwd.rows.some((r, d) => d && r.open < fwd.rows[d - 1].open),
+      `data cleaning: ${midClose} queries close before the last day, the open count goes down on the days they close, and open and answered queries stay open (${fwd.rows[LAST].open} open on the last day)`);
+    check(fwd.cuts.every(([d, qo, qc, open]) => open === fwd.rows[d].open && qc === fwd.rows[d].closed - (d ? fwd.rows[d - 1].closed : 0) && qo === fwd.rows[d].QUERY - (d ? fwd.rows[d - 1].QUERY : 0)), 'data cleaning: each daily cut says how many queries were raised and closed that day, and how many were open');
+    // seek forward and back, and Back: the same numbers as playing forward, in the counts and on the panel
+    const panelAt = (d, how) => cp.evaluate(({ d, how }) => { const sim = window.__sim; if (how === 'back') { sim.seek(d + 1); sim.back(); } else sim.seek(d); sim.tab = 'clean'; sim.render();
+      const P = document.getElementById('panel'), rows = [...P.querySelectorAll('table tr')].slice(1).map((r) => [...r.children].map((c) => c.textContent));
+      return { day: sim.S.day, stats: Object.fromEntries([...P.querySelectorAll('.stat')].map((s) => [s.querySelector('span').textContent, +s.querySelector('b').textContent])), rows: Object.fromEntries(rows.map((r) => [r[1], +r[3]])), none: /Nothing to clean/.test(P.textContent), chart: !!P.querySelector('canvas#cq') }; }, { d, how });
+    const seekBad = [];
+    for (const [d, how] of [[LAST, 'seek'], [3, 'seek'], [100, 'seek'], [40, 'back'], [LAST + 2, 'seek'], [0, 'seek'], [77, 'seek'], [LAST - 1, 'back'], [12, 'seek']]) {
+      const g = await panelAt(d, how), w = want[d];
+      const ok = g.day === d && !g.none && g.chart && g.stats['queries raised'] === w.QUERY && g.stats['queries closed'] === w.closed && g.stats['open now'] === w.QUERY - w.closed && g.rows['QUERY.csv'] === w.QUERY && g.rows['DATAENT.csv'] === w.DATAENT && g.rows['DATACHG.csv'] === w.DATACHG;
+      if (!ok) seekBad.push(`${how} ${d}: ${JSON.stringify(g)} wanted ${JSON.stringify(w)}`);
+    }
+    check(seekBad.length === 0, 'data cleaning: after a seek forward, a seek back and Back, the panel shows the counts that playing forward gives (raised, closed, open, the three tables, the open-queries chart)' + (seekBad.length ? ` (${seekBad[0].slice(0, 300)})` : ''));
+    check(pilotText === 'Data cleaning Queries raised and answered, data entry and data changes. Nothing to clean in this study file. It was built without the query, data-entry and data-change tables, which gsm.datasim can make. A study built with them fills this department.', `data cleaning: the pilot study has none of these tables and its panel reads as before ("${pilotText.slice(0, 60)}…")`);
+    // the protocol, on the HQ tab
+    const hq = (without) => cp.evaluate(async (without) => {
+      const sim = window.__sim, json = await (await fetch('/test/fixtures/queries-study.json')).json();
+      if (without) { json.settings.protocol = null; json.settings.efficacy = null; }
+      const study = await window.StudyBuilder.openStudy(json);
+      await sim.start('built', null, study, 'fixture-hq'); sim.seek(40); sim.tab = 'over'; sim.render();
+      const P = document.getElementById('panel');
+      return { heads: [...P.querySelectorAll('h3')].map((h) => h.textContent), text: P.textContent, imgs: P.querySelectorAll('img').length, bolds: [...P.querySelectorAll('b')].filter((b) => b.textContent === 'bold').length, xss: window.__protocolXss === undefined,
+        details: [...P.querySelectorAll('details')].map((d) => [d.open, d.querySelector('summary').textContent]), tables: [...P.querySelectorAll('table')].map((t) => t.rows.length), visits: sim.S.visits.map((v) => [v.n, v.d]), deliv: sim.S.deliverables.find((x) => x.key === 'protocol').status };
+    }, without);
+    const hf = await hq(false), proto = fx.settings.protocol;
+    check(hf.heads.includes('Protocol') && hf.text.includes('Title. ' + proto.title) && proto.title.includes('<img'), 'protocol: the HQ tab shows the protocol\'s title as the file has it, its HTML as text');
+    check(hf.imgs === 0 && hf.bolds === 0 && hf.xss && hf.text.includes('Week 2 <b>bold</b>') && hf.text.includes('<img src=x onerror='), 'protocol: HTML in the title and a visit name is shown as text: no image, no bold, no script ran');
+    const sched = hf.details.find((d) => /Visit schedule/.test(d[1]));
+    check(!!sched && sched[0] === false && sched[1] === `Visit schedule · ${proto.visits.length} visits` && hf.tables.includes(proto.visits.length + 1), `protocol: the ${proto.visits.length}-visit schedule is a table of name, day and window, folded away until opened`);
+    check(!/Arms\./.test(hf.text.slice(hf.text.indexOf('Protocol'))) && hf.details.some((d) => /Objectives and endpoints · 2 objectives/.test(d[1]) && d[0] === false), 'protocol: the arms are not listed a second time, and the objectives and endpoints are folded away');
+    check(hf.visits.length === proto.visits.length && hf.visits[1][0] === proto.visits[1].name && hf.visits[1][1] === proto.visits[1].day && hf.deliv === 'done', `protocol: the study's own visit list holds the protocol's ${hf.visits.length} visits`);
+    check(pilotHQ.heads.includes('Protocol') && /Title\. LZZT/.test(pilotHQ.text) && /Xanomeline High Dose/.test(pilotHQ.text) && pilotHQ.visits === 16 && pilotHQ.sum.some((x) => /Visit schedule · 16 visits/.test(x)) && pilotHQ.open.every((o) => !o), `protocol: the pilot study's HQ tab shows its title ("LZZT", as the file has it), arms and ${pilotHQ.visits}-visit schedule`);
+    const none = await hq(true);
+    check(!none.heads.includes('Protocol') && none.visits.length === 0 && none.deliv === 'missing' && !/Visit schedule|Objectives and endpoints/.test(none.text), 'protocol: a study with no protocol shows no Protocol part and keeps no visit list');
+    // an opened section stays open while the clock runs (the panel is built afresh on every render), and keeps the keyboard focus
+    await cp.evaluate(async () => { const sim = window.__sim, study = await window.StudyBuilder.openStudy(await (await fetch('/test/fixtures/queries-study.json')).json()); await sim.start('built', null, study, 'fixture-open'); sim.seek(3); sim.tab = 'over'; sim.render(); });
+    await cp.click('#panel summary:has-text("Visit schedule")'); await cp.click('#panel summary:has-text("Objectives and endpoints")');
+    await cp.focus('#panel summary:has-text("Objectives and endpoints")');
+    const dayBefore = await cp.evaluate(() => window.__sim.S.day);
+    await cp.keyboard.press('Enter'); await cp.waitForTimeout(150); await cp.keyboard.press('Enter'); await cp.waitForTimeout(150); // closes and opens it again by keyboard
+    await cp.evaluate(() => { document.getElementById('play').click(); });
+    await cp.waitForTimeout(1600);
+    const kept = await cp.evaluate(() => ({ day: window.__sim.S.day, open: [...document.querySelectorAll('#panel details')].map((d) => d.open), focus: document.activeElement.textContent }));
+    check(kept.day > dayBefore + 1 && kept.open.length === 2 && kept.open.every(Boolean) && /^Objectives and endpoints/.test(kept.focus), `protocol: the schedule and the objectives, opened, are still open after the clock ran from day ${dayBefore} to ${kept.day}, and the keyboard focus is still on the summary`);
+    await cp.click('#panel summary:has-text("Visit schedule")'); await cp.waitForTimeout(700);
+    check(await cp.evaluate(() => [...document.querySelectorAll('#panel details')].map((d) => d.open).join()) === 'false,true', 'protocol: closing one section keeps it closed while the clock runs, and the other stays open');
+    await cp.evaluate(async () => { const study = await window.StudyBuilder.openStudy(await (await fetch('/test/fixtures/queries-study.json')).json()); await window.__sim.start('built', null, study, 'fixture-other'); window.__sim.tab = 'over'; window.__sim.render(); });
+    check(await cp.evaluate(() => [...document.querySelectorAll('#panel details')].every((d) => !d.open)), 'protocol: opening another study folds the sections again');
+
+    // the protocol part is not rebuilt while the clock runs: scrolling, mouse presses and the Space key behave as on any page
+    await cp.evaluate(async () => { const sim = window.__sim, study = await window.StudyBuilder.openStudy(await (await fetch('/test/fixtures/queries-study.json')).json()); await sim.start('built', null, study, 'fixture-keys'); sim.seek(3); sim.tab = 'over'; sim.render(); });
+    await cp.click('#panel summary:has-text("Visit schedule")');
+    await cp.focus('#panel summary:has-text("Objectives and endpoints")'); // below the opened schedule, out of view when the panel is at the top
+    await cp.evaluate(() => { const P = document.getElementById('panel'); P.scrollTop = P.scrollHeight; P.scrollTop = 0; document.getElementById('play').click(); });
+    await cp.waitForTimeout(1300);
+    const scrolled = await cp.evaluate(() => ({ top: document.getElementById('panel').scrollTop, max: document.getElementById('panel').scrollHeight - document.getElementById('panel').clientHeight, day: window.__sim.S.day }));
+    check(scrolled.max > 100 && scrolled.top === 0 && scrolled.day > 3, `protocol: with a section open and the clock running, the panel stays scrolled to the top (scrollTop ${scrolled.top} of ${scrolled.max}, day ${scrolled.day})`);
+    const states = [];
+    for (let k = 0; k < 6; k++) { await cp.click('#panel summary:has-text("Objectives and endpoints")', { delay: 150 }); await cp.waitForTimeout(60); states.push(await cp.evaluate(() => [...document.querySelectorAll('#panel details')].find((d) => /^Objectives/.test(d.querySelector('summary').textContent)).open)); }
+    check(states.join() === 'true,false,true,false,true,false', `protocol: a mouse press held 150 ms on a summary opens or closes the section every time while the clock runs (${states.join(' ')})`);
+    await cp.evaluate(() => { document.getElementById('play').click(); }); // pause
+    const sp0 = await cp.evaluate(() => ({ day: window.__sim.S.day, playing: document.getElementById('play').getAttribute('aria-label') }));
+    await cp.focus('#panel summary:has-text("Visit schedule")');
+    const wasOpen = await cp.evaluate(() => document.querySelector('#panel details').open);
+    await cp.keyboard.press('Space'); await cp.waitForTimeout(700);
+    const sp1 = await cp.evaluate(() => ({ day: window.__sim.S.day, playing: document.getElementById('play').getAttribute('aria-label'), open: document.querySelector('#panel details').open }));
+    check(sp0.playing === 'Play' && sp1.playing === 'Play' && sp1.day === sp0.day && sp1.open !== wasOpen, 'protocol: Space on a summary opens or closes the section and does not start the clock');
+    // an odd number in a lag or an age never stops a study opening
+    const odd = await cp.evaluate(async (last) => {
+      const sim = window.__sim, json = await (await fetch('/test/fixtures/queries-study.json')).json(), vals = ['-1', '2.5', '-9999', 'abc', '', '0', '7'];
+      for (const [id, col] of [['DATAENT', 'data_entry_lag'], ['QUERY', 'queryage']]) {
+        const t = json.study.layers[0].tables.find((x) => x.id === id), lines = t.text.trim().split('\n'), at = lines[0].slice(1, -1).split('","').indexOf(col);
+        t.text = lines.map((l, i) => { if (!i) return l; const c = l.slice(1, -1).split('","'); c[at] = vals[i % vals.length]; return '"' + c.join('","') + '"'; }).join('\n') + '\n';
+      }
+      const study = await window.StudyBuilder.openStudy(json); await sim.start('built', null, study, 'fixture-odd');
+      const rows = []; for (let n = 0; n < last + 4; n++) { sim.tick(); const S = sim.S; rows.push([S.total.QUERY, S.qClosed, S.openQ, S.total.DATAENT]); }
+      return { kind: sim.S.kind, rows };
+    }, LAST);
+    check(odd.kind === 'built' && odd.rows[LAST][0] === Q.length && odd.rows[LAST][3] === E.length && odd.rows.every((r) => r[2] >= 0 && r[1] <= r[0]), 'data cleaning: a negative, fractional or non-numeric lag or age (-1, 2.5, -9999, text, nothing) does not stop the study opening, and no query closes before it was raised');
+    // the sites that sent data are named on a day with only data-entry rows
+    const levels = await cp.evaluate(async () => {
+      // the pilot as a fuller study.builder file would give it: metrics by country and for the study, and a site risk score
+      const sim = window.__sim, csv = window.SimStudy.csv; await sim.start('built'); const study = sim.S.study;
+      const more = (text) => { const rows = csv(text), heads = Object.keys(rows[0]), q = (v) => '"' + String(v === undefined ? '' : v).replace(/"/g, '""') + '"';
+        const add = [['Analysis_cou0001', 'Country'], ['Analysis_qtl0002', 'Study'], ['Analysis_srs0001', 'Site']].map(([id, level]) => Object.assign({}, rows[0], { MetricID: id, GroupLevel: level }));
+        return [heads.map(q).join(',')].concat(rows.concat(add).map((r) => heads.map((h) => q(r[h])).join(','))).join('\n'); };
+      const wrap = (s) => new Proxy(s, { get: (o, k) => { if (k === 'table') return (l, id) => { const x = o.table(l, id); return x && l === 'reporting' && id === 'Metrics' ? { text: more(x.text) } : x; };
+        if (k === 'at') return (d) => { const x = o.at(d); return x && wrap(x); }; const v = o[k]; return typeof v === 'function' ? v.bind(o) : v; } });
+      const run = (s) => { const E = window.SimStudy.fromBuilt(s, window.SIM_STUDY_FILE); while (E.day < 40) E.step(); return { ids: E.gsm.metrics.map((m) => m.MetricID), news: E.news.filter((x) => /Risk review/.test(x.text)).map((x) => x.text), flags: E.sites.map((x) => x.flag) }; };
+      return { rows: csv(more(study.table('reporting', 'Metrics').text)).length, plain: run(study), fuller: run(wrap(study)) };
+    });
+    check(levels.rows === 11 && levels.plain.ids.length === 8 && JSON.stringify(levels.plain) === JSON.stringify(levels.fuller), `a study file with country, study and risk-score metrics shows its site metrics only (${levels.plain.ids.length} and ${levels.fuller.ids.length})`);
+    const only = fwd.cuts.length && await cp.evaluate(async () => { const sim = window.__sim, study = await window.StudyBuilder.openStudy(await (await fetch('/test/fixtures/queries-study.json')).json()); await sim.start('built', null, study, 'fixture-sites'); let n = 0; while (sim.S.day < 200 && n++ < 400) sim.tick();
+      return sim.S.cuts.filter((c) => c.DATAENT > 0 && c.n === c.DATAENT + c.QUERY + c.DATACHG && c.QUERY === 0 && c.DATACHG === 0).map((c) => [c.day, c.senders.length]); });
+    check(only.length > 0 && only.every(([, s]) => s === 1), `data cleaning: a day with only data-entry rows names the site that sent them (${only.length} such days, each with 1 site)`);
+    // a QUERY table read by another date column has row counts only
+    const alt = await cp.evaluate(async () => { const sim = window.__sim, json = await (await fetch('/test/fixtures/queries-study.json')).json();
+      const t = json.study.layers[0].tables.find((x) => x.id === 'QUERY'); t.text = t.text.replace('"created"', '"raised_dt"');
+      const study = await window.StudyBuilder.openStudy(json); await sim.start('built', null, study, 'fixture-alt'); sim.seek(150); sim.tab = 'clean'; sim.render(); const P = document.getElementById('panel');
+      return { stats: P.querySelectorAll('.stat').length, rows: [...P.querySelectorAll('table tr')].map((r) => r.textContent), open: sim.S.openQ }; });
+    check(alt.stats === 0 && alt.open === 0 && alt.rows.some((r) => /QUERY\.csv/.test(r)), 'data cleaning: a query table with no created column, read by another date column, shows row counts and no open or closed counts');
+    // one objective is "1 objective"
+    const one = await cp.evaluate(async () => { const sim = window.__sim, json = await (await fetch('/test/fixtures/queries-study.json')).json(); json.settings.protocol.design.objectives = json.settings.protocol.design.objectives.slice(0, 1);
+      const study = await window.StudyBuilder.openStudy(json); await sim.start('built', null, study, 'fixture-one'); sim.tab = 'over'; sim.render(); return [...document.querySelectorAll('#panel summary')].map((s) => s.textContent); });
+    check(one.some((s) => s === 'Objectives and endpoints · 1 objective'), `protocol: one objective reads "1 objective" (${one.join(' | ')})`);
+    const arc = await cp.evaluate(() => { const sim = window.__sim; sim.start('arcade', 301); sim.tab = 'over'; sim.render(); const P = document.getElementById('panel'); return { heads: [...P.querySelectorAll('h3')].map((h) => h.textContent), visits: sim.S.visits.length }; });
+    check(!arc.heads.includes('Protocol') && arc.heads.includes('Visits') && arc.visits === 7, 'protocol: the made-up trial\'s HQ tab is as before (its own Visits table, no Protocol part)');
+    check(cerrors.length === 0, 'data cleaning and protocol: no page error' + (cerrors.length ? ` (${cerrors[0]})` : ''));
+    await cp.close();
   }
 
   if (ALL) {
