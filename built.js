@@ -121,7 +121,7 @@
       rows.forEach((r) => {
         if (dm && id === "DATACHG" && !(+r.n_changes > 0)) return;
         const di = clamp(dm ? dayOfRow(id, r) : D(r[c])), d = days[di], si = r.invid in siteIx ? siteIx[r.invid] : r.subjid in subjSite ? subjSite[r.subjid] : nsvSite[r.subject_nsv];
-        d.n[id] = (d.n[id] || 0) + 1; if (si !== undefined) d.senders.add(si);
+        d.n[id] = (d.n[id] || 0) + 1; if (si !== undefined && id !== "QUERY") d.senders.add(si); // a query is raised to a site, not sent by it
         if (dm && id === "QUERY" && r.querystatus === "Closed") { const created = D(r.created); days[clamp(created === null ? null : created + span(r.queryage))].qc++; }
         if (id === "ENROLL") d.ev.push(["enroll", si, r.enrollyn === "Y", r.subjid]);
         if (id === "AE") d.ev.push(["ae", si, { id: r.subjid, arm: subjArm[r.subjid], ser: r.aeser === "Y", sev: +r.aetoxgr >= 3 ? 2 : +r.aetoxgr === 2 ? 1 : 0 }]);
