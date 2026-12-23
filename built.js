@@ -57,12 +57,15 @@
     let t0 = Math.min.apply(null, SITE.map((r) => ms(r.site_active_dt)).filter(Boolean));
     const D = (s) => { const m = ms(s); return m === null ? null : Math.max(0, Math.round((m - t0) / 864e5)); };
     const last = D(study.snapshotDate);
-    const clamp = (d) => (d === null ? last : Math.min(d, last));
+    // the one place a day index is made: a whole number from 0 to the last day (a missing or odd date counts on the last day)
+    const clamp = (d) => (d === null || !isFinite(d) ? last : Math.max(0, Math.min(Math.floor(d), last)));
+    // a lag or an age is a number of days from 0 up; anything else counts as 0
+    const span = (x) => { const n = +x; return isFinite(n) && n > 0 ? n : 0; };
 
     const S = {
       kind: "built", study, day: -1, phase: "start-up", done: false, unblinded: false, auto: false, last,
       sites: [], subjects: [], aes: [], cuts: [], snapshots: [], news: [], milestones: [], reviews: [], gsm: null,
-      openQ: 0, qClosed: 0, pending: 0, nRand: 0, nScreened: 0, results: null, total: {}, forms: [], spent: 0,
+      openQ: 0, qClosed: 0, queryStatus: false, pending: 0, nRand: 0, nScreened: 0, results: null, total: {}, forms: [], spent: 0,
       packages: study.packages || {}, key: (study.manifest && study.manifest.key) || file.key || "",
       visits: [], protocolFacts: null, cfg: {
         id: STUDY.studyid || "study", nick: STUDY.nickname || "", phase: STUDY.phase || "", indication: STUDY.protocol_indication || "",
@@ -82,8 +85,8 @@
       S.sites.push({ i, id: r.invid, no: String(r.invid).replace(/^SITE/, ""), city: r.City || "", country: r.Country || "", pi: r.InvestigatorLastName || "",
         actDay: D(r.site_active_dt) || 0, active: false, screened: 0, rand: 0, completed: 0, dropped: 0, aeN: 0, pdN: 0, on: 0, flag: 0, kri: null, monitor: null, visitsBy: 0 });
     });
-    const subjSite = {}, subjArm = {};
-    SUBJ.forEach((r) => { subjSite[r.subjid] = siteIx[r.invid]; subjArm[r.subjid] = r.arm; });
+    const subjSite = {}, subjArm = {}, nsvSite = {};
+    SUBJ.forEach((r) => { subjSite[r.subjid] = siteIx[r.invid]; subjArm[r.subjid] = r.arm; if (r.subject_nsv) nsvSite[r.subject_nsv] = siteIx[r.invid]; });
     S.arms = Array.from(new Set(SUBJ.map((r) => r.arm).filter(Boolean))).sort((a, b) => (/placebo/i.test(a) ? -1 : /placebo/i.test(b) ? 1 : a < b ? -1 : 1));
 
     // every dated row, on its day
@@ -99,11 +102,11 @@
     //    visit, form and visit date in DATAENT, which matches every row of the monitoring study). With no such entry:
     //    the visit day, the earliest it can be. A row with `n_changes` of 0 is a field kept as entered, not a change,
     //    and is not counted.
-    const DM = { QUERY: ["created", "querystatus"], DATAENT: ["visit_date", "data_entry_lag"], DATACHG: ["visit_date", "n_changes"] };
+    const DM = { QUERY: ["created", "querystatus", "queryage"], DATAENT: ["visit_date", "data_entry_lag"], DATACHG: ["visit_date", "n_changes"] };
     const entered = new Map(), entryKey = (r) => r.subject_nsv + "|" + r.visnam + "|" + r.form + "|" + r.visit_date;
     const dayOfRow = (id, r) => {
       if (id === "QUERY") return D(r.created);
-      const visit = D(r.visit_date), lag = id === "DATAENT" ? +r.data_entry_lag || 0 : 0;
+      const visit = D(r.visit_date), lag = id === "DATAENT" ? span(r.data_entry_lag) : 0;
       if (id === "DATAENT") { const at = visit === null ? null : visit + lag; entered.set(entryKey(r), at); return at; }
       return entered.has(entryKey(r)) ? entered.get(entryKey(r)) : visit;
     };
@@ -113,12 +116,13 @@
       const dm = DM[id] && DM[id].every((k) => k in rows[0]);
       const c = dm ? id : col && col in rows[0] ? col : Object.keys(rows[0]).find((k) => /(_dt|dtm|dts)$/i.test(k));
       if (!c) return;
+      if (id === "QUERY" && dm) S.queryStatus = true; // closed and open counts need both columns; a QUERY table read by another date column has row counts only
       S.forms.push([id, label]); S.total[id] = 0;
       rows.forEach((r) => {
         if (dm && id === "DATACHG" && !(+r.n_changes > 0)) return;
-        const di = clamp(dm ? dayOfRow(id, r) : D(r[c])), d = days[di], si = r.invid in siteIx ? siteIx[r.invid] : subjSite[r.subjid];
+        const di = clamp(dm ? dayOfRow(id, r) : D(r[c])), d = days[di], si = r.invid in siteIx ? siteIx[r.invid] : r.subjid in subjSite ? subjSite[r.subjid] : nsvSite[r.subject_nsv];
         d.n[id] = (d.n[id] || 0) + 1; if (si !== undefined) d.senders.add(si);
-        if (dm && id === "QUERY" && r.querystatus === "Closed") { const created = D(r.created); days[clamp(created === null ? null : created + (+r.queryage || 0))].qc++; }
+        if (dm && id === "QUERY" && r.querystatus === "Closed") { const created = D(r.created); days[clamp(created === null ? null : created + span(r.queryage))].qc++; }
         if (id === "ENROLL") d.ev.push(["enroll", si, r.enrollyn === "Y", r.subjid]);
         if (id === "AE") d.ev.push(["ae", si, { id: r.subjid, arm: subjArm[r.subjid], ser: r.aeser === "Y", sev: +r.aetoxgr >= 3 ? 2 : +r.aetoxgr === 2 ? 1 : 0 }]);
         if (id === "PD") d.ev.push(["pd", si]);
@@ -212,7 +216,7 @@
       const cut = { day: d, n: 0, senders: Array.from(src.senders), qo: 0, qc: 0, open: 0, pd: 0 };
       S.forms.forEach(([id]) => { cut[id] = src.n[id] || 0; cut.n += cut[id]; S.total[id] += cut[id]; });
       // queries: raised and closed today, and what is still open (Open and Answered, until closed) as the clock stands
-      if (S.total.QUERY !== undefined) { cut.qo = cut["QUERY"]; cut.qc = src.qc; S.qClosed += cut.qc; cut.open = S.openQ = S.total.QUERY - S.qClosed; }
+      if (S.queryStatus) { cut.qo = cut["QUERY"]; cut.qc = src.qc; S.qClosed += cut.qc; cut.open = S.openQ = S.total.QUERY - S.qClosed; }
       S.sites.forEach((s) => { if (!s.active && d >= s.actDay) { s.active = true; say("Site " + s.no + " (" + s.city + ", " + s.country + ") is open.", "site"); if (S.phase === "start-up") S.phase = "enrolling"; } });
       src.ev.forEach((e) => {
         const s = S.sites[e[1]]; if (!s) return;

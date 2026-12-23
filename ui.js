@@ -582,9 +582,6 @@
     const d = Math.max(0, S.day);
     return "<p id='clockLine' class='soft'>" + date(d) + " · day " + d + " · week " + (Math.floor(d / 7) + 1) + " · " + (built() ? S.nRand + " of " + S.cfg.target + " enrolled" : "$" + (S.spent / 1e6).toFixed(1) + "M spent so far") + "</p>";
   }
-  // The folded parts of the protocol that the visitor has opened. The panel is built afresh on every render, so they are kept here
-  // and drawn open again, until the visitor closes them or opens another study.
-  const openParts = new Set();
   // The protocol part of the HQ tab: what the study file's protocol says (built.js reads it as text and numbers), each text escaped.
   function protocolPart() {
     const P = S.protocolFacts; if (!P) return "";
@@ -592,9 +589,9 @@
     let h = "<h3>Protocol</h3><p><b>Title.</b> " + esc(P.title) + "</p>";
     if (P.visits.length) {
       const t = "<table><tr><th>Visit</th><th class='num'>Day</th><th class='num'>Window</th></tr>" + P.visits.map((v) => "<tr><td>" + esc(v.n) + "</td><td class='num'>" + v.d + "</td><td class='num'>" + win(v) + "</td></tr>").join("") + "</table>";
-      h += P.visits.length > 6 ? "<details data-part='schedule'" + (openParts.has("schedule") ? " open" : "") + "><summary>Visit schedule · " + P.visits.length + " visits</summary>" + t + "</details>" : "<p><b>Visit schedule.</b></p>" + t;
+      h += P.visits.length > 6 ? "<details><summary>Visit schedule · " + P.visits.length + " visits</summary>" + t + "</details>" : "<p><b>Visit schedule.</b></p>" + t;
     }
-    if (P.objectives.length) h += "<details data-part='objectives'" + (openParts.has("objectives") ? " open" : "") + "><summary>Objectives and endpoints · " + P.objectives.length + " objectives</summary>" + P.objectives.map((o) => "<p><b>" + esc(o.level || "Objective") + ".</b> " + esc(o.text) + "</p>" + o.endpoints.map((e) => "<p class='soft'>" + esc(e.level || "Endpoint") + ": " + esc(e.text) + "</p>").join("")).join("") + "</details>";
+    if (P.objectives.length) h += "<details><summary>Objectives and endpoints · " + P.objectives.length + (P.objectives.length === 1 ? " objective" : " objectives") + "</summary>" + P.objectives.map((o) => "<p><b>" + esc(o.level || "Objective") + ".</b> " + esc(o.text) + "</p>" + o.endpoints.map((e) => "<p class='soft'>" + esc(e.level || "Endpoint") + ": " + esc(e.text) + "</p>").join("")).join("") + "</details>";
     return h;
   }
 
@@ -614,7 +611,6 @@
       h += "<h3>By country · as of " + esc(S.gsm.date) + ", snapshot " + S.gsm.number + "</h3><table><tr><th>Country</th><th>Sites</th><th>Participants</th></tr>" + O.countries.map((c) => "<tr><td>" + esc(c.country) + "</td><td>" + c.sites + "</td><td>" + c.participants + "</td></tr>").join("") + "</table>";
     }
     if (S.arms.length) h += "<h3>Arms</h3><p>" + S.arms.map(esc).join(" · ") + (S.unblinded ? "" : " <span class='soft'>(blinded in the safety review until lock)</span>") + "</p>";
-    h += protocolPart();
     h += "<h3>What the study holds, in all</h3><table><tr><th>Layer</th><th>Tables</th><th>Rows</th></tr>" + W.layers.map((l) => "<tr><td>" + esc(l.label) + "</td><td>" + l.tables + "</td><td>" + Number(l.rows).toLocaleString("en-GB") + "</td></tr>").join("") + "</table>";
     if (W.growth && W.growth.length > 1) h += "<h3>How it grows, snapshot by snapshot</h3><table><tr><th>Date</th><th>Participants</th><th>Sites</th><th>Visits</th><th>Events</th></tr>" + W.growth.map((g) => "<tr" + (S.gsm && g.number === S.gsm.number ? " class='sel'" : "") + "><td>" + esc(g.date) + "</td><td>" + g.participants + "</td><td>" + g.sites + "</td><td>" + g.visits + "</td><td>" + g.events + "</td></tr>").join("") + "</table>";
     else h += "<div class='note'>This study file keeps only its last snapshot, so there is one risk review, at the end. Studies built with every snapshot have one a month.</div>";
@@ -644,7 +640,7 @@
       const mine = S.forms.filter(([k]) => /^(QUERY|DATAENT|DATACHG)$/.test(k));
       if (!mine.length) return h + "<p class='soft'>Queries raised and answered, data entry and data changes.</p><div class='note'><b>Nothing to clean in this study file.</b> It was built without the query, data-entry and data-change tables, which gsm.datasim can make. A study built with them fills this department.</div>";
       if (!cut) return h + "<p class='soft'>Press Play. The first rows arrive when the first site opens.</p>";
-      return h + "<p class='soft'>Rows of the study's query, data-entry and data-change tables, each on its own date. A data-entry row is dated on the day it was entered, and a data-change row counts once the field has changed.</p>" + (S.total.QUERY !== undefined ? "<div class='stats'>" + stat(S.total.QUERY, "queries raised") + stat(S.qClosed, "queries closed") + stat(S.openQ, "open now") + "</div>" + cv("cq", (el) => { const xm = Math.max(28, S.day); chart(el, { xmax: xm, ymax: Math.max(10, ...S.cuts.map((x) => x.open)) * 1.1, xl: weekTicks(xm), series: [{ name: "open queries", color: "#b8865c", pts: S.cuts.map((x) => [x.day, x.open]) }] }); }) : "") + "<table><tr><th>Raw table</th><th>File</th><th>New today</th><th>To date</th></tr>" + mine.map(([k, n]) => "<tr><td>" + n + "</td><td class='soft'>" + k + ".csv</td><td>" + cut[k] + "</td><td>" + S.total[k] + "</td></tr>").join("") + "</table>";
+      return h + "<p class='soft'>Rows of the study's query, data-entry and data-change tables, each on its own date. A data-entry row is dated on the day it was entered, and a data-change row counts once the field has changed.</p>" + (S.queryStatus ? "<div class='stats'>" + stat(S.total.QUERY, "queries raised") + stat(S.qClosed, "queries closed") + stat(S.openQ, "open now") + "</div>" + cv("cq", (el) => { const xm = Math.max(28, S.day); chart(el, { xmax: xm, ymax: Math.max(10, ...S.cuts.map((x) => x.open)) * 1.1, xl: weekTicks(xm), series: [{ name: "open queries", color: "#b8865c", pts: S.cuts.map((x) => [x.day, x.open]) }] }); }) : "") + "<table><tr><th>Raw table</th><th>File</th><th>New today</th><th>To date</th></tr>" + mine.map(([k, n]) => "<tr><td>" + n + "</td><td class='soft'>" + k + ".csv</td><td>" + cut[k] + "</td><td>" + S.total[k] + "</td></tr>").join("") + "</table>";
     }
     if (!cut) return h + "<p class='soft'>Press Play. Queries start with the first day's data.</p>";
     return h + "<p class='soft'>Queries on what the sites sent, and records still to be entered, as of " + date(cut.day) + ".</p><div class='stats'>" + stat(cut.qo, "queries raised") + stat(cut.qc, "queries closed") + stat(S.openQ, "open now") + stat(S.pending, "records not yet entered") + "</div>" +
@@ -778,11 +774,14 @@
     document.querySelectorAll("[data-tab]").forEach((b) => { b.classList.toggle("on", b.dataset.tab === tab); b.setAttribute("aria-selected", b.dataset.tab === tab); });
     const p = $("panel"), top = p.scrollTop;
     charts.length = 0; // before the panel is built: building it lists the charts to draw below
-    const html = PANELS[tab](), onPart = document.activeElement && document.activeElement.parentNode && document.activeElement.parentNode.dataset && document.activeElement.parentNode.closest && document.activeElement.parentNode.closest("#panel") && document.activeElement.tagName === "SUMMARY" ? document.activeElement.parentNode.dataset.part : null;
+    const html = PANELS[tab]();
     // The Training tab is left alone while nothing on it has changed, so a link under the pointer stays put while the clock runs.
-    if (tab !== "train" || html !== trainHtml || !p.firstChild) { p.innerHTML = html; p.scrollTop = top; }
+    if (tab !== "train" || html !== trainHtml || !panelMain.firstChild) { panelMain.innerHTML = html; p.scrollTop = top; }
+    // The protocol part is built once for a study, in its own element after the rest of the panel, so the browser keeps it open and focused while the clock runs; it shows on HQ only.
+    const protoWant = built() ? S.study : null;
+    if (protoFor !== protoWant) { protoFor = protoWant; panelProto.innerHTML = built() && S.protocolFacts ? protocolPart() : ""; }
+    panelProto.hidden = tab !== "over" || !panelProto.firstChild;
     trainHtml = tab === "train" ? html : null;
-    if (onPart) { const s = p.querySelector("details[data-part='" + onPart + "'] > summary"); if (s) s.focus(); }
     charts.forEach(([id, fn]) => { const el = $(id); if (el) fn(el); });
     if (S.news.length !== newsN) { newsN = S.news.length; const ul = $("news"); ul.textContent = "";
       S.news.slice(-80).reverse().forEach((n) => { const li = document.createElement("li"), tm = document.createElement("time"); li.className = n.kind; tm.textContent = date(Math.max(0, n.day), true); li.appendChild(tm); li.appendChild(document.createTextNode(n.text)); ul.appendChild(li); }); }
@@ -864,7 +863,7 @@
       made = make();
     }
     remake = make; acts = []; spare = null; aim = null;
-    S = made; openParts.clear(); layout(S.sites.length); sel = null; vans = []; acc = 0; newsN = -1; tab = "over"; dirty = true;
+    S = made; protoFor = undefined; layout(S.sites.length); sel = null; vans = []; acc = 0; newsN = -1; tab = "over"; dirty = true;
     if (fromMap) { align(); playing = resume && !finished(); }
     render();
     if (!fromMap && stage.study) stage.study(!!previous);
@@ -1051,7 +1050,9 @@
   function pickSite(i) { sel = i; if (i !== null) tab = "week"; render(); }
   function openDept(k) { const t = TABS.find((x) => x[2] === k); if (!t) return false; tab = t[0]; $("panel").scrollTop = 0; render(); return true; }
 
-  $("panel").addEventListener("toggle", (e) => { const part = e.target.dataset && e.target.dataset.part; if (part) { if (e.target.open) openParts.add(part); else openParts.delete(part); } }, true);
+  // The panel holds two elements: the tab (built afresh on every render) and the protocol part (built once for a study).
+  const panelMain = document.createElement("div"), panelProto = document.createElement("div"); panelProto.hidden = true; $("panel").append(panelMain, panelProto);
+  let protoFor = null;
   $("tabs").innerHTML = TABS.map(([k, n, b]) => "<button role='tab' id='tab-" + k + "' data-tab='" + k + "'><i style='background:" + CAMPUS.find((x) => x.k === b).col + "'></i>" + n + "</button>").join("") +
     (SCN && SCN.course ? "<button role='tab' id='tab-train' data-tab='train' title='Guided cases, in order, with links to the guide'>" + esc(SCN.course.title || "Training") + "</button>" : "");
   $("tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) { tab = b.dataset.tab; $("panel").scrollTop = 0; render(); } });
@@ -1081,7 +1082,7 @@
     pickSite(best);
   });
   // Space plays and pauses, but not from a key or a field, and not inside the overlay, where it scrolls or works the view.
-  document.addEventListener("keydown", (e) => { if (e.code === "Space" && !/^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && !(e.target.closest && e.target.closest("#viz"))) { e.preventDefault(); if (!held) { playing = !playing; render(); } } });
+  document.addEventListener("keydown", (e) => { if (e.code === "Space" && !/^(BUTTON|INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(e.target.tagName) && !(e.target.closest && e.target.closest("#viz"))) { e.preventDefault(); if (!held) { playing = !playing; render(); } } });
   window.addEventListener("resize", () => { dirty = true; });
 
   // What a scenario may do to the page: open its study, move the clock, open and close a chart, and hold Play.

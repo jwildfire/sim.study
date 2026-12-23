@@ -197,6 +197,51 @@ try {
     check(await cp.evaluate(() => [...document.querySelectorAll('#panel details')].map((d) => d.open).join()) === 'false,true', 'protocol: closing one section keeps it closed while the clock runs, and the other stays open');
     await cp.evaluate(async () => { const study = await window.StudyBuilder.openStudy(await (await fetch('/test/fixtures/queries-study.json')).json()); await window.__sim.start('built', null, study, 'fixture-other'); window.__sim.tab = 'over'; window.__sim.render(); });
     check(await cp.evaluate(() => [...document.querySelectorAll('#panel details')].every((d) => !d.open)), 'protocol: opening another study folds the sections again');
+
+    // the protocol part is not rebuilt while the clock runs: scrolling, mouse presses and the Space key behave as on any page
+    await cp.evaluate(async () => { const sim = window.__sim, study = await window.StudyBuilder.openStudy(await (await fetch('/test/fixtures/queries-study.json')).json()); await sim.start('built', null, study, 'fixture-keys'); sim.seek(3); sim.tab = 'over'; sim.render(); });
+    await cp.click('#panel summary:has-text("Visit schedule")');
+    await cp.focus('#panel summary:has-text("Visit schedule")');
+    await cp.evaluate(() => { const P = document.getElementById('panel'); P.scrollTop = P.scrollHeight; P.scrollTop = 0; document.getElementById('play').click(); });
+    await cp.waitForTimeout(1300);
+    const scrolled = await cp.evaluate(() => ({ top: document.getElementById('panel').scrollTop, max: document.getElementById('panel').scrollHeight - document.getElementById('panel').clientHeight, day: window.__sim.S.day }));
+    check(scrolled.max > 100 && scrolled.top === 0 && scrolled.day > 3, `protocol: with a section open and the clock running, the panel stays scrolled to the top (scrollTop ${scrolled.top} of ${scrolled.max}, day ${scrolled.day})`);
+    const states = [];
+    for (let k = 0; k < 6; k++) { await cp.click('#panel summary:has-text("Objectives and endpoints")', { delay: 150 }); await cp.waitForTimeout(60); states.push(await cp.evaluate(() => [...document.querySelectorAll('#panel details')].find((d) => /^Objectives/.test(d.querySelector('summary').textContent)).open)); }
+    check(states.join() === 'true,false,true,false,true,false', `protocol: a mouse press held 150 ms on a summary opens or closes the section every time while the clock runs (${states.join(' ')})`);
+    await cp.evaluate(() => { document.getElementById('play').click(); }); // pause
+    const sp0 = await cp.evaluate(() => ({ day: window.__sim.S.day, playing: document.getElementById('play').getAttribute('aria-label') }));
+    await cp.focus('#panel summary:has-text("Visit schedule")');
+    const wasOpen = await cp.evaluate(() => document.querySelector('#panel details').open);
+    await cp.keyboard.press('Space'); await cp.waitForTimeout(700);
+    const sp1 = await cp.evaluate(() => ({ day: window.__sim.S.day, playing: document.getElementById('play').getAttribute('aria-label'), open: document.querySelector('#panel details').open }));
+    check(sp0.playing === 'Play' && sp1.playing === 'Play' && sp1.day === sp0.day && sp1.open !== wasOpen, 'protocol: Space on a summary opens or closes the section and does not start the clock');
+    // an odd number in a lag or an age never stops a study opening
+    const odd = await cp.evaluate(async (last) => {
+      const sim = window.__sim, json = await (await fetch('/test/fixtures/queries-study.json')).json(), vals = ['-1', '2.5', '-9999', 'abc', '', '0', '7'];
+      for (const [id, col] of [['DATAENT', 'data_entry_lag'], ['QUERY', 'queryage']]) {
+        const t = json.study.layers[0].tables.find((x) => x.id === id), lines = t.text.trim().split('\n'), at = lines[0].slice(1, -1).split('","').indexOf(col);
+        t.text = lines.map((l, i) => { if (!i) return l; const c = l.slice(1, -1).split('","'); c[at] = vals[i % vals.length]; return '"' + c.join('","') + '"'; }).join('\n') + '\n';
+      }
+      const study = await window.StudyBuilder.openStudy(json); await sim.start('built', null, study, 'fixture-odd');
+      const rows = []; for (let n = 0; n < last + 4; n++) { sim.tick(); const S = sim.S; rows.push([S.total.QUERY, S.qClosed, S.openQ, S.total.DATAENT]); }
+      return { kind: sim.S.kind, rows };
+    }, LAST);
+    check(odd.kind === 'built' && odd.rows[LAST][0] === Q.length && odd.rows[LAST][3] === E.length && odd.rows.every((r) => r[2] >= 0 && r[1] <= r[0]), 'data cleaning: a negative, fractional or non-numeric lag or age (-1, 2.5, -9999, text, nothing) does not stop the study opening, and no query closes before it was raised');
+    // the sites that sent data are named on a day with only data-entry rows
+    const only = fwd.cuts.length && await cp.evaluate(async () => { const sim = window.__sim, study = await window.StudyBuilder.openStudy(await (await fetch('/test/fixtures/queries-study.json')).json()); await sim.start('built', null, study, 'fixture-sites'); let n = 0; while (sim.S.day < 200 && n++ < 400) sim.tick();
+      return sim.S.cuts.filter((c) => c.DATAENT > 0 && c.n === c.DATAENT + c.QUERY + c.DATACHG && c.QUERY === 0 && c.DATACHG === 0).map((c) => [c.day, c.senders.length]); });
+    check(only.length > 0 && only.every(([, s]) => s === 1), `data cleaning: a day with only data-entry rows names the site that sent them (${only.length} such days, each with 1 site)`);
+    // a QUERY table read by another date column has row counts only
+    const alt = await cp.evaluate(async () => { const sim = window.__sim, json = await (await fetch('/test/fixtures/queries-study.json')).json();
+      const t = json.study.layers[0].tables.find((x) => x.id === 'QUERY'); t.text = t.text.replace('"created"', '"raised_dt"');
+      const study = await window.StudyBuilder.openStudy(json); await sim.start('built', null, study, 'fixture-alt'); sim.seek(150); sim.tab = 'clean'; sim.render(); const P = document.getElementById('panel');
+      return { stats: P.querySelectorAll('.stat').length, rows: [...P.querySelectorAll('table tr')].map((r) => r.textContent), open: sim.S.openQ }; });
+    check(alt.stats === 0 && alt.open === 0 && alt.rows.some((r) => /QUERY\.csv/.test(r)), 'data cleaning: a query table with no created column, read by another date column, shows row counts and no open or closed counts');
+    // one objective is "1 objective"
+    const one = await cp.evaluate(async () => { const sim = window.__sim, json = await (await fetch('/test/fixtures/queries-study.json')).json(); json.settings.protocol.design.objectives = json.settings.protocol.design.objectives.slice(0, 1);
+      const study = await window.StudyBuilder.openStudy(json); await sim.start('built', null, study, 'fixture-one'); sim.tab = 'over'; sim.render(); return [...document.querySelectorAll('#panel summary')].map((s) => s.textContent); });
+    check(one.some((s) => s === 'Objectives and endpoints · 1 objective'), `protocol: one objective reads "1 objective" (${one.join(' | ')})`);
     const arc = await cp.evaluate(() => { const sim = window.__sim; sim.start('arcade', 301); sim.tab = 'over'; sim.render(); const P = document.getElementById('panel'); return { heads: [...P.querySelectorAll('h3')].map((h) => h.textContent), visits: sim.S.visits.length }; });
     check(!arc.heads.includes('Protocol') && arc.heads.includes('Visits') && arc.visits === 7, 'protocol: the made-up trial\'s HQ tab is as before (its own Visits table, no Protocol part)');
     check(cerrors.length === 0, 'data cleaning and protocol: no page error' + (cerrors.length ? ` (${cerrors[0]})` : ''));
