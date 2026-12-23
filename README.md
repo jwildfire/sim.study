@@ -26,7 +26,8 @@ submission.
   week, Home and End to the start and the end. The clock pauses, and what you see is what playing to that day shows.
   The bar is held, like Back, while a guided case runs. Its tooltip has the date, the week and the phase. The weekday, the week and the enrolled count (or, in the made-up trial, the money
   spent) are at the top of the HQ tab.
-- **A "What is simstudy?" panel.** The ⓘ button says what the project is and what it can and cannot do yet. It opens by itself on a first visit; the
+- **A "What is Sim Study?" panel.** The ⓘ button says what the project is, which package does each of its four steps (simulate,
+  build, draw, play), and what works now and not yet. It opens by itself on a first visit; the
   browser remembers that it has been seen, and nothing else is stored.
 - **A list of studies to pick from.** The Study button lists every study in study.builder's feed, a line
   each, and the made-up trial. The list drops down from the bar. Pick one marked Data ready and it plays from day one; the others are
