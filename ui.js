@@ -493,6 +493,10 @@
     return found;
   }
 
+  // gsm.viz reads an empty number as 0 and draws it there. A missing value goes to it as "NA", as gsm's own R widgets send it, and is not drawn.
+  const RESULT_NUMBERS = ["Numerator", "Denominator", "Metric", "Score", "Flag"];
+  const forGsmViz = (rows) => rows.map((r) => { const x = Object.assign({}, r); RESULT_NUMBERS.forEach((k) => { if (x[k] === null || x[k] === "") x[k] = "NA"; }); return x; });
+
   // Opens a chart over the city and returns it (null when it could not be drawn). For gsm.viz's chart of a metric, what is returned is the review's numbers for that metric.
   function openViz(kind, arg, settings) {
     let made = null;
@@ -504,7 +508,7 @@
         head(m.Metric + " by site", "gsm.viz 2.4.1 · gsm's risk review " + S.gsm.number + " of " + S.gsm.date + " · scores from gsm.kri, run by workr");
         const wrap = document.createElement("div"); wrap.style.cssText = "height:min(520px,70vh);position:relative"; const cv = document.createElement("canvas"); wrap.appendChild(cv); body.appendChild(wrap);
         const mine = S.gsm.results.filter((r) => r.MetricID === arg);
-        const drawn = window.gsmViz.default.scatterPlot(cv, mine, m, csv(snap.table("reporting", "Bounds").text).filter((r) => r.MetricID === arg), csv(snap.table("reporting", "Groups").text));
+        const drawn = window.gsmViz.default.scatterPlot(cv, forGsmViz(mine), m, csv(snap.table("reporting", "Bounds").text).filter((r) => r.MetricID === arg), csv(snap.table("reporting", "Groups").text));
         // What a scenario may read of the review: each site's numbers as gsm gave them, and how many reviews in a row have flagged it.
         const num = (v) => (v === "" || v === null || v === undefined ? null : +v), sum = (k) => mine.reduce((t, r) => t + (+r[k] || 0), 0);
         const r2 = (v) => Math.round(+v * 100) / 100, flagged = (i, site) => (S.reviews[i].flags || []).find((f) => f[0] === arg && f[1] === site);
@@ -521,7 +525,7 @@
         head(m.Metric + " over time" + (at ? " · site " + at.no : ""), "gsm.viz 2.4.1 · gsm's risk reviews 1 to " + S.gsm.number + ", through " + S.gsm.date + " · the boxes are all sites" + (at ? ", the line is site " + at.no : ""));
         const wrap = document.createElement("div"); wrap.style.cssText = "height:min(520px,70vh);position:relative"; const cv = document.createElement("canvas"); wrap.appendChild(cv); body.appendChild(wrap);
         let rows = []; S.reviews.forEach((r) => { const snap = S.study.at(r.date); if (snap) rows = rows.concat(csv(snap.table("reporting", "Results").text).filter((x) => x.MetricID === arg && x.GroupLevel === "Site")); });
-        const drawn = window.gsmViz.default.timeSeries(cv, rows, Object.assign({}, m, { selectedGroupIDs: site ? [site] : [], y: "Score" }), null, null, csv(S.gsm.snap.table("reporting", "Groups").text));
+        const drawn = window.gsmViz.default.timeSeries(cv, forGsmViz(rows), Object.assign({}, m, { selectedGroupIDs: site ? [site] : [], y: "Score" }), null, null, csv(S.gsm.snap.table("reporting", "Groups").text));
         const num = (v) => (v === "" || v === null || v === undefined ? null : +v), r2 = (v) => Math.round(+v * 100) / 100;
         // What a scenario may read: the picked site's numbers at each review that has them, oldest first, and how many reviews in a row, ending with the last, flagged it.
         const mine = rows.filter((x) => x.GroupID === site).map((x) => ({ date: x.SnapshotDate, y: +x.Numerator, x: +x.Denominator, score: num(x.Score) === null ? null : r2(x.Score), flag: num(x.Flag) })).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));

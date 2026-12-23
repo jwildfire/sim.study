@@ -260,6 +260,38 @@ try {
     await cp.close();
   }
 
+  // ---- A score gsm did not give is not drawn ----
+  // The pilot's seven reviews, every metric over time, one site picked out: the line has a dot, and a review's box a value, only
+  // where the Results table has a score. gsm.viz reads an empty score as 0, and would draw a zero that is not there.
+  {
+    const gp = await newPage({ viewport: { width: 1280, height: 810 } });
+    await gp.goto(server.url + '#about=off');
+    await gp.waitForFunction(() => window.__sim && window.__sim.S && window.__sim.S.cfg);
+    const drawn = await gp.evaluate(() => {
+      const sim = window.__sim, csv = window.SimStudy.csv, out = []; sim.seek(sim.S.last);
+      const rows = sim.S.reviews.flatMap((r) => csv(sim.S.study.at(r.date).table('reporting', 'Results').text));
+      sim.S.gsm.metrics.forEach((m) => ['SITE8554', 'SITE806'].forEach((site) => {
+        const c = sim.openViz('trend', m.MetricID, { site }).timeSeries, mine = rows.filter((r) => r.MetricID === m.MetricID);
+        const at = (purpose) => c.data.datasets.findIndex((d) => d.purpose === purpose);
+        const dots = c.getDatasetMeta(at('highlight')).data.filter((e) => !e.skip && Number.isFinite(e.y)).length;
+        const boxes = c.data.datasets[at('distribution')].data.flat().filter((v) => Number.isFinite(v)).length;
+        out.push({ id: m.MetricID, site, dots, boxes, wantDots: mine.filter((r) => r.GroupID === site && r.Score !== null).length, wantBoxes: mine.filter((r) => r.Score !== null).length, rows: mine.length });
+      }));
+      return out;
+    });
+    const off = drawn.filter((d) => d.dots !== d.wantDots || d.boxes !== d.wantBoxes), left = drawn.find((d) => d.id === 'Analysis_kri0006' && d.site === 'SITE8554');
+    check(drawn.length === 16 && !off.length, `a metric over time: every dot and box is a score gsm gave, on ${drawn.length} charts` + (off.length ? ` (${off.length} charts draw others: ${off[0].id} has ${off[0].boxes} values in its boxes for ${off[0].wantBoxes} scores)` : ''));
+    check(left.dots === 1 && left.boxes === 1 && left.rows === 43, `a metric over time: site 8554's leaving rate has its one score as one dot, and no zero for the ${left.rows - 1} rows with none (${left.dots} drawn)`);
+    // the chart of one review: a row with no count has no dot either
+    const gap = await gp.evaluate(() => {
+      const sim = window.__sim, R = sim.S.gsm.results, r = R.find((x) => x.MetricID === 'Analysis_kri0001'), was = r.Numerator; r.Numerator = null;
+      const c = sim.openViz('kri', 'Analysis_kri0001').scatterChart, shown = c.getDatasetMeta(0).data.filter((e) => !e.skip && Number.isFinite(e.y)).length; r.Numerator = was;
+      return { shown, rows: R.filter((x) => x.MetricID === 'Analysis_kri0001').length };
+    });
+    check(gap.rows === 11 && gap.shown === 10, `a metric at one review: a site with no count is not drawn at 0 (${gap.shown} of ${gap.rows} drawn)`);
+    await gp.close();
+  }
+
   if (ALL) {
     const ids = await page.evaluate(async () => (await window.StudyBuilder.listStudies('https://jwildfire.github.io/study.builder/studies/index.json')).filter((e) => e.build).map((e) => e.id));
     for (const id of ids) {
