@@ -582,17 +582,19 @@
     const d = Math.max(0, S.day);
     return "<p id='clockLine' class='soft'>" + date(d) + " · day " + d + " · week " + (Math.floor(d / 7) + 1) + " · " + (built() ? S.nRand + " of " + S.cfg.target + " enrolled" : "$" + (S.spent / 1e6).toFixed(1) + "M spent so far") + "</p>";
   }
+  // The folded parts of the protocol that the visitor has opened. The panel is built afresh on every render, so they are kept here
+  // and drawn open again, until the visitor closes them or opens another study.
+  const openParts = new Set();
   // The protocol part of the HQ tab: what the study file's protocol says (built.js reads it as text and numbers), each text escaped.
   function protocolPart() {
     const P = S.protocolFacts; if (!P) return "";
     const win = (v) => (v.before || v.after ? (v.before === v.after ? "±" + v.before : "−" + v.before + " / +" + v.after) + " days" : "–");
     let h = "<h3>Protocol</h3><p><b>Title.</b> " + esc(P.title) + "</p>";
-    if (P.arms.length) h += "<p><b>Arms.</b> " + P.arms.map((a) => esc(a.name) + (a.ratio ? " <span class='soft'>(ratio " + esc(a.ratio) + ")</span>" : "")).join(" · ") + "</p>";
     if (P.visits.length) {
       const t = "<table><tr><th>Visit</th><th class='num'>Day</th><th class='num'>Window</th></tr>" + P.visits.map((v) => "<tr><td>" + esc(v.n) + "</td><td class='num'>" + v.d + "</td><td class='num'>" + win(v) + "</td></tr>").join("") + "</table>";
-      h += P.visits.length > 6 ? "<details><summary>Visit schedule · " + P.visits.length + " visits</summary>" + t + "</details>" : "<p><b>Visit schedule.</b></p>" + t;
+      h += P.visits.length > 6 ? "<details data-part='schedule'" + (openParts.has("schedule") ? " open" : "") + "><summary>Visit schedule · " + P.visits.length + " visits</summary>" + t + "</details>" : "<p><b>Visit schedule.</b></p>" + t;
     }
-    if (P.objectives.length) h += "<details><summary>Objectives and endpoints · " + P.objectives.length + " objectives</summary>" + P.objectives.map((o) => "<p><b>" + esc(o.level || "Objective") + ".</b> " + esc(o.text) + "</p>" + o.endpoints.map((e) => "<p class='soft'>" + esc(e.level || "Endpoint") + ": " + esc(e.text) + "</p>").join("")).join("") + "</details>";
+    if (P.objectives.length) h += "<details data-part='objectives'" + (openParts.has("objectives") ? " open" : "") + "><summary>Objectives and endpoints · " + P.objectives.length + " objectives</summary>" + P.objectives.map((o) => "<p><b>" + esc(o.level || "Objective") + ".</b> " + esc(o.text) + "</p>" + o.endpoints.map((e) => "<p class='soft'>" + esc(e.level || "Endpoint") + ": " + esc(e.text) + "</p>").join("")).join("") + "</details>";
     return h;
   }
 
@@ -776,10 +778,11 @@
     document.querySelectorAll("[data-tab]").forEach((b) => { b.classList.toggle("on", b.dataset.tab === tab); b.setAttribute("aria-selected", b.dataset.tab === tab); });
     const p = $("panel"), top = p.scrollTop;
     charts.length = 0; // before the panel is built: building it lists the charts to draw below
-    const html = PANELS[tab]();
+    const html = PANELS[tab](), onPart = document.activeElement && document.activeElement.parentNode && document.activeElement.parentNode.dataset && document.activeElement.parentNode.closest && document.activeElement.parentNode.closest("#panel") && document.activeElement.tagName === "SUMMARY" ? document.activeElement.parentNode.dataset.part : null;
     // The Training tab is left alone while nothing on it has changed, so a link under the pointer stays put while the clock runs.
     if (tab !== "train" || html !== trainHtml || !p.firstChild) { p.innerHTML = html; p.scrollTop = top; }
     trainHtml = tab === "train" ? html : null;
+    if (onPart) { const s = p.querySelector("details[data-part='" + onPart + "'] > summary"); if (s) s.focus(); }
     charts.forEach(([id, fn]) => { const el = $(id); if (el) fn(el); });
     if (S.news.length !== newsN) { newsN = S.news.length; const ul = $("news"); ul.textContent = "";
       S.news.slice(-80).reverse().forEach((n) => { const li = document.createElement("li"), tm = document.createElement("time"); li.className = n.kind; tm.textContent = date(Math.max(0, n.day), true); li.appendChild(tm); li.appendChild(document.createTextNode(n.text)); ul.appendChild(li); }); }
@@ -861,7 +864,7 @@
       made = make();
     }
     remake = make; acts = []; spare = null; aim = null;
-    S = made; layout(S.sites.length); sel = null; vans = []; acc = 0; newsN = -1; tab = "over"; dirty = true;
+    S = made; openParts.clear(); layout(S.sites.length); sel = null; vans = []; acc = 0; newsN = -1; tab = "over"; dirty = true;
     if (fromMap) { align(); playing = resume && !finished(); }
     render();
     if (!fromMap && stage.study) stage.study(!!previous);
@@ -1048,6 +1051,7 @@
   function pickSite(i) { sel = i; if (i !== null) tab = "week"; render(); }
   function openDept(k) { const t = TABS.find((x) => x[2] === k); if (!t) return false; tab = t[0]; $("panel").scrollTop = 0; render(); return true; }
 
+  $("panel").addEventListener("toggle", (e) => { const part = e.target.dataset && e.target.dataset.part; if (part) { if (e.target.open) openParts.add(part); else openParts.delete(part); } }, true);
   $("tabs").innerHTML = TABS.map(([k, n, b]) => "<button role='tab' id='tab-" + k + "' data-tab='" + k + "'><i style='background:" + CAMPUS.find((x) => x.k === b).col + "'></i>" + n + "</button>").join("") +
     (SCN && SCN.course ? "<button role='tab' id='tab-train' data-tab='train' title='Guided cases, in order, with links to the guide'>" + esc(SCN.course.title || "Training") + "</button>" : "");
   $("tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) { tab = b.dataset.tab; $("panel").scrollTop = 0; render(); } });

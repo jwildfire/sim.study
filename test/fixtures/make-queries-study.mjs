@@ -8,8 +8,8 @@
 //   - QUERY: every query of the two that is Open or Answered, and every 40th Closed one;
 //   - DATAENT: the Screening visit, forms 1 and 2, all seven of its monthly dates;
 //   - DATACHG: the same forms, fields 1 and 2.
-// The protocol is cut down to its title, arms, visits and design (objectives, endpoints). Then three texts get HTML in
-// them, so a check can see that Sim Study shows the file's text as text: the title, the first arm and the fourth visit's
+// The protocol is cut down to its title, arms, visits and design (objectives, endpoints). Then two texts get HTML in
+// them, so a check can see that Sim Study shows the file's text as text: the title and the fourth visit's
 // name. (study.builder strips tags from objectives and endpoints when it opens a file, so those cannot carry any.) The study
 // has one layer ("raw"), no monthly snapshots and no manifest key. Nothing else is changed, so every date and number
 // is the preset's own. Run it again and the file comes out the same.
@@ -59,8 +59,8 @@ const tables = [
 const p = file.settings.protocol, d = p.design;
 const protocol = {
   format: p.format, name: p.name, title: 'LZZT <img src=x onerror="window.__protocolXss=1"> & more', source: p.source, phase: p.phase, indication: p.indication, participants: p.participants,
-  arms: p.arms.map((a, i) => (i ? a : a + ' <i>arm</i>')), epochs: p.epochs, visits: p.visits.map((v, i) => (i === 3 ? { ...v, name: v.name + ' <b>bold</b>' } : v)), activities: [], schedule: Object.fromEntries(p.visits.map((v) => [v.id, []])),
-  design: { model: d.model, blinding: d.blinding, arms: d.arms.map((a, i) => (i ? a : { ...a, name: a.name + ' <i>arm</i>' })), epochs: d.epochs, cells: [],
+  arms: p.arms, epochs: p.epochs, visits: p.visits.map((v, i) => (i === 3 ? { ...v, name: v.name + ' <b>bold</b>' } : v)), activities: [], schedule: Object.fromEntries(p.visits.map((v) => [v.id, []])),
+  design: { model: d.model, blinding: d.blinding, arms: d.arms, epochs: d.epochs, cells: [],
     objectives: d.objectives.slice(0, 2) },
   notes: [],
 };

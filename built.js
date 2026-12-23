@@ -32,7 +32,7 @@
     ["QUERY", "Queries", null], ["DATAENT", "Data entry", null], ["DATACHG", "Data changes", null],
   ];
 
-  // What a study.builder protocol says, as plain text and numbers: its title, arms (with a ratio when it gives one), visit
+  // What a study.builder protocol says, as plain text and numbers: its title, visit
   // schedule (name, study day, window), and objectives with their endpoints. The file is not trusted: anything that is not
   // text or a finite number is left out, and long texts and long lists are cut. Returns null for a study with no protocol.
   function protocolFacts(p) {
@@ -41,17 +41,11 @@
     const num = (x) => (typeof x === "number" && isFinite(x) ? x : null);
     const list = (x) => (Array.isArray(x) ? x.slice(0, 200) : []);
     const design = p.design && typeof p.design === "object" ? p.design : {};
-    const byName = {}; list(design.arms).forEach((a) => { if (a && typeof a === "object") byName[text(a.name)] = a; });
-    const arms = list(p.arms).map((a) => {
-      const name = text(a && typeof a === "object" ? a.name : a, 120), d = byName[name] || {}, o = a && typeof a === "object" ? a : {};
-      const ratio = text(o.ratio !== undefined ? o.ratio : o.allocation !== undefined ? o.allocation : d.ratio !== undefined ? d.ratio : d.allocation, 20);
-      return name ? { name, ratio } : null;
-    }).filter(Boolean);
     const visits = list(p.visits).map((v) => (v && typeof v === "object" && num(v.day) !== null && text(v.name) ? { n: text(v.name, 120), d: v.day, before: num(v.before) || 0, after: num(v.after) || 0, epoch: text(v.epoch, 120) } : null)).filter(Boolean);
     const objectives = list(design.objectives).map((o) => (o && typeof o === "object" && text(o.text) ? { level: text(o.level, 80), text: text(o.text), endpoints: list(o.endpoints).map((e) => ({ level: text(e && e.level, 80), text: text(e && e.text) })).filter((e) => e.text) } : null)).filter(Boolean);
     const title = text(p.title, 200), name = text(p.name, 200);
-    if (!title && !name && !arms.length && !visits.length && !objectives.length) return null;
-    return { title: title || name, name, arms, visits, objectives };
+    if (!title && !name && !visits.length && !objectives.length) return null;
+    return { title: title || name, name, visits, objectives };
   }
 
   function fromBuilt(study, file) {
@@ -96,9 +90,9 @@
     const days = Array.from({ length: last + 1 }, () => ({ n: {}, senders: new Set(), ev: [], qc: 0 }));
     // The query, data-entry and data-change tables have no date column that says when a row first existed, so each is
     // placed on the day its row could first be in the database. A row never appears before that day.
-    //  - QUERY: the day it was raised (`created`). A query with status Closed is closed `queryage` days later (the
-    //    file's own age for it). The file dates 3,261 of its 6,804 closed queries past its last day, so they close on
-    //    the last day, as any row dated past the end is counted there. Open and Answered queries are not closed.
+    //  - QUERY: the day it was raised (`created`). A query with status Closed is closed `queryage` days later (the file's own
+    //    age for it). Open and Answered queries are not closed. A close dated past the file's last day is counted on the
+    //    last day, as any row dated past the end is.
     //  - DATAENT: the day the entry was made, the visit day plus `data_entry_lag`, not the visit day (a form is entered
     //    after the visit). Past the file's last day it counts on the last day.
     //  - DATACHG: a change happens to a form after it is entered, so the entry day of the same form (the same subject,
@@ -264,5 +258,5 @@
   }
 
   window.SimStudy = window.SimStudy || {};
-  window.SimStudy.csv = csv; window.SimStudy.openFile = openFile; window.SimStudy.fromBuilt = fromBuilt; window.SimStudy.protocolFacts = protocolFacts;
+  window.SimStudy.csv = csv; window.SimStudy.openFile = openFile; window.SimStudy.fromBuilt = fromBuilt;
 })();

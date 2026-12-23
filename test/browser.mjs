@@ -175,18 +175,28 @@ try {
     }, without);
     const hf = await hq(false), proto = fx.settings.protocol;
     check(hf.heads.includes('Protocol') && hf.text.includes('Title. ' + proto.title) && proto.title.includes('<img'), 'protocol: the HQ tab shows the protocol\'s title as the file has it, its HTML as text');
-    check(hf.imgs === 0 && hf.bolds === 0 && hf.xss && hf.text.includes('Week 2 <b>bold</b>') && hf.text.includes('<i>arm</i>') && hf.text.includes('<img src=x onerror='), 'protocol: HTML in the title, an arm and a visit name is shown as text: no image, no bold, no script ran');
+    check(hf.imgs === 0 && hf.bolds === 0 && hf.xss && hf.text.includes('Week 2 <b>bold</b>') && hf.text.includes('<img src=x onerror='), 'protocol: HTML in the title and a visit name is shown as text: no image, no bold, no script ran');
     const sched = hf.details.find((d) => /Visit schedule/.test(d[1]));
     check(!!sched && sched[0] === false && sched[1] === `Visit schedule · ${proto.visits.length} visits` && hf.tables.includes(proto.visits.length + 1), `protocol: the ${proto.visits.length}-visit schedule is a table of name, day and window, folded away until opened`);
-    check(proto.arms.every((a) => hf.text.includes(a)) && hf.text.includes('Arms.') && hf.details.some((d) => /Objectives and endpoints · 2 objectives/.test(d[1]) && d[0] === false), 'protocol: the arms are listed, and the objectives and endpoints are folded away');
+    check(!/Arms\./.test(hf.text.slice(hf.text.indexOf('Protocol'))) && hf.details.some((d) => /Objectives and endpoints · 2 objectives/.test(d[1]) && d[0] === false), 'protocol: the arms are not listed a second time, and the objectives and endpoints are folded away');
     check(hf.visits.length === proto.visits.length && hf.visits[1][0] === proto.visits[1].name && hf.visits[1][1] === proto.visits[1].day && hf.deliv === 'done', `protocol: the study's own visit list holds the protocol's ${hf.visits.length} visits`);
     check(pilotHQ.heads.includes('Protocol') && /Title\. LZZT/.test(pilotHQ.text) && /Xanomeline High Dose/.test(pilotHQ.text) && pilotHQ.visits === 16 && pilotHQ.sum.some((x) => /Visit schedule · 16 visits/.test(x)) && pilotHQ.open.every((o) => !o), `protocol: the pilot study's HQ tab shows its title ("LZZT", as the file has it), arms and ${pilotHQ.visits}-visit schedule`);
     const none = await hq(true);
     check(!none.heads.includes('Protocol') && none.visits.length === 0 && none.deliv === 'missing' && !/Visit schedule|Objectives and endpoints/.test(none.text), 'protocol: a study with no protocol shows no Protocol part and keeps no visit list');
-    // a ratio is shown when the protocol gives one (study.builder 0.9 keeps none of it when it opens a file, so this is checked on the reader itself), and anything that is not text or a number is left out
-    const pf = await cp.evaluate(() => { const f = window.SimStudy.protocolFacts, x = f({ title: 'T', arms: [{ name: 'A', ratio: 2 }, { name: 'B', allocation: '1' }, 'C', { ratio: 5 }, 7, null, { name: { x: 1 } }], design: { arms: [{ name: 'C', ratio: 3 }] }, visits: [{ name: 'V', day: 1, before: 2, after: 3 }, { name: 'no day' }, { name: 'bad', day: 'x' }, 'v', { name: 'inf', day: Infinity }] });
-      return { arms: x.arms.map((a) => a.name + ':' + a.ratio), visits: x.visits, none: [f(null), f(5), f({}), f({ arms: 'abc', visits: {}, design: 3 })] }; });
-    check(JSON.stringify(pf.arms) === '["A:2","B:1","C:3","7:"]' && pf.visits.length === 1 && pf.visits[0].n === 'V' && pf.visits[0].d === 1 && pf.none.every((x) => x === null), 'protocol: the reader keeps a ratio when the protocol has one, and drops what is not text or a number');
+    // an opened section stays open while the clock runs (the panel is built afresh on every render), and keeps the keyboard focus
+    await cp.evaluate(async () => { const sim = window.__sim, study = await window.StudyBuilder.openStudy(await (await fetch('/test/fixtures/queries-study.json')).json()); await sim.start('built', null, study, 'fixture-open'); sim.seek(3); sim.tab = 'over'; sim.render(); });
+    await cp.click('#panel summary:has-text("Visit schedule")'); await cp.click('#panel summary:has-text("Objectives and endpoints")');
+    await cp.focus('#panel summary:has-text("Objectives and endpoints")');
+    const dayBefore = await cp.evaluate(() => window.__sim.S.day);
+    await cp.keyboard.press('Enter'); await cp.waitForTimeout(150); await cp.keyboard.press('Enter'); await cp.waitForTimeout(150); // closes and opens it again by keyboard
+    await cp.evaluate(() => { document.getElementById('play').click(); });
+    await cp.waitForTimeout(1600);
+    const kept = await cp.evaluate(() => ({ day: window.__sim.S.day, open: [...document.querySelectorAll('#panel details')].map((d) => d.open), focus: document.activeElement.textContent }));
+    check(kept.day > dayBefore + 1 && kept.open.length === 2 && kept.open.every(Boolean) && /^Objectives and endpoints/.test(kept.focus), `protocol: the schedule and the objectives, opened, are still open after the clock ran from day ${dayBefore} to ${kept.day}, and the keyboard focus is still on the summary`);
+    await cp.click('#panel summary:has-text("Visit schedule")'); await cp.waitForTimeout(700);
+    check(await cp.evaluate(() => [...document.querySelectorAll('#panel details')].map((d) => d.open).join()) === 'false,true', 'protocol: closing one section keeps it closed while the clock runs, and the other stays open');
+    await cp.evaluate(async () => { const study = await window.StudyBuilder.openStudy(await (await fetch('/test/fixtures/queries-study.json')).json()); await window.__sim.start('built', null, study, 'fixture-other'); window.__sim.tab = 'over'; window.__sim.render(); });
+    check(await cp.evaluate(() => [...document.querySelectorAll('#panel details')].every((d) => !d.open)), 'protocol: opening another study folds the sections again');
     const arc = await cp.evaluate(() => { const sim = window.__sim; sim.start('arcade', 301); sim.tab = 'over'; sim.render(); const P = document.getElementById('panel'); return { heads: [...P.querySelectorAll('h3')].map((h) => h.textContent), visits: sim.S.visits.length }; });
     check(!arc.heads.includes('Protocol') && arc.heads.includes('Visits') && arc.visits === 7, 'protocol: the made-up trial\'s HQ tab is as before (its own Visits table, no Protocol part)');
     check(cerrors.length === 0, 'data cleaning and protocol: no page error' + (cerrors.length ? ` (${cerrors[0]})` : ''));
