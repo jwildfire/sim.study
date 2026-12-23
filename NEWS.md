@@ -28,11 +28,11 @@ A site's roof shows its risk color in the Classic city, and a chart over time no
 ## Network and storage
 
 - Nothing new: no new request, font, tracker or storage.
-- Every script's version moved to 0.11.0, and the portfolio stylesheet's to 0.3.4. The copied study.machine modules still load at plain addresses, as before: a browser that opened the page in the ten minutes before the update can keep gray roofs until its copies expire.
+- Every script's version moved to 0.11.0, and the portfolio stylesheet's to 0.3.4. The copied study.machine modules still load at plain addresses, as before. A browser that opened the page in the ten minutes before the update can hold old and new copies side by side. Until the old ones expire, roofs can stay gray, or the page can show its own built-in city, with roofs in risk colors, and none of the views in the View menu.
 
 ## Checked
 
-- `node test/browser.mjs`: 552 checks pass, none fail. `node test/browser.mjs --offline`: 559 checks pass, none fail, the portfolio checks included.
+- `node test/browser.mjs`: 553 checks pass, none fail. `node test/browser.mjs --offline`: 560 checks pass, none fail, the portfolio checks included.
 - New checks on a small study cut from one built with gsm's full results: the country table, the risk score and the study limits match the file's own rows at each of three reviews, playing forward, going back and jumping. A rate exactly on its limit reads as gsm flags it, HTML in a name shows as text, and the same file without these results shows the site table alone.
 - New checks on the pilot: every dot and box on 16 charts over time is a score gsm gave, and the roof colors match the page's own flags at the last review and at an earlier one.
 - The side panel of the pilot, and of copies of the 11 ready-made studies, was compared with 0.10.5 through each whole study: Monitoring every day, the other departments and HQ every 15 days. Nothing differs.

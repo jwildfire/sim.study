@@ -947,6 +947,22 @@ try {
       check(clean(seen), 'stage: no console error, no page error for a study the views cannot read' + (clean(seen) ? '' : ` (${told(seen)})`));
       await p.close();
     }
+    // Just after an update a browser can hold one old study.machine module beside new ones, and then none of the views
+    // load. Here core/study.js lacks a function the Classic city imports, as 0.3.2's copy did: the page still opens
+    // the pilot and plays it on its own city.
+    {
+      const { p, seen } = await watched({ viewport: { width: 1280, height: 800 } });
+      const now = readFileSync(path.join(ROOT, 'vendor/study.machine/core/study.js'), 'utf8'), old = now.replace('export function siteFlagAt', 'function siteFlagAt');
+      await p.route('**/study.machine/core/study.js', (r) => r.fulfill({ contentType: 'text/javascript', body: old }));
+      await p.goto(server.url + '#about=off', { waitUntil: 'load' });
+      await p.waitForFunction(() => window.__sim && window.__sim.S && window.__sim.S.cfg);
+      const from = await p.evaluate(() => window.__sim.S.day);
+      await play(p, 91); await frames(p); await p.click('#viewPick');
+      const s = await p.evaluate(() => ({ day: window.__sim.S.day, views: !!(window.SimStudy && window.SimStudy.views), view: !!document.querySelector('.ss-view'), label: document.getElementById('viewName').textContent, menu: !document.getElementById('pickMenu').hidden, rows: document.querySelectorAll('#pickMenu [data-view]').length }));
+      const ink = await drawn(p, '#cityWrap');
+      check(old !== now && s.day === from + 91 && !s.views && !s.view && s.label === 'City' && s.menu && s.rows === 0 && ink.ok && seen.page.length === 1 && /siteFlagAt/.test(seen.page[0]), `stage: with an old copy of one study.machine module no view loads, and the page plays on its own city (day ${s.day}, ${ink.ink} pixels drawn)`);
+      await p.close();
+    }
 
     // The made-up trial: the views fall back to the panel over the page, on sim.data's example study, and say so.
     {
