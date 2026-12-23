@@ -22,7 +22,7 @@
 
 import { VIEW_IDS, listViews, mountView } from './vendor/study.machine/views/index.js';
 import { fromDatasimPrebuilt } from './vendor/study.machine/adapter/datasim.js';
-import { createStage } from './views-stage.js?v=0.10.3';
+import { createStage } from './views-stage.js?v=0.10.4';
 
 const VIEW_HASH = /^#([a-z][a-z-]*)-view$/;
 const STUDY_URL = new URL('vendor/sim.data/prebuilt.json?v=0.2.0', import.meta.url);
