@@ -201,7 +201,7 @@ try {
     // the protocol part is not rebuilt while the clock runs: scrolling, mouse presses and the Space key behave as on any page
     await cp.evaluate(async () => { const sim = window.__sim, study = await window.StudyBuilder.openStudy(await (await fetch('/test/fixtures/queries-study.json')).json()); await sim.start('built', null, study, 'fixture-keys'); sim.seek(3); sim.tab = 'over'; sim.render(); });
     await cp.click('#panel summary:has-text("Visit schedule")');
-    await cp.focus('#panel summary:has-text("Visit schedule")');
+    await cp.focus('#panel summary:has-text("Objectives and endpoints")'); // below the opened schedule, out of view when the panel is at the top
     await cp.evaluate(() => { const P = document.getElementById('panel'); P.scrollTop = P.scrollHeight; P.scrollTop = 0; document.getElementById('play').click(); });
     await cp.waitForTimeout(1300);
     const scrolled = await cp.evaluate(() => ({ top: document.getElementById('panel').scrollTop, max: document.getElementById('panel').scrollHeight - document.getElementById('panel').clientHeight, day: window.__sim.S.day }));
