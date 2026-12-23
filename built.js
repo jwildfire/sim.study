@@ -46,7 +46,7 @@
     const S = {
       kind: "built", study, day: -1, phase: "start-up", done: false, unblinded: false, auto: false, last,
       sites: [], subjects: [], aes: [], cuts: [], snapshots: [], news: [], milestones: [], reviews: [], gsm: null,
-      openQ: 0, pending: 0, nRand: 0, nScreened: 0, results: null, total: {}, forms: [], spent: 0,
+      openQ: 0, qClosed: 0, pending: 0, nRand: 0, nScreened: 0, results: null, total: {}, forms: [], spent: 0,
       packages: study.packages || {}, key: (study.manifest && study.manifest.key) || file.key || "",
       visits: [], cfg: {
         id: STUDY.studyid || "study", nick: STUDY.nickname || "", phase: STUDY.phase || "", indication: STUDY.protocol_indication || "",
@@ -68,16 +68,38 @@
     S.arms = Array.from(new Set(SUBJ.map((r) => r.arm).filter(Boolean))).sort((a, b) => (/placebo/i.test(a) ? -1 : /placebo/i.test(b) ? 1 : a < b ? -1 : 1));
 
     // every dated row, on its day
-    const days = Array.from({ length: last + 1 }, () => ({ n: {}, senders: new Set(), ev: [] }));
+    const days = Array.from({ length: last + 1 }, () => ({ n: {}, senders: new Set(), ev: [], qc: 0 }));
+    // The query, data-entry and data-change tables have no date column that says when a row first existed, so each is
+    // placed on the day its row could first be in the database. A row never appears before that day.
+    //  - QUERY: the day it was raised (`created`). A query with status Closed is closed `queryage` days later (the
+    //    file's own age for it). The file dates 3,261 of its 6,804 closed queries past its last day, so they close on
+    //    the last day, as any row dated past the end is counted there. Open and Answered queries are not closed.
+    //  - DATAENT: the day the entry was made, the visit day plus `data_entry_lag`, not the visit day (a form is entered
+    //    after the visit). Past the file's last day it counts on the last day.
+    //  - DATACHG: a change happens to a form after it is entered, so the entry day of the same form (the same subject,
+    //    visit, form and visit date in DATAENT, which matches every row of the monitoring study). With no such entry:
+    //    the visit day, the earliest it can be. A row with `n_changes` of 0 is a field kept as entered, not a change,
+    //    and is not counted.
+    const DM = { QUERY: ["created", "querystatus"], DATAENT: ["visit_date", "data_entry_lag"], DATACHG: ["visit_date", "n_changes"] };
+    const entered = new Map(), entryKey = (r) => r.subject_nsv + "|" + r.visnam + "|" + r.form + "|" + r.visit_date;
+    const dayOfRow = (id, r) => {
+      if (id === "QUERY") return D(r.created);
+      const visit = D(r.visit_date), lag = id === "DATAENT" ? +r.data_entry_lag || 0 : 0;
+      if (id === "DATAENT") { const at = visit === null ? null : visit + lag; entered.set(entryKey(r), at); return at; }
+      return entered.has(entryKey(r)) ? entered.get(entryKey(r)) : visit;
+    };
     DOMS.forEach(([id, label, col]) => {
       if (!has("raw", id)) return;
       const rows = table("raw", id); if (!rows.length) return;
-      const c = col && col in rows[0] ? col : Object.keys(rows[0]).find((k) => /(_dt|dtm|dts)$/i.test(k));
+      const dm = DM[id] && DM[id].every((k) => k in rows[0]);
+      const c = dm ? id : col && col in rows[0] ? col : Object.keys(rows[0]).find((k) => /(_dt|dtm|dts)$/i.test(k));
       if (!c) return;
       S.forms.push([id, label]); S.total[id] = 0;
       rows.forEach((r) => {
-        const d = days[clamp(D(r[c]))], si = r.invid in siteIx ? siteIx[r.invid] : subjSite[r.subjid];
+        if (dm && id === "DATACHG" && !(+r.n_changes > 0)) return;
+        const di = clamp(dm ? dayOfRow(id, r) : D(r[c])), d = days[di], si = r.invid in siteIx ? siteIx[r.invid] : subjSite[r.subjid];
         d.n[id] = (d.n[id] || 0) + 1; if (si !== undefined) d.senders.add(si);
+        if (dm && id === "QUERY" && r.querystatus === "Closed") { const created = D(r.created); days[clamp(created === null ? null : created + (+r.queryage || 0))].qc++; }
         if (id === "ENROLL") d.ev.push(["enroll", si, r.enrollyn === "Y", r.subjid]);
         if (id === "AE") d.ev.push(["ae", si, { id: r.subjid, arm: subjArm[r.subjid], ser: r.aeser === "Y", sev: +r.aetoxgr >= 3 ? 2 : +r.aetoxgr === 2 ? 1 : 0 }]);
         if (id === "PD") d.ev.push(["pd", si]);
@@ -167,9 +189,11 @@
     function step() {
       if (S.done) return null;
       S.day++;
-      const d = S.day, src = d <= last ? days[d] : { n: {}, senders: new Set(), ev: [] };
+      const d = S.day, src = d <= last ? days[d] : { n: {}, senders: new Set(), ev: [], qc: 0 };
       const cut = { day: d, n: 0, senders: Array.from(src.senders), qo: 0, qc: 0, open: 0, pd: 0 };
       S.forms.forEach(([id]) => { cut[id] = src.n[id] || 0; cut.n += cut[id]; S.total[id] += cut[id]; });
+      // queries: raised and closed today, and what is still open (Open and Answered, until closed) as the clock stands
+      if (S.total.QUERY !== undefined) { cut.qo = cut["QUERY"]; cut.qc = src.qc; S.qClosed += cut.qc; cut.open = S.openQ = S.total.QUERY - S.qClosed; }
       S.sites.forEach((s) => { if (!s.active && d >= s.actDay) { s.active = true; say("Site " + s.no + " (" + s.city + ", " + s.country + ") is open.", "site"); if (S.phase === "start-up") S.phase = "enrolling"; } });
       src.ev.forEach((e) => {
         const s = S.sites[e[1]]; if (!s) return;

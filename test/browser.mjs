@@ -43,6 +43,7 @@
 
 import { createRequire } from 'module';
 import path from 'path';
+import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { serve } from './serve.mjs';
 
@@ -103,6 +104,66 @@ try {
     });
     check(card.title && card.text && card.kind === 'summary_large_image', `link card: a title, a description and the large picture kind ("${card.title}")`);
     check(/^https:\/\/jwildfire\.github\.io\/sim\.study\//.test(card.image) && card.w === 1200 && card.h === 630, `link card: the picture has a full https address and is ${card.w} by ${card.h}`);
+  }
+
+  // ---- Data cleaning, on a small study that has queries, data entry and data changes ----
+  // test/fixtures/queries-study.json is a few dozen rows of study.builder's monitoring preset (test/fixtures/make-queries-study.mjs
+  // makes it). The expected counts are worked out here, from the fixture's own rows, and compared with what the page counts on
+  // every day: a row is on the clock the day it could first exist (a query: raised; data entry: visit day plus its lag; a data
+  // change: the entry day of its form) and a closed query closes `queryage` days after it was raised.
+  {
+    const fx = JSON.parse(readFileSync(path.join(ROOT, 'test/fixtures/queries-study.json'), 'utf8'));
+    const rowsOf = (id) => { const [h, ...rs] = fx.study.layers[0].tables.find((t) => t.id === id).text.trim().split('\n').map((l) => l.slice(1, -1).split('","')); return rs.map((r) => Object.fromEntries(h.map((k, i) => [k, r[i]]))); };
+    const ms = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+    const t0 = ms(rowsOf('SITE')[0].site_active_dt), dayOf = (d) => Math.max(0, Math.round((ms(d) - t0) / 864e5));
+    const LAST = dayOf(fx.study.snapshot_date), cap = (d) => Math.min(d, LAST);
+    const Q = rowsOf('QUERY'), E = rowsOf('DATAENT'), C = rowsOf('DATACHG');
+    const entryDay = (r) => { const e = E.find((x) => x.subject_nsv === r.subject_nsv && x.visnam === r.visnam && x.form === r.form && x.visit_date === r.visit_date); return cap(dayOf(e.visit_date) + +e.data_entry_lag); };
+    const exp = (d) => ({ QUERY: Q.filter((r) => cap(dayOf(r.created)) <= d).length,
+      closed: Q.filter((r) => r.querystatus === 'Closed' && cap(dayOf(r.created) + +r.queryage) <= d).length,
+      DATAENT: E.filter((r) => cap(dayOf(r.visit_date) + +r.data_entry_lag) <= d).length,
+      DATACHG: C.filter((r) => +r.n_changes > 0 && entryDay(r) <= d).length,
+      byVisitDay: E.filter((r) => cap(dayOf(r.visit_date)) <= d).length });
+    const want = Array.from({ length: LAST + 4 }, (_, d) => exp(d));
+    const cp = await newPage({ viewport: { width: 1280, height: 810 } });
+    const cerrors = []; cp.on('pageerror', (e) => cerrors.push(e.message));
+    await cp.goto(server.url + '#about=off');
+    await cp.waitForFunction(() => window.__sim && window.__sim.S && window.__sim.S.cfg);
+    const pilotText = await cp.evaluate(() => { const sim = window.__sim; sim.seek(60); sim.tab = 'clean'; sim.render(); return document.getElementById('panel').innerText.replace(/\s+/g, ' ').trim(); });
+    // the fixture, played forward a day at a time
+    const fwd = await cp.evaluate(async (last) => {
+      const sim = window.__sim, study = await window.StudyBuilder.openStudy(await (await fetch('/test/fixtures/queries-study.json')).json());
+      await sim.start('built', null, study, 'fixture-queries');
+      const rows = [];
+      for (let n = 0; n < last + 4; n++) { sim.tick(); const S = sim.S; rows.push({ day: S.day, QUERY: S.total.QUERY, closed: S.qClosed, open: S.openQ, DATAENT: S.total.DATAENT, DATACHG: S.total.DATACHG }); }
+      return { rows, forms: sim.S.forms.map((f) => f[0]), cuts: sim.S.cuts.map((c) => [c.day, c.qo, c.qc, c.open]) };
+    }, LAST);
+    check(['QUERY', 'DATAENT', 'DATACHG'].every((k) => fwd.forms.includes(k)), `data cleaning: the study with queries lists its query, data-entry and data-change tables (${fwd.forms.join(', ')})`);
+    const bad = fwd.rows.map((r, d) => ['QUERY', 'closed', 'DATAENT', 'DATACHG'].filter((k) => r[k] !== want[d][k]).map((k) => `day ${d} ${k} ${r[k]} not ${want[d][k]}`)).flat();
+    check(fwd.rows.length === LAST + 4 && bad.length === 0, `data cleaning: on each of ${LAST + 4} days the counts of queries raised, queries closed, data entry and data changes are those worked out from the rows` + (bad.length ? ` (${bad.slice(0, 3).join('; ')})` : ''));
+    const end = want[LAST];
+    check(end.QUERY === Q.length && end.closed === Q.filter((r) => r.querystatus === 'Closed').length && end.DATAENT === E.length && end.DATACHG === C.filter((r) => +r.n_changes > 0).length && fwd.rows.slice(LAST).every((r) => r.QUERY === end.QUERY && r.closed === end.closed && r.DATAENT === end.DATAENT && r.DATACHG === end.DATACHG),
+      `data cleaning: on the last day every row is in (${end.QUERY} queries, ${end.closed} closed; ${end.DATAENT} data entries; ${end.DATACHG} data changes of ${C.length} rows, the rest recording none) and it stays so after`);
+    const early = want.findIndex((w, d) => w.DATAENT < w.byVisitDay && d < LAST);
+    check(early >= 0 && fwd.rows.every((r, d) => r.DATAENT <= want[d].byVisitDay), `data cleaning: a data entry is counted on its entry day, visit day plus its lag, not on its visit day (day ${early}: ${early >= 0 ? fwd.rows[early].DATAENT : '–'} entries, ${early >= 0 ? want[early].byVisitDay : '–'} visits dated)`);
+    const midClose = Q.filter((r) => r.querystatus === 'Closed' && dayOf(r.created) + +r.queryage < LAST).length;
+    check(midClose > 0 && fwd.rows.every((r) => r.open >= 0 && r.open === r.QUERY - r.closed) && fwd.rows[LAST].open === Q.length - end.closed && fwd.rows[LAST].open > 0 && fwd.rows.some((r, d) => d && r.open < fwd.rows[d - 1].open),
+      `data cleaning: ${midClose} queries close before the last day, the open count goes down on the days they close, and open and answered queries stay open (${fwd.rows[LAST].open} open on the last day)`);
+    check(fwd.cuts.every(([d, qo, qc, open]) => open === fwd.rows[d].open && qc === fwd.rows[d].closed - (d ? fwd.rows[d - 1].closed : 0) && qo === fwd.rows[d].QUERY - (d ? fwd.rows[d - 1].QUERY : 0)), 'data cleaning: each daily cut says how many queries were raised and closed that day, and how many were open');
+    // seek forward and back, and Back: the same numbers as playing forward, in the counts and on the panel
+    const panelAt = (d, how) => cp.evaluate(({ d, how }) => { const sim = window.__sim; if (how === 'back') { sim.seek(d + 1); sim.back(); } else sim.seek(d); sim.tab = 'clean'; sim.render();
+      const P = document.getElementById('panel'), rows = [...P.querySelectorAll('table tr')].slice(1).map((r) => [...r.children].map((c) => c.textContent));
+      return { day: sim.S.day, stats: Object.fromEntries([...P.querySelectorAll('.stat')].map((s) => [s.querySelector('span').textContent, +s.querySelector('b').textContent])), rows: Object.fromEntries(rows.map((r) => [r[1], +r[3]])), none: /Nothing to clean/.test(P.textContent), chart: !!P.querySelector('canvas#cq') }; }, { d, how });
+    const seekBad = [];
+    for (const [d, how] of [[LAST, 'seek'], [3, 'seek'], [100, 'seek'], [40, 'back'], [LAST + 2, 'seek'], [0, 'seek'], [77, 'seek'], [LAST - 1, 'back'], [12, 'seek']]) {
+      const g = await panelAt(d, how), w = want[d];
+      const ok = g.day === d && !g.none && g.chart && g.stats['queries raised'] === w.QUERY && g.stats['queries closed'] === w.closed && g.stats['open now'] === w.QUERY - w.closed && g.rows['QUERY.csv'] === w.QUERY && g.rows['DATAENT.csv'] === w.DATAENT && g.rows['DATACHG.csv'] === w.DATACHG;
+      if (!ok) seekBad.push(`${how} ${d}: ${JSON.stringify(g)} wanted ${JSON.stringify(w)}`);
+    }
+    check(seekBad.length === 0, 'data cleaning: after a seek forward, a seek back and Back, the panel shows the counts that playing forward gives (raised, closed, open, the three tables, the open-queries chart)' + (seekBad.length ? ` (${seekBad[0].slice(0, 300)})` : ''));
+    check(pilotText === 'Data cleaning Queries raised and answered, data entry and data changes. Nothing to clean in this study file. It was built without the query, data-entry and data-change tables, which gsm.datasim can make. A study built with them fills this department.', `data cleaning: the pilot study has none of these tables and its panel reads as before ("${pilotText.slice(0, 60)}…")`);
+    check(cerrors.length === 0, 'data cleaning: no page error' + (cerrors.length ? ` (${cerrors[0]})` : ''));
+    await cp.close();
   }
 
   if (ALL) {
