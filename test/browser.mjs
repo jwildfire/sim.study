@@ -256,6 +256,9 @@ try {
     check(one.some((s) => s === 'Objectives and endpoints · 1 objective'), `protocol: one objective reads "1 objective" (${one.join(' | ')})`);
     const arc = await cp.evaluate(() => { const sim = window.__sim; sim.start('arcade', 301); sim.tab = 'over'; sim.render(); const P = document.getElementById('panel'); return { heads: [...P.querySelectorAll('h3')].map((h) => h.textContent), visits: sim.S.visits.length }; });
     check(!arc.heads.includes('Protocol') && arc.heads.includes('Visits') && arc.visits === 7, 'protocol: the made-up trial\'s HQ tab is as before (its own Visits table, no Protocol part)');
+    const odder = await cp.evaluate(async () => { const sim = window.__sim, name = 'Week 2 <img src=x onerror="window.__visitXss=1"> & more', v = sim.S.visits[1], was = v.n; v.n = name; sim.render(); await new Promise((r) => setTimeout(r, 200));
+      const P = document.getElementById('panel'), got = { shown: [...P.querySelectorAll('td')].some((x) => x.textContent === name), imgs: P.querySelectorAll('img').length, ran: !!window.__visitXss }; v.n = was; sim.render(); return got; });
+    check(odder.shown && !odder.imgs && !odder.ran, 'the made-up trial\'s Visits table shows a visit name with HTML in it as text');
     check(cerrors.length === 0, 'data cleaning and protocol: no page error' + (cerrors.length ? ` (${cerrors[0]})` : ''));
     await cp.close();
   }

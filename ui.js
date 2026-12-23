@@ -603,7 +603,7 @@
     if (!built()) {
       const C = S.cfg;
       return "<h2>" + esc(C.id) + " · made-up trial</h2><p>" + esc(C.title) + ".</p>" + clockLine() + "<div class='facts'><span>Phase 3</span><span>" + C.target + " patients</span><span>" + S.sites.length + " sites</span><span>2 arms</span><span>Seed " + S.seed + "</span></div>" +
-        "<p><b>Primary endpoint.</b> " + esc(C.primary) + ".</p><h3>Visits</h3><table>" + S.visits.map((v) => "<tr><td>" + v.n + "</td><td>day " + v.d + "</td></tr>").join("") + "</table>" +
+        "<p><b>Primary endpoint.</b> " + esc(C.primary) + ".</p><h3>Visits</h3><table>" + S.visits.map((v) => "<tr><td>" + esc(v.n) + "</td><td>day " + v.d + "</td></tr>").join("") + "</table>" +
         "<div class='note'>Invented in this page. Three sites have a hidden problem: watch Monitoring, pick a site and send a monitor. Press <b>Study</b> to play a study from study.builder instead; its menu also starts a new trial and turns Autopilot on or off.</div>";
     }
     const snap = S.asOf(), O = window.StudyBuilder.overviewOf(snap || S.study), W = window.StudyBuilder.overviewOf(S.study);
