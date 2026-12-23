@@ -1,3 +1,45 @@
+# sim.study v0.10.5
+
+**See it:** [Sim Study](https://jwildfire.github.io/sim.study/): in the Study list, pick "CDISC pilot protocol, for monitoring", press Play and open Data cleaning. Then open HQ on the pilot for its protocol.
+
+Data cleaning shows a study's queries, data entry and data changes as they happen. HQ shows what the study's protocol says.
+
+## What was wrong
+
+- **"Nothing to clean".** Data cleaning said a study had no query, data-entry or data-change tables even when it had them. The page looked for date columns those tables do not have, and skipped the tables.
+
+## What's new
+
+- **Queries on the clock.** On a study with these tables, Data cleaning counts queries raised, closed and open now, and draws open queries over time. The building in the city lights up too.
+- **Each row on the day it could first exist.** A query counts from the day it was raised, and closes after the age the file gives it. A data entry counts on the day it was entered, not the day of the visit. A data change counts from the entry of its form, and only if the field did change.
+- **Which sites sent data.** The Data hub's daily count of sending sites now includes sites that sent only data entry or data changes.
+- **Ready for fuller study files.** study.builder is about to add gsm's country and study metrics and a site risk score to its files. The site table keeps to site metrics until those have a place of their own.
+- **The protocol on HQ.** For a study built from a protocol: its title, its visit schedule with days and windows, and its objectives and endpoints. It is at the end of the tab. The two long parts are folded, and stay open once opened while the study plays.
+
+## Good to know
+
+- The monitoring study dates every query to one of seven month-ends, so its open-queries line moves in steps. That is how the study was made.
+- Rows the file dates after the study's last day are counted on the last day. In the monitoring study that is a big jump: 3,310 queries close and 7,680 data entries arrive on day 182, and open queries fall from 1,658 to 268.
+- The pilot has none of these tables, and its Data cleaning tab reads as before. Its protocol gives its title only as LZZT.
+
+## Network and storage
+
+- Nothing new: no new request, font, tracker or storage.
+- Every script's version moved to 0.10.5, so a browser fetches them together.
+
+## Checked
+
+- `node test/browser.mjs`: 519 checks pass, none fail. `node test/browser.mjs --offline`: 526 checks pass, none fail, the portfolio checks included.
+- New checks on a small study cut from the monitoring study: raised, closed and open queries, data entry and data changes match a separate count on every day, playing forward, going back and jumping. They fail on 0.10.4. Odd values in the file, such as a negative or fractional lag, do not stop the study from opening.
+- New checks on the protocol part: the visits match the file, HTML in a title or a visit name shows as text, a study with no protocol shows nothing new, and an opened part stays open, clickable and out of the way of scrolling while the study plays.
+- The pilot's Data cleaning tab reads word for word as before.
+- `node test/vendor.mjs`: 71 checks pass. `node test/viz-skill.mjs`: 37 pass. `node test/portfolio.mjs`: 8 tests pass.
+- Screenshots of both tabs at 1280 and 390 wide were looked at by eye.
+
+## Not checked
+
+- Real phones and tablets, Safari, Firefox, a screen reader in use, and the copy on GitHub Pages.
+
 # sim.study v0.10.4
 
 **See it:** [Sim Study](https://jwildfire.github.io/sim.study/): press the info icon beside the title.
