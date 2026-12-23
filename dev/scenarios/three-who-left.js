@@ -135,7 +135,7 @@ SimStudy.scenario({
       checks: [
         { read: "review", is: 7 },
         { read: "reviews.length", is: 5 },
-        // Every review before the last has no score: the chart draws those dots at zero.
+        // Every review before the last has no score: the chart draws no dot for it.
         { read: "reviews.0.score", is: null },
         { read: "reviews.1.score", is: null },
         { read: "reviews.2.score", is: null },
@@ -150,12 +150,12 @@ SimStudy.scenario({
         { read: "flagged", is: 1 },
         { read: "in_a_row", is: 1 }
       ],
-      say: ["This chart shows the site's score at every review, with site 8554 as the line. Before the last review the site had no score, and the chart draws a review with no score at zero. A month earlier, 2 of its 8 participants had left. Now 3 of 10 have left, and it is scored for the first time."],
+      say: ["This chart shows the site's score at every review, with site 8554 picked out. Before the last review the site had no score, so its only dot is the last one. A month earlier, 2 of its 8 participants had left. Now 3 of 10 have left, and it is scored for the first time."],
       ask: {
         question: "What changed between the two reviews to make the flag appear?",
         choices: [
           { text: "A third participant left, so gsm scored the site for the first time", right: true, feedback: "The signal is one person newer than it was a month ago. Before that person left, there was no score to flag." },
-          { text: "The site's score has been rising for months", feedback: "The line sits flat at zero and then jumps, but the flat part is reviews with no score, drawn at zero. There was no score to rise." },
+          { text: "The site's score has been rising for months", feedback: "The site has one dot, at the last review. The reviews before it have no score, so there was nothing to rise from." },
           { text: "The limits were changed this month", feedback: "Nothing on the chart points to that. What changed is the site's count: one more participant left." },
           { text: "Other sites lost fewer participants", feedback: "The other sites have no scores to compare. The change is at site 8554: one more participant left." }
         ]

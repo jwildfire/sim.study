@@ -28,7 +28,7 @@ Machine; the reader opens that pull request, not you.
   `vendor/sim.data/prebuilt.json`.
 - Study Machine turns a simulated study (sites, participants, an event log and the raw tables the
   events wrote) into views that replay it day by day, all behind one small view contract. Version
-  0.2.0 is pinned at `vendor/study.machine/`: its core, its six views, and two adapters, one for
+  0.3.4 is pinned at `vendor/study.machine/`: its core, its six views, and two adapters, one for
   sim.data's prebuilt study and one for a study study.builder built, which makes the event log
   from the study's dated rows.
 - study.builder builds a study's raw tables in the browser with gsm.datasim; Sim Study carries its
