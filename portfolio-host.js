@@ -1,6 +1,6 @@
 // Host glue only. The two drawing modules receive plain data and navigation callbacks.
 import { calendar, snapshot, mountMap, mountCity } from './vendor/study.machine/portfolio/index.js';
-import { roster, summarize } from './portfolio-feed.js?v=0.10.4';
+import { roster, summarize } from './portfolio-feed.js?v=0.10.5';
 
 /** One session cache shared across map, city, and ordinary study views. */
 export function createPortfolio({ sim, convert, onSelect, navigate }) {

@@ -32,6 +32,22 @@
     ["QUERY", "Queries", null], ["DATAENT", "Data entry", null], ["DATACHG", "Data changes", null],
   ];
 
+  // What a study.builder protocol says, as plain text and numbers: its title, visit
+  // schedule (name, study day, window), and objectives with their endpoints. The file is not trusted: anything that is not
+  // text or a finite number is left out, and long texts and long lists are cut. Returns null for a study with no protocol.
+  function protocolFacts(p) {
+    if (!p || typeof p !== "object") return null;
+    const text = (x, n) => (typeof x === "string" || typeof x === "number" ? String(x).trim().slice(0, n || 1000) : "");
+    const num = (x) => (typeof x === "number" && isFinite(x) ? x : null);
+    const list = (x) => (Array.isArray(x) ? x.slice(0, 200) : []);
+    const design = p.design && typeof p.design === "object" ? p.design : {};
+    const visits = list(p.visits).map((v) => (v && typeof v === "object" && num(v.day) !== null && text(v.name) ? { n: text(v.name, 120), d: v.day, before: num(v.before) || 0, after: num(v.after) || 0, epoch: text(v.epoch, 120) } : null)).filter(Boolean);
+    const objectives = list(design.objectives).map((o) => (o && typeof o === "object" && text(o.text) ? { level: text(o.level, 80), text: text(o.text), endpoints: list(o.endpoints).map((e) => ({ level: text(e && e.level, 80), text: text(e && e.text) })).filter((e) => e.text) } : null)).filter(Boolean);
+    const title = text(p.title, 200), name = text(p.name, 200);
+    if (!title && !name && !visits.length && !objectives.length) return null;
+    return { title: title || name, name, visits, objectives };
+  }
+
   function fromBuilt(study, file) {
     const table = (l, id, s) => { try { const t = (s || study).table(l, id); return t ? csv(t.text) : []; } catch (e) { return []; } };
     const has = (l, id) => { const L = study.layers.find((x) => x.id === l); return !!(L && L.tables.some((t) => t.id === id)); };
@@ -41,43 +57,72 @@
     let t0 = Math.min.apply(null, SITE.map((r) => ms(r.site_active_dt)).filter(Boolean));
     const D = (s) => { const m = ms(s); return m === null ? null : Math.max(0, Math.round((m - t0) / 864e5)); };
     const last = D(study.snapshotDate);
-    const clamp = (d) => (d === null ? last : Math.min(d, last));
+    // the one place a day index is made: a whole number from 0 to the last day (a missing or odd date counts on the last day)
+    const clamp = (d) => (d === null || !isFinite(d) ? last : Math.max(0, Math.min(Math.floor(d), last)));
+    // a lag or an age is a number of days from 0 up; anything else counts as 0
+    const span = (x) => { const n = +x; return isFinite(n) && n > 0 ? n : 0; };
 
     const S = {
       kind: "built", study, day: -1, phase: "start-up", done: false, unblinded: false, auto: false, last,
       sites: [], subjects: [], aes: [], cuts: [], snapshots: [], news: [], milestones: [], reviews: [], gsm: null,
-      openQ: 0, pending: 0, nRand: 0, nScreened: 0, results: null, total: {}, forms: [], spent: 0,
+      openQ: 0, qClosed: 0, queryStatus: false, pending: 0, nRand: 0, nScreened: 0, results: null, total: {}, forms: [], spent: 0,
       packages: study.packages || {}, key: (study.manifest && study.manifest.key) || file.key || "",
-      visits: [], cfg: {
+      visits: [], protocolFacts: null, cfg: {
         id: STUDY.studyid || "study", nick: STUDY.nickname || "", phase: STUDY.phase || "", indication: STUDY.protocol_indication || "",
         title: (study.protocol && (study.protocol.name || study.protocol.title)) || STUDY.protocol_title || "", protocol: study.protocol ? study.protocol.name : null,
         target: +STUDY.num_plan_subj || SUBJ.length, planFrom: D(STUDY.est_fpfv || STUDY.act_fpfv) || 0, planTo: D(STUDY.est_lpfv) || last, qtl: 0.15,
       },
     };
+    // The protocol's visits go where the engine keeps visits ({n: name, d: day}, as the made-up trial has them). Only the made-up
+    // trial's own pages read them, so a built study's pages and clock are the same with them filled.
+    S.protocolFacts = protocolFacts(study.protocol); if (S.protocolFacts) S.visits = S.protocolFacts.visits.slice();
     const say = (text, kind) => S.news.push({ day: S.day, text, kind: kind || "info" });
     const mile = (name) => { S.milestones.push({ name, day: S.day }); say(name + ".", "mile"); };
 
-    const siteIx = {};
+    const siteIx = Object.create(null);
     SITE.slice().sort((a, b) => (D(a.site_active_dt) || 0) - (D(b.site_active_dt) || 0)).forEach((r, i) => {
       siteIx[r.invid] = i;
       S.sites.push({ i, id: r.invid, no: String(r.invid).replace(/^SITE/, ""), city: r.City || "", country: r.Country || "", pi: r.InvestigatorLastName || "",
         actDay: D(r.site_active_dt) || 0, active: false, screened: 0, rand: 0, completed: 0, dropped: 0, aeN: 0, pdN: 0, on: 0, flag: 0, kri: null, monitor: null, visitsBy: 0 });
     });
-    const subjSite = {}, subjArm = {};
-    SUBJ.forEach((r) => { subjSite[r.subjid] = siteIx[r.invid]; subjArm[r.subjid] = r.arm; });
+    const subjSite = Object.create(null), subjArm = Object.create(null), nsvSite = Object.create(null);
+    SUBJ.forEach((r) => { subjSite[r.subjid] = siteIx[r.invid]; subjArm[r.subjid] = r.arm; if (r.subject_nsv) nsvSite[r.subject_nsv] = siteIx[r.invid]; });
     S.arms = Array.from(new Set(SUBJ.map((r) => r.arm).filter(Boolean))).sort((a, b) => (/placebo/i.test(a) ? -1 : /placebo/i.test(b) ? 1 : a < b ? -1 : 1));
 
     // every dated row, on its day
-    const days = Array.from({ length: last + 1 }, () => ({ n: {}, senders: new Set(), ev: [] }));
+    const days = Array.from({ length: last + 1 }, () => ({ n: {}, senders: new Set(), ev: [], qc: 0 }));
+    // The query, data-entry and data-change tables have no date column that says when a row first existed, so each is
+    // placed on the day its row could first be in the database. A row never appears before that day.
+    //  - QUERY: the day it was raised (`created`). A query with status Closed is closed `queryage` days later (the file's own
+    //    age for it). Open and Answered queries are not closed. A close dated past the file's last day is counted on the
+    //    last day, as any row dated past the end is.
+    //  - DATAENT: the day the entry was made, the visit day plus `data_entry_lag`, not the visit day (a form is entered
+    //    after the visit). Past the file's last day it counts on the last day.
+    //  - DATACHG: a change happens to a form after it is entered, so the entry day of the same form (the same subject,
+    //    visit, form and visit date in DATAENT, which matches every row of the monitoring study). With no such entry:
+    //    the visit day, the earliest it can be. A row with `n_changes` of 0 is a field kept as entered, not a change,
+    //    and is not counted.
+    const DM = { QUERY: ["created", "querystatus", "queryage"], DATAENT: ["visit_date", "data_entry_lag"], DATACHG: ["visit_date", "n_changes"] };
+    const entered = new Map(), entryKey = (r) => r.subject_nsv + "|" + r.visnam + "|" + r.form + "|" + r.visit_date;
+    const dayOfRow = (id, r) => {
+      if (id === "QUERY") return D(r.created);
+      const visit = D(r.visit_date), lag = id === "DATAENT" ? span(r.data_entry_lag) : 0;
+      if (id === "DATAENT") { const at = visit === null ? null : visit + lag; entered.set(entryKey(r), at); return at; }
+      return entered.has(entryKey(r)) ? entered.get(entryKey(r)) : visit;
+    };
     DOMS.forEach(([id, label, col]) => {
       if (!has("raw", id)) return;
       const rows = table("raw", id); if (!rows.length) return;
-      const c = col && col in rows[0] ? col : Object.keys(rows[0]).find((k) => /(_dt|dtm|dts)$/i.test(k));
+      const dm = DM[id] && DM[id].every((k) => k in rows[0]);
+      const c = dm ? id : col && col in rows[0] ? col : Object.keys(rows[0]).find((k) => /(_dt|dtm|dts)$/i.test(k));
       if (!c) return;
+      if (id === "QUERY" && dm) S.queryStatus = true; // closed and open counts need both columns; a QUERY table read by another date column has row counts only
       S.forms.push([id, label]); S.total[id] = 0;
       rows.forEach((r) => {
-        const d = days[clamp(D(r[c]))], si = r.invid in siteIx ? siteIx[r.invid] : subjSite[r.subjid];
-        d.n[id] = (d.n[id] || 0) + 1; if (si !== undefined) d.senders.add(si);
+        if (dm && id === "DATACHG" && !(+r.n_changes > 0)) return;
+        const di = clamp(dm ? dayOfRow(id, r) : D(r[c])), d = days[di], si = r.invid in siteIx ? siteIx[r.invid] : r.subjid in subjSite ? subjSite[r.subjid] : nsvSite[r.subject_nsv];
+        d.n[id] = (d.n[id] || 0) + 1; if (si !== undefined && id !== "QUERY") d.senders.add(si); // a query is raised to a site, not sent by it
+        if (dm && id === "QUERY" && r.querystatus === "Closed") { const created = D(r.created); days[clamp(created === null ? null : created + span(r.queryage))].qc++; }
         if (id === "ENROLL") d.ev.push(["enroll", si, r.enrollyn === "Y", r.subjid]);
         if (id === "AE") d.ev.push(["ae", si, { id: r.subjid, arm: subjArm[r.subjid], ser: r.aeser === "Y", sev: +r.aetoxgr >= 3 ? 2 : +r.aetoxgr === 2 ? 1 : 0 }]);
         if (id === "PD") d.ev.push(["pd", si]);
@@ -123,9 +168,12 @@
     const finish = (k) => { const x = deliv(k); x.status = "done"; x.day = S.day; say(x.name + ": done.", "mile"); };
     const timers = [];
 
+    // A study file can also carry metrics by country, by participant and for the whole study, and a site risk score. The page
+    // shows a site's metrics, so it keeps those; an older file has nothing else.
+    const siteMetric = (m) => (!m.GroupLevel || m.GroupLevel === "Site") && !/^(Analysis_)?srs/i.test(m.MetricID || m.ID || "");
     function review(h) {
       const snap = study.at(h.date); if (!snap) return;
-      const results = table("reporting", "Results", snap), metrics = table("reporting", "Metrics", snap);
+      const results = table("reporting", "Results", snap), metrics = table("reporting", "Metrics", snap).filter(siteMetric);
       S.gsm = { date: h.date, number: h.number, day: h.day, snap, results, metrics };
       S.sites.forEach((s) => {
         const mine = results.filter((r) => r.GroupID === s.id && r.GroupLevel === "Site");
@@ -167,9 +215,11 @@
     function step() {
       if (S.done) return null;
       S.day++;
-      const d = S.day, src = d <= last ? days[d] : { n: {}, senders: new Set(), ev: [] };
+      const d = S.day, src = d <= last ? days[d] : { n: {}, senders: new Set(), ev: [], qc: 0 };
       const cut = { day: d, n: 0, senders: Array.from(src.senders), qo: 0, qc: 0, open: 0, pd: 0 };
       S.forms.forEach(([id]) => { cut[id] = src.n[id] || 0; cut.n += cut[id]; S.total[id] += cut[id]; });
+      // queries: raised and closed today, and what is still open (Open and Answered, until closed) as the clock stands
+      if (S.queryStatus) { cut.qo = cut["QUERY"]; cut.qc = src.qc; S.qClosed += cut.qc; cut.open = S.openQ = S.total.QUERY - S.qClosed; }
       S.sites.forEach((s) => { if (!s.active && d >= s.actDay) { s.active = true; say("Site " + s.no + " (" + s.city + ", " + s.country + ") is open.", "site"); if (S.phase === "start-up") S.phase = "enrolling"; } });
       src.ev.forEach((e) => {
         const s = S.sites[e[1]]; if (!s) return;
