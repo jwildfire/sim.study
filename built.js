@@ -183,21 +183,26 @@
     }
     // A study limit (gsm.qtl). The file gives the expected rate and how many standard deviations over it are too many, not the
     // limit; the Bounds rows of these metrics do not hold it either. This is gsm.qtl's own formula (Analyze_OneSideProp).
+    // Whether it is crossed is gsm's own flag: 2 crossed, 1 over the expected rate, 0 under it. The file rounds the rate, so a sum
+    // made here could differ on the line itself; it stands in only for a flag the file does not have.
     function limitOf(m, results) {
       const r = results.find((x) => x.GroupLevel === "Study" && x.MetricID === m.MetricID); if (!r) return null;
       const n = number(r.Numerator), of = number(r.Denominator), rate = number(r.Metric), expected = number(m.nPropRate), k = number(m.nNumDeviations), flag = number(r.Flag);
       const limit = expected > 0 && expected < 1 && k !== null && of > 0 ? expected + k * Math.sqrt((expected * (1 - expected)) / of) : null;
-      return { id: m.MetricID, name: m.Metric, n, of, rate, expected, limit, crossed: limit !== null && rate !== null ? rate >= limit : flag !== null ? Math.abs(flag) >= 2 : null };
+      const crossed = flag !== null ? Math.abs(flag) >= 2 : limit !== null && rate !== null ? rate >= limit : null;
+      const over = !crossed && (flag !== null ? Math.abs(flag) === 1 : expected !== null && rate !== null && rate >= expected);
+      return { id: m.MetricID, name: m.Metric, n, of, rate, expected, limit, crossed, over };
     }
     function review(h) {
       const snap = study.at(h.date); if (!snap) return;
       const results = table("reporting", "Results", snap), every = table("reporting", "Metrics", snap), metrics = every.filter(siteMetric);
-      const countryMetrics = every.filter((m) => m.GroupLevel === "Country"), siteRows = results.filter((r) => r.GroupLevel === "Site" && !isRisk(r)), riskRows = results.filter((r) => r.GroupLevel === "Site" && isRisk(r));
+      const countryMetrics = every.filter((m) => m.GroupLevel === "Country"), siteRows = results.filter((r) => r.GroupLevel === "Site" && !isRisk(r));
+      const risk = every.find((m) => m.GroupLevel === "Site" && isRisk(m)) || null, riskRows = risk ? results.filter((r) => r.GroupLevel === "Site" && r.MetricID === risk.MetricID) : [];
       S.gsm = { date: h.date, number: h.number, day: h.day, snap, results, metrics, countryMetrics, countries: countryMetrics.length ? countriesOf(results) : [],
-        risk: every.find((m) => m.GroupLevel === "Site" && isRisk(m)) || null, limits: every.filter((m) => m.GroupLevel === "Study").map((m) => limitOf(m, results)).filter(Boolean) };
+        risk, limits: every.filter((m) => m.GroupLevel === "Study").map((m) => limitOf(m, results)).filter(Boolean) };
       S.sites.forEach((s) => {
-        const mine = siteRows.filter((r) => r.GroupID === s.id), risk = riskRows.find((r) => r.GroupID === s.id);
-        s.risk = risk ? cell(risk) : null;
+        const mine = siteRows.filter((r) => r.GroupID === s.id), scored = riskRows.find((r) => r.GroupID === s.id);
+        s.risk = scored ? cell(scored) : null;
         if (!mine.length) { s.kri = null; s.flag = 0; return; }
         const was = s.flag; s.kri = {}; let worst = 0;
         mine.forEach((r) => { s.kri[r.MetricID] = cell(r); worst = Math.max(worst, Math.abs(+r.Flag || 0)); });

@@ -300,7 +300,7 @@ try {
         },
         read: () => {
           const P = document.getElementById('panel'), out = { heads: [...P.querySelectorAll('h3')].map((h) => h.textContent), tables: [], limits: [], soft: [...P.querySelectorAll('p.soft')].map((x) => x.textContent), wide: document.documentElement.scrollWidth };
-          P.querySelectorAll('table.kri').forEach((t) => { const [h, ...rs] = [...t.rows]; out.tables.push({ heads: [...h.cells].map((c) => c.textContent), titles: [...h.cells].map((c) => c.title || (c.firstElementChild || {}).title || ''),
+          P.querySelectorAll('table.kri').forEach((t) => { const [h, ...rs] = [...t.rows]; out.tables.push({ heads: [...h.cells].map((c) => c.textContent), titles: [...h.cells].map((c) => c.title || (c.firstElementChild || {}).title || ''), last: rs.map((r) => r.cells[r.cells.length - 1].title),
             rows: rs.map((r) => [...r.cells].map((c, i) => (i ? c.textContent + '|' + c.className : c.textContent.trim()))) }); });
           const at = [...P.querySelectorAll('h3')].find((h) => h.textContent === 'Study limits');
           for (let e = at && at.nextElementSibling; e && !e.classList.contains('soft'); e = e.nextElementSibling) out.limits.push({ text: e.textContent.trim(), dot: e.querySelector('.dot').className });
@@ -322,19 +322,20 @@ try {
       await F.open([['reporting', 'Results', { lines: '"Analysis_(cou|pat|qtl|srs)' }], ['reporting', 'Metrics', { lines: '"Analysis_(cou|pat|qtl|srs)' }]], 'plain'); sim.seek(days[2]); sim.tab = 'week'; sim.render();
       return { early: { tables: early.tables.length, heads: early.heads }, fwd, last, back, jump, eve, restart, plain: { ...F.read(), state: state() } };
     }, reviews.map((r) => dayOf(r.date)));
+    const RISK = "gsm's site risk score: the weights of a site's flags, as a share of the most they could be (0 to 100, higher is more risk)";
     const fail = (at) => (at < 0 ? '' : ` (review ${at + 1} differs)`);
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     // the site table's second column is the participants enrolled so far, which is not gsm's
     const enr = (r) => [r[0], ...r.slice(2)], bad1 = expected.findIndex((e, i) => !same([e.siteHeads, e.sites], [(seen.fwd[i].tables[0] || { heads: [] }).heads, (seen.fwd[i].tables[0] || { rows: [] }).rows.map(enr)]));
     check(bad1 < 0 && expected[2].sites.some((r) => r[8] === '–|') && expected[2].sites.some((r) => r[8] === '24.7|'), 'fuller results: the site table has the risk score as its last column, equal to the Results table at each of 3 reviews, "–" for a site with none' + fail(bad1));
-    check(seen.fwd.every((f) => f.tables.length && /^Site Risk Score: gsm's weighted sum of a site's flags, 0 to 100$/.test(f.tables[0].titles[9])), `fuller results: the column's title says what the score is ("${(seen.fwd[0].tables[0] || { titles: [] }).titles[9]}")`);
+    check(seen.fwd.every((f) => f.tables.length && f.tables[0].titles[9] === RISK && f.soft.some((t) => t.endsWith(`The last column is ${RISK}.`))), `fuller results: the column's title and the sentence under the table say what the score is ("${(seen.fwd[0].tables[0] || { titles: [] }).titles[9]}")`);
     const bad2 = expected.findIndex((e, i) => !same([e.countryHeads, e.countries], seen.fwd[i].tables[1] && [seen.fwd[i].tables[1].heads, seen.fwd[i].tables[1].rows]));
     check(bad2 < 0 && expected[0].countries.flat().some((c) => c === '–|c0') && expected[2].countries.flat().some((c) => /\|c2$/.test(c)) && expected[2].countries.flat().some((c) => /\|c1$/.test(c)), 'fuller results: Country risk has a row per country and a column per country metric, scores and flag colors equal to the Results table at each review' + fail(bad2));
     const bad3 = expected.findIndex((e, i) => !same(e.limits.map((l) => l.text), seen.fwd[i].limits.map((l) => l.text)));
     check(bad3 < 0, `fuller results: Study limits gives each limit's value, limit and whether it is crossed ("${(seen.fwd[2].limits[0] || {}).text}")` + fail(bad3));
     const lines = expected.flatMap((e, i) => e.limits.map((l, k) => ({ flag: l.flag, text: l.text, dot: (seen.fwd[i].limits[k] || {}).dot })));
     check(lines.length === 6 && lines.every((l) => l.dot === 'dot f' + l.flag && (l.flag === 2) === /: crossed\.$/.test(l.text) && (l.flag === 1) === /over the expected/.test(l.text)) && [0, 1, 2].every((f) => lines.some((l) => l.flag === f)), 'fuller results: the words and the dot agree with gsm.qtl\'s own flag, crossed (2), over the expected rate (1) and under it (0)');
-    check(seen.fwd.every((f) => f.soft.some((t) => /site risk score: a weighted sum/.test(t)) && f.soft.some((t) => /gsm\.kri's country metrics.*With so few countries/.test(t)) && f.soft.some((t) => /from gsm\.qtl/.test(t)) && !/pat0015|\(Subject\)/.test(f.html)), 'fuller results: a sentence says where each part comes from, and the participant metric is left out');
+    check(seen.fwd.every((f) => f.soft.some((t) => /gsm\.kri's country metrics/.test(t)) && f.soft.some((t) => /from gsm\.qtl/.test(t)) && !/pat0015|\(Subject\)/.test(f.html)), 'fuller results: a sentence says where each part comes from, and the participant metric is left out');
     check(seen.early.tables === 0 && !seen.early.heads.includes('Country risk') && !seen.early.heads.includes('Study limits'), 'fuller results: nothing of them before the first review');
     check(seen.back.day === dayOf(reviews[2].date) - 1 && seen.back.gsm === reviews[1].date && /Country risk/.test(seen.back.html) && same(seen.jump, [seen.fwd[0].html, seen.fwd[2].html, seen.fwd[1].html]), 'fuller results: Back shows the review before, and a jump to any review shows what playing to it shows');
     check(seen.eve.gsm === null && seen.eve.tables === 0 && seen.restart.gsm === null && seen.restart.risk.every((r) => r === null), 'fuller results: a jump to before the first review, and Restart, leave none of them');
@@ -351,7 +352,13 @@ try {
     check(local.title === 'Adverse Event Rate by site' && local.level === 'Site' && local.points.length === 5, `fuller results: a site column head still opens the chart by site ("${local.title}")`);
     // odd files: text that is HTML, a risk score that came out empty, more than three countries, a limit with no expected rate
     const evil = '<img src=x onerror=window.__gsmXss=1>\'';
-    const odd = await gp.evaluate(async ({ d, evil }) => {
+    // the last review's row of a study limit, rewritten: [participants counted, of, the rate as R writes it, gsm's flag]
+    const lineOf = (table, id) => fx.layers.find((l) => l.id === 'reporting').tables.find((t) => t.id === table).text.split('\n').find((l) => l.includes(`"Analysis_${id}"`));
+    const row = (id, v) => ['reporting', 'Results', lineOf('Results', id), `"ALL-DOMAINS","Study",${v[0]},${v[1]},${v[2]},1,${v[3]},"Analysis_${id}",2012-06-30,"ALL-DOMAINS"`], rate = (p) => ['reporting', 'Metrics', ',0.07,3,', `,${p},3,`];
+    const cases = { on: [row('qtl0002', [81, 243, '0.333333333333333', 2]), rate(0.25)], under: [row('qtl0002', [91, 676, '0.134615384615385', 1]), rate(0.1)], none: [row('qtl0001', [92, 140, '0.657142857142857', '']), row('qtl0002', [14, 140, '0.1', ''])] };
+    // a second risk score, as gsm.kri has (srs0002): its rows first in Results, 99 for every site
+    const srs = lineOf('Metrics', 'srs0001'), second = [['reporting', 'Results', '"StudyID"\n', '"StudyID"\n' + SITES.map((s) => `"${s.invid}","Site",1,1,99,99,,"Analysis_srs0002",2012-06-30,"ALL-DOMAINS"\n`).join('')], ['reporting', 'Metrics', srs, srs + '\n' + srs.split('srs0001').join('srs0002').replace('"SRS"', '"SRS2"')]];
+    const odd = await gp.evaluate(async ({ d, first, evil, cases, second }) => {
       const sim = window.__sim, F = window.__fx, at = async (changes, name) => { await F.open(changes, name); sim.seek(d); sim.tab = 'week'; sim.render(); return F.read(); }, P = document.getElementById('panel');
       const hostile = await at([['raw', 'SITE', '"Japan"', `"${evil}"`], ['reporting', 'Results', '"Japan"', `"${evil}"`], ['reporting', 'Groups', '"Japan"', `"${evil}"`], ['reporting', 'Metrics', '"Adverse Event Rate"', `"${evil}"`], ['reporting', 'Metrics', '"AE"', `"${evil}"`], ['reporting', 'Metrics', '"Site Risk Score"', `"${evil}"`], ['reporting', 'Metrics', '"SRS"', `"${evil}"`], ['reporting', 'Metrics', '"Study Discontinuation Rate"', `"${evil}"`]], 'hostile');
       await new Promise((r) => setTimeout(r, 200)); hostile.imgs = P.querySelectorAll('img').length; const b = P.querySelector('[data-kri="Analysis_cou0001"]'); if (b) b.click(); await new Promise((r) => setTimeout(r, 200));
@@ -359,13 +366,24 @@ try {
       const empty = await at([['reporting', 'Results', { lines: '"Analysis_srs' }]], 'empty');
       const four = await at([['raw', 'SITE', '"UK"', '"Peru"']], 'four');
       const loose = await at([['reporting', 'Metrics', ',0.07,3,', ',,,']], 'loose');
-      return { hostile, empty, four, loose };
-    }, { d: dayOf(reviews[2].date), evil });
+      sim.seek(first); sim.tab = 'week'; sim.render(); const looseFirst = F.read();
+      const many = await at([['reporting', 'Results', '"Subject"', '"Country"']], 'many'), rates = await at([['reporting', 'Metrics', { lines: '"Analysis_cou00(13|14|15)"' }]], 'rates'), two = await at(second, 'two'), limits = {};
+      for (const [k, changes] of Object.entries(cases)) limits[k] = (await at(changes, k)).limits;
+      return { hostile, empty, four, loose, looseFirst, many, rates, two, limits };
+    }, { d: dayOf(reviews[2].date), first: dayOf(reviews[0].date), evil, second, cases });
     const H = odd.hostile, tab = (x, i) => x.tables[i] || { heads: [], titles: [], rows: [] };
-    check(tab(H, 1).rows.some((r) => r[0] === evil) && tab(H, 1).heads[1] === evil && tab(H, 1).titles[1].startsWith(evil) && tab(H, 0).heads[9] === evil && tab(H, 0).titles[9].startsWith(evil) && H.limits.some((l) => l.text.startsWith(evil)) && H.chart === evil + ' by country' && !H.imgs && !H.ran, 'fuller results: HTML in a country name, a metric name, the risk score\'s name and a limit\'s name shows as text, in the tables and over the chart');
+    check(tab(H, 1).rows.some((r) => r[0] === evil) && tab(H, 1).heads[1] === evil && tab(H, 1).titles[1].startsWith(evil) && tab(H, 0).heads[9] === evil && tab(H, 0).last.some((t) => t.startsWith(evil)) && H.limits.some((l) => l.text.startsWith(evil)) && H.chart === evil + ' by country' && !H.imgs && !H.ran, 'fuller results: HTML in a country name, a metric name, the risk score\'s name and a limit\'s name shows as text, in the tables and over the chart');
     check(tab(odd.empty, 0).heads[9] === 'SRS' && tab(odd.empty, 0).rows.length === 6 && tab(odd.empty, 0).rows.every((r) => r[9] === '–|') && odd.empty.tables.length === 2, 'fuller results: a risk score that came out empty is a column of "–"');
-    check(tab(odd.four, 1).rows.length === 4 && odd.four.soft.some((t) => /country metrics/.test(t)) && !odd.four.soft.some((t) => /With so few countries/.test(t)) && tab(odd.four, 1).rows.some((r) => r[0] === 'Peru' && r.slice(1).every((c) => c === '–|')), 'fuller results: with four countries the sentence about few countries is gone, and a country with no result yet has "–"');
+    check(tab(odd.four, 1).rows.length === 4 && tab(odd.four, 1).rows.some((r) => r[0] === 'Peru' && r.slice(1).every((c) => c === '–|')), 'fuller results: a fourth country, with no result yet, has a row of "–"');
     check(odd.loose.limits.length === 2 && /, no limit in the file: not crossed\.$/.test(odd.loose.limits[1].text), `fuller results: a limit the file gives no rate for is said by gsm's flag alone ("${(odd.loose.limits[1] || {}).text}")`);
+    const L = odd.limits;
+    check(L.on[1].text === 'Study Discontinuation Rate. 33.3% (81 of 243), limit 33.3%: crossed.' && L.on[1].dot === 'dot f2', `fuller results: a rate exactly on the limit, 81 of 243 against 25%, is crossed as gsm flags it ("${L.on[1].text}")`);
+    check(L.under[1].text === 'Study Discontinuation Rate. 13.5% (91 of 676), limit 13.5%: not crossed, but over the expected 10.0%.' && L.under[1].dot === 'dot f1', `fuller results: and 91 of 676 against 10%, which gsm does not flag as crossed, is not ("${L.under[1].text}")`);
+    check(/: crossed\.$/.test(L.none[0].text) && L.none[0].dot === 'dot f2' && /: not crossed, but over the expected 7\.0%\.$/.test(L.none[1].text) && L.none[1].dot === 'dot f1', 'fuller results: with no flag in the file, the page works out crossed and over the expected rate itself');
+    check(/no limit in the file: not crossed, but over the expected rate\.$/.test(odd.looseFirst.limits[1].text) && odd.looseFirst.limits[1].dot === 'dot f1', `fuller results: gsm's flag 1 is amber, and said without a number when the file has no expected rate ("${odd.looseFirst.limits[1].text}")`);
+    check(tab(odd.two, 0).heads.length === 10 && tab(odd.two, 0).heads[9] === 'SRS' && same(tab(odd.two, 0).rows.map((r) => r[9]), expected[2].sites.map((r) => r[8])), 'fuller results: with a second risk score in the file, the column shows only the rows of the metric it is named after');
+    const country = (x) => x.soft.find((t) => /country metrics/.test(t)) || '', SMALL = 'countries with each other, so with this few countries their scores stay small and seldom reach red.';
+    check([seen.fwd[2], odd.four].every((x) => country(x).endsWith(`The columns other than PK, IE and DTH90 compare ${SMALL} PK, IE and DTH90 hold each country to a fixed limit instead.`)) && country(odd.rates).endsWith(`The columns compare ${SMALL}`) && tab(odd.many, 1).rows.length >= 10 && country(odd.many).endsWith('country metrics.'), 'fuller results: the sentence on few countries names the columns that do not compare countries, only when the file has them, and is gone from ten countries up');
     // the page never scrolls sideways; the panel does, as it did for the site table
     const narrow = []; for (const [width, height] of [[1280, 810], [390, 844]]) { await gp.setViewportSize({ width, height }); await gp.evaluate(async (d) => { await window.__fx.open(); window.__sim.seek(d); window.__sim.tab = 'week'; window.__sim.render(); }, dayOf(reviews[2].date)); await gp.waitForTimeout(150);
       narrow.push({ width, page: await gp.evaluate(() => window.__fx.read().wide), parts: await gp.evaluate(() => window.__fx.read().tables.length + window.__fx.read().limits.length) }); }
@@ -396,6 +414,8 @@ try {
     const off = drawn.filter((d) => d.dots !== d.wantDots || d.boxes !== d.wantBoxes), left = drawn.find((d) => d.id === 'Analysis_kri0006' && d.site === 'SITE8554');
     check(drawn.length === 16 && !off.length, `a metric over time: every dot and box is a score gsm gave, on ${drawn.length} charts` + (off.length ? ` (${off.length} charts draw others: ${off[0].id} has ${off[0].boxes} values in its boxes for ${off[0].wantBoxes} scores)` : ''));
     check(left.dots === 1 && left.boxes === 1 && left.rows === 43, `a metric over time: site 8554's leaving rate has its one score as one dot, and no zero for the ${left.rows - 1} rows with none (${left.dots} drawn)`);
+    const sub = await gp.evaluate(() => { window.__sim.openViz('trend', 'Analysis_kri0006', { site: 'SITE8554' }); return document.getElementById('vizSub').textContent; });
+    check(/the boxes are all sites, site 8554 is picked out$/.test(sub), 'a metric over time: the line over the chart says the site is picked out, not that it is a line');
     // the chart of one review: a row with no count has no dot either
     const gap = await gp.evaluate(() => {
       const sim = window.__sim, R = sim.S.gsm.results, r = R.find((x) => x.MetricID === 'Analysis_kri0001'), was = r.Numerator; r.Numerator = null;
