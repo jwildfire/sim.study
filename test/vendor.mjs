@@ -87,9 +87,9 @@ check(trees.size === 1, `every study.machine file comes from one tree (${[...tre
   const versions = new Set(files.filter(isSM).map((e) => e.version));
   check(need.every((f) => files.some((e) => e.file === f)) && versions.size === 1, `the portfolio, views and both adapters the page imports are listed, all of study.machine ${[...versions].join(', ')}`);
 }
-// study.machine is pinned to v0.3.2: every entry names that tag, commit and tree, and each file's git blob id is the one at that tag.
+// study.machine is pinned to v0.3.4: every entry names that tag, commit and tree, and each file's git blob id is the one at that tag.
 {
-  const PIN = { version: '0.3.2', tag: 'v0.3.2', commit: '4e1f260a4076ec18531b277dd57f5c06ef662f98', tree: 'be49c8a1865baeb0eb33ec99d62f866d155c2634' };
+  const PIN = { version: '0.3.4', tag: 'v0.3.4', commit: '64e3906e1abd6d3f92bdcc5b92d61e8e3977ba27', tree: '22e2b438979ba38dc1c7b1cc35e7b36a35a5cc86' };
   const sm = files.filter(isSM);
   check(sm.length > 0 && sm.every((e) => e.version === PIN.version && e.tag === PIN.tag && e.commit === PIN.commit && e.tree === PIN.tree), `every study.machine entry is pinned to ${PIN.tag}, commit ${PIN.commit.slice(0, 10)}, tree ${PIN.tree.slice(0, 10)}`);
   const gitBlob = (buf) => createHash('sha1').update(`blob ${buf.length}\0`).update(buf).digest('hex');

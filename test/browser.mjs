@@ -1558,6 +1558,39 @@ try {
         check(clean(seen), tag + 'no console error, no page error, no outside request' + (clean(seen) ? '' : ` (${told(seen)})`));
         await p.close();
       }
+      // The classic city colors a site's roof by its risk flag (study.machine 0.3.4). The test reads the view's words,
+      // not its pixels: an open site's key says "<n> enrolled, <color> flag", and the status line counts the colors.
+      // They must be the page's own flags (S.sites[i].flag, with a review in S.sites[i].kri), at the pilot's last
+      // review and at an earlier one, and the two reviews must differ.
+      {
+        const { p, seen } = await watched({ viewport: { width: 1280, height: 800 } });
+        await p.goto(server.url + '#about=off');
+        await ready(p); await staged(p, 'classic');
+        const reviews = await p.evaluate(() => { const sim = window.__sim; let k = 0; while (!sim.S.done && k++ < 3000) sim.tick(); return sim.S.reviews.map((r) => r.day); }); // the reviews are listed as the study plays
+        const last = reviews[reviews.length - 1], earlier = reviews[3];
+        const roofs = async (d) => {
+          await p.evaluate((n) => { window.__sim.seek(n); }, d);
+          await p.waitForFunction((n) => window.SimStudy.views.stage.day === n, d); await frames(p, 4);
+          return p.evaluate(() => {
+            const WORD = ['green', 'amber', 'red'], S = window.__sim.S;
+            const keys = [...document.querySelectorAll('.ss-view .sm-classic-key')].slice(0, S.sites.length).map((k) => k.textContent);
+            const want = [], shown = [];
+            S.sites.forEach((s, i) => {
+              if (!/: \d+ enrolled/.test(keys[i])) return; // only an open site is told by its flag
+              const m = /, (green|amber|red) flag$/.exec(keys[i]);
+              want.push(s.kri ? WORD[s.flag] : null); shown.push(m ? m[1] : null);
+            });
+            const status = document.querySelector('.ss-view .sm-classic-status').textContent;
+            const count = (list) => ['red', 'amber', 'green'].map((c) => [c, list.filter((x) => x === c).length]).filter((x) => x[1]).map((x) => x[1] + ' ' + x[0]).join(', ');
+            return { want, shown, said: (/Site flags: ([^.]*)\./.exec(status) || [])[1] || '', counted: count(want), day: S.day };
+          });
+        };
+        const a = await roofs(last), b = await roofs(earlier);
+        check(a.want.length >= 4 && a.want.some((w) => w === 'amber') && a.shown.join() === a.want.join() && a.said === a.counted, `classic city: at the last review (day ${a.day}) the sites' flags in the view (${a.shown.join(', ')}; says "${a.said}") are the page's own (${a.want.join(', ')})`);
+        check(b.want.length >= 2 && b.shown.join() === b.want.join() && b.said === b.counted && b.want.join() !== a.want.slice(0, b.want.length).join(), `classic city: at an earlier review (day ${b.day}) they are the earlier flags (${b.shown.join(', ')}; says "${b.said}")`);
+        check(clean(seen), 'classic city: roof flags: no console error, no page error, no outside request' + (clean(seen) ? '' : ` (${told(seen)})`));
+        await p.close();
+      }
       // Opening and closing the study view leaves the stage whole: study.builder's own .sv rules must not reach the
       // stage's view (with study.builder 0.9.0 and a shared name, the view shrank to nothing until a reload).
       for (const id of ['classic', 'portfolio']) {
