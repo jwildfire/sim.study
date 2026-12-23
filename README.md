@@ -12,7 +12,7 @@ the analysis comes out. It is drawn as a small city, with the sites around a spo
 
 *Orange shows you round: 44 seconds from the first site opening to the results by arm. The stickers of Orange the cat are from Jeremy Wildfire's [R/Pharma 2026 keynote](https://jwildfire.github.io/keynote/). The clip is recorded from the page itself by [`docs/demo/record.mjs`](docs/demo/record.mjs); only the cursor, the orange rings and the captions are drawn over it.*
 
-Status: v0.10.4, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
+Status: v0.10.5, a prototype. Every row is synthetic. Nothing here is qualified, and nothing here is a
 submission.
 
 ## What it does
@@ -39,7 +39,10 @@ submission.
 - **HQ: a study overview.** A table of counts that moves with the clock (screened, enrolled, sites open, visits,
   adverse events, deviations, who left), each with a bar for what it gained in every week; then
   study.builder's facts for the study, and its full study view (every layer, table and participant) one press away.
+  A study built from a protocol also shows the protocol's title, visit schedule, objectives and endpoints.
 - **Data hub: daily raw data cuts.** The rows of each raw table that are dated today, and to date.
+- **Data cleaning: queries.** On a study with query, data-entry and data-change tables: queries raised, closed and open,
+  with each row counted on the day it could first exist. A study without them says so.
 - **Monitoring: weekly operational snapshots.** Enrollment against plan, screening and discontinuations.
 - **Monitoring: risk-based quality monitoring.** Each month's review of every site on eight metrics, with
   amber and red flags. A site's roof in the city is its risk color.
