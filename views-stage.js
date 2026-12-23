@@ -11,7 +11,7 @@
    over the stage (its caption, the View menu, Full screen) is the page's; this module writes the caption while a view
    is up. */
 
-import { createPortfolio } from './portfolio-host.js?v=0.10.3';
+import { createPortfolio } from './portfolio-host.js?v=0.10.4';
 import { mountView } from './vendor/study.machine/views/index.js';
 import { createStage as createViewStage, computeFit, STAGE_WIDTH, STAGE_HEIGHT } from './vendor/study.machine/core/stage.js';
 import { fromStudyBuilder } from './vendor/study.machine/adapter/studybuilder.js';
