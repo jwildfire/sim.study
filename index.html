@@ -147,10 +147,23 @@
   .ss button.inf { background:none; border:0; padding:0; margin:-5px 0 0; color:var(--navy); cursor:pointer; line-height:0; } .ss button.inf svg.i { width:13px; height:13px; }
   .ss button.inf:focus-visible { outline:2px solid var(--navy); outline-offset:1px; }
   #gh { display:inline-flex; align-items:center; color:var(--dk); padding:2px; margin-left:2px; flex:none; } #gh:hover { color:var(--navy); } #gh:focus-visible { outline:2px solid var(--navy); outline-offset:2px; }
-  #vizBody.about { max-width:700px; } #vizBody.about h3 { margin:1.1rem 0 .3rem; font:700 12px/1.3 var(--mono); text-transform:uppercase; letter-spacing:.06em; color:#444; }
-  #vizBody.about .lead { font-size:1.25rem; font-weight:700; margin:0 0 .5rem; } #vizBody.about a { color:var(--navy); }
-  .cando { list-style:none; margin:.5rem 0 .9rem; padding:0; } .cando li { display:flex; gap:.6rem; margin:.3rem 0; }
-  .cando i { font-style:normal; font-weight:700; width:1.1rem; text-align:center; flex:none; } .cando .yes i { color:var(--good); } .cando .no i { color:var(--bad); } .cando .no { color:#555; }
+  /* About: the panel is measured, not the window, since the stage beside it can be narrow on a wide screen. */
+  #vizBody.about { container:about / inline-size; padding:14px 16px; }
+  #vizBody.about > * { max-width:860px; }
+  #vizBody.about h3 { margin:1.3rem 0 .5rem; font:700 14px/1.3 var(--mono); color:var(--navy); }
+  #vizBody.about .lead { font-size:1.4rem; line-height:1.2; font-weight:700; margin:0 0 .5rem; text-wrap:balance; } #vizBody.about a { color:var(--navy); }
+  .about-go { display:flex; flex-wrap:wrap; gap:8px; align-items:center; } .about-go button { min-height:36px; }
+  .made { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:1fr 1.2fr 1.2fr 1fr; gap:22px; }
+  .made li { position:relative; padding:8px 10px; border:2px solid var(--k); background:var(--f); }
+  .made b, .made span, .made a { display:block; } .made a { font:600 13px/1.3 var(--mono); padding:5px 0; }
+  .made li + li::before { content:""; position:absolute; left:-18px; top:calc(50% - 7px); border:solid transparent; border-width:7px 0 7px 10px; border-left-color:#444; }
+  .made-sim { --k:#4e7e31; --f:#eaf2e5; } .made-build { --k:#6a5cab; --f:#efedfa; } .made-draw { --k:#2170a8; --f:#e5f0fa; } .made-play { --k:#8f5a00; --f:#f8efe0; }
+  .works { width:100%; border-collapse:collapse; } .works th, .works td { text-align:left; vertical-align:top; font-weight:400; padding:6px 10px 6px 0; border-bottom:1px solid #d9d4c5; }
+  .works th { font-weight:700; } .works tbody th { width:7rem; } .works td.not { width:36%; color:#7a2d27; }
+  @container about (max-width:620px) {
+    .made { grid-template-columns:1fr; } .made li + li::before { left:calc(50% - 7px); top:-17px; border-width:10px 7px 0; border-color:#444 transparent transparent; }
+    .works { font-size:14px; } .works tbody th { width:5.6rem; }
+  }
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
   #pickMenu { position:fixed; z-index:20; overflow:auto; padding:3px; font:12px/1.35 var(--mono); color:var(--ink); box-shadow:3px 4px 0 rgba(0,0,0,.35); }
   #pickMenu .pick-host { margin:0; max-width:none; background:var(--paper); border:2px solid; border-color:var(--lo) var(--hi) var(--hi) var(--lo); }
@@ -284,7 +297,7 @@
   </defs>
 </svg>
 <header id="bar" class="bevel ss">
-  <h1>SIM STUDY<button id="info" class="inf" type="button" aria-label="What is simstudy?" title="What is simstudy?"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg></button></h1>
+  <h1>SIM STUDY<button id="info" class="inf" type="button" aria-label="What is Sim Study?" title="What is Sim Study?"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg></button></h1>
   <span class="br br1" aria-hidden="true"></span>
   <span id="pickLabel" class="tag" aria-hidden="true">STUDY</span>
   <button id="pick" class="menu" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="pickMenu" aria-label="Study" title="Choose a study from study.builder's portfolio, or the made-up trial"><span class="t" id="pickName">…</span><span aria-hidden="true">▾</span></button>
@@ -330,27 +343,27 @@
 <script src="vendor/study.builder/study.builder.js?v=0.9.0"></script>
 <script src="vendor/safety.viz/safety.viz.js?v=1.14.0"></script>
 <script src="vendor/gsm.viz/index.js?v=2.4.1"></script>
-<script src="data/cdisc-pilot-protocol.study.js?v=0.10.3"></script>
+<script src="data/cdisc-pilot-protocol.study.js?v=0.10.4"></script>
 <!-- These scripts change together: the version on each makes a browser fetch them together, so a page never mixes
      ui.js's day bar with a cached copy of an older built.js. -->
-<script src="sim.js?v=0.10.3"></script>
-<script src="built.js?v=0.10.3"></script>
-<script src="scenario.js?v=0.10.3"></script>
-<script src="scenarios/hys-law-first-look.js?v=0.10.3"></script>
-<script src="scenarios/ae-explorer-first-read.js?v=0.10.3"></script>
-<script src="scenarios/quiet-site.js?v=0.10.3"></script>
-<script src="scenarios/review-cycle.js?v=0.10.3"></script>
-<script src="scenarios/read-the-chart.js?v=0.10.3"></script>
-<script src="scenarios/rare-event-low-flag.js?v=0.10.3"></script>
-<script src="scenarios/big-site-deviations.js?v=0.10.3"></script>
-<script src="scenarios/lab-abnormalities-accrue.js?v=0.10.3"></script>
-<script src="scenarios/lab-boxes-over-time.js?v=0.10.3"></script>
-<script src="scenarios/three-who-left.js?v=0.10.3"></script>
-<script src="scenarios/events-before-day-one.js?v=0.10.3"></script>
-<script src="scenarios/course.js?v=0.10.3"></script>
-<script src="ui.js?v=0.10.3"></script>
+<script src="sim.js?v=0.10.4"></script>
+<script src="built.js?v=0.10.4"></script>
+<script src="scenario.js?v=0.10.4"></script>
+<script src="scenarios/hys-law-first-look.js?v=0.10.4"></script>
+<script src="scenarios/ae-explorer-first-read.js?v=0.10.4"></script>
+<script src="scenarios/quiet-site.js?v=0.10.4"></script>
+<script src="scenarios/review-cycle.js?v=0.10.4"></script>
+<script src="scenarios/read-the-chart.js?v=0.10.4"></script>
+<script src="scenarios/rare-event-low-flag.js?v=0.10.4"></script>
+<script src="scenarios/big-site-deviations.js?v=0.10.4"></script>
+<script src="scenarios/lab-abnormalities-accrue.js?v=0.10.4"></script>
+<script src="scenarios/lab-boxes-over-time.js?v=0.10.4"></script>
+<script src="scenarios/three-who-left.js?v=0.10.4"></script>
+<script src="scenarios/events-before-day-one.js?v=0.10.4"></script>
+<script src="scenarios/course.js?v=0.10.4"></script>
+<script src="ui.js?v=0.10.4"></script>
 <!-- study.machine's views, at #<id>-view addresses: a module, so it runs after the scripts above. It imports
      views-stage.js with the same version, and that imports portfolio-host.js and portfolio-feed.js with it too. -->
-<script type="module" src="views.js?v=0.10.3"></script>
+<script type="module" src="views.js?v=0.10.4"></script>
 </body>
 </html>

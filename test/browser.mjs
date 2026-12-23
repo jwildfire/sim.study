@@ -691,7 +691,7 @@ try {
       // The deck: Restart, Back, Play, Forward, the readout, Speed, in that order, each with a name and a tooltip.
       const deck = await p.evaluate(() => [...document.querySelectorAll('#bar .deck > *')].map((n) => n.tagName === 'BUTTON' ? n.id + '=' + n.getAttribute('aria-label') + (n.title === n.getAttribute('aria-label') ? '' : ' (tooltip differs)') + (n.textContent.trim() ? ' (has words)' : '') + (n.querySelector('svg use') ? '' : ' (no icon)') : n.id));
       check(deck.join(' | ') === 'restart=Restart: back to day 0 | back=Back one day | play=Play | stepBtn=Forward one day | readout | speedBtn=Speed: 1 wk/s', `bar: the deck is icon keys in order, each named and with the same tooltip (${deck.join(' | ')})`);
-      const order = await p.evaluate(() => { const at = (el) => el.getBoundingClientRect().left; const $ = (id) => document.getElementById(id); return at($('info')) < at($('pick')) && at($('pick')) < at($('restart')) && at($('speedBtn')) < at($('gh')) && $('info').closest('h1') !== null && $('info').getAttribute('aria-label') === 'What is simstudy?' && !document.querySelector('#bar #viewPick, #bar #full, #bar #auto, #bar #fresh, #bar #date, #bar #money'); });
+      const order = await p.evaluate(() => { const at = (el) => el.getBoundingClientRect().left; const $ = (id) => document.getElementById(id); return at($('info')) < at($('pick')) && at($('pick')) < at($('restart')) && at($('speedBtn')) < at($('gh')) && $('info').closest('h1') !== null && $('info').getAttribute('aria-label') === 'What is Sim Study?' && !document.querySelector('#bar #viewPick, #bar #full, #bar #auto, #bar #fresh, #bar #date, #bar #money'); });
       check(order, 'bar: the title with its info icon, the Study button, the deck, then GitHub; no View menu, Full screen, New trial, Autopilot or second display in the bar');
       // The study's name in the button, on one line at 1280, for the pilot study and for a long name.
       const oneLine = () => p.evaluate(() => { const kids = [...document.getElementById('bar').children].filter((c) => c.getBoundingClientRect().height > 0 && getComputedStyle(c).display !== 'none'), mid = kids.map((c) => { const r = c.getBoundingClientRect(); return Math.round(r.top + r.height / 2); }); const t = document.querySelector('#pick .t'); return { rows: new Set(mid).size, h: Math.round(document.getElementById('bar').getBoundingClientRect().height), name: t.textContent, cut: t.scrollWidth > t.clientWidth, right: document.getElementById('gh').getBoundingClientRect().right <= innerWidth }; });
@@ -1282,6 +1282,36 @@ try {
         check(clean(seen), 'study view after a safety chart: no console error, no page error, no outside request' + (clean(seen) ? '' : ` (${told(seen)})`));
         await p.close();
       }
+    }
+    // About: the four steps with their packages, side by side on a wide panel and stacked on a narrow one, nothing wider
+    // than the panel, the table of what works, and its two buttons.
+    for (const [w, h, stacked] of [[1280, 800, false], [768, 1024, false], [390, 844, true]]) {
+      const { p, seen } = await watched({ viewport: { width: w, height: h } });
+      await p.goto(server.url + '#about=off'); await p.waitForFunction(() => window.__sim && window.__sim.S);
+      await p.click('#info'); await frames(p, 2);
+      const a = await p.evaluate(() => {
+        const b = document.getElementById('vizBody'), li = [...b.querySelectorAll('.made li')], tops = new Set(li.map((x) => Math.round(x.getBoundingClientRect().top)));
+        return { steps: li.map((x) => x.querySelector('b').textContent).join(' '), tops: tops.size, over: b.scrollWidth - b.clientWidth, rows: b.querySelectorAll('.works tbody tr').length,
+          links: [...b.querySelectorAll('a')].every((x) => /^https:/.test(x.href) && x.target === '_blank' && x.rel === 'noopener') };
+      });
+      check(a.steps === 'Simulate Build Draw Play' && a.rows === 5 && a.links, `About at ${w}: four steps in order, five rows of what works, links open outside the page`);
+      check(a.tops === (stacked ? 4 : 1) && a.over <= 0, `About at ${w}: the steps are ${stacked ? 'stacked' : 'side by side'} and nothing is wider than the panel (${a.tops} rows, ${a.over} over)`);
+      if (w === 1280) {
+        await p.click('#aboutCases'); await frames(p, 2);
+        check(await p.evaluate(() => document.getElementById('viz').hidden && !!document.querySelector('#panel .course')), 'About: Try a guided case closes the panel and opens Training');
+        await p.click('#info'); const day = await p.evaluate(() => window.__sim.S.day);
+        await p.click('#aboutGo');
+        check(await p.waitForFunction((d) => document.getElementById('viz').hidden && window.__sim.S.day > d, day, { timeout: 10000 }).then(() => true, () => false), 'About: Play closes the panel and the clock runs');
+        // The panel's own small charts: each was left blank when the list of charts was emptied after the panel was built.
+        await p.evaluate(() => window.__sim.seek(100)); await frames(p, 3); // Monitoring has no chart before its first snapshot, on day 7
+        for (const [id, name] of [['today', 'Data hub'], ['week', 'Monitoring'], ['safety', 'Safety']]) {
+          await p.click('#tab-' + id); await frames(p, 3);
+          const ink = await p.evaluate(() => [...document.querySelectorAll('#panel canvas.chart')].map((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) k++; return k; }));
+          check(ink.length > 0 && ink.every((k) => k > 500), `panel charts: every chart on the ${name} tab is drawn (${ink.join(', ')} pixels)`);
+        }
+      }
+      check(clean(seen), `About at ${w}: no console error, no page error, no outside request` + (clean(seen) ? '' : ` (${told(seen)})`));
+      await p.close();
     }
     // An address that names no view: the panel says so and lists the views; nothing is logged as an error.
     {
