@@ -4,7 +4,7 @@ tools/pilot-notes.mjs from these files of Sim Study (sha256, path). The helper c
 the notes; it runs nothing.
 sha256 9474c05b8a5f10b9d314592125cc55c7da2a9e9e09b0645be5c87a7dad12f768 data/cdisc-pilot-protocol.study.js
 sha256 bef830745975580d4c6e5eec16834339d79ef6d0473f317fe866836333a17187 vendor/study.builder/study.builder.js
-sha256 2d23aa014a0b01534fc6e6940e34a90b11c22b8d44b1f29a35b1dfd749fa7f3f vendor/study.machine/adapter/studybuilder.js
+sha256 ce4687e9e5632018f5f5844ea8649806e425e17b11a593fd95e44cb46491cc1b vendor/study.machine/adapter/studybuilder.js
 sha256 b4e93467c9af6a1a954ef01d036dd220241ae4056f46be7b2ec78c75bfe70e94 vendor/sim.data/prebuilt.json
 -->
 ## 2. The CDISC pilot study
