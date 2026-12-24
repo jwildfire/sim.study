@@ -123,7 +123,7 @@ SimStudy.scenario({
         { read: "state.filters.AESER", is: null },
         { read: "table.overall.total.n", is: 49 }
       ],
-      say: ["The filter is off again. Nausea is the most common single event: 12 of 57 participants."],
+      say: ["The filter is off again. Nausea is the most common single event, tied with fatigue: 12 of 57 participants each."],
       ask: {
         question: "Can you say the drug causes nausea?",
         choices: [

@@ -1,3 +1,48 @@
+# sim.study v0.11.0
+
+**See it:** [Sim Study](https://jwildfire.github.io/sim.study/): press Play and watch the site roofs. Then open the case [Three who left](https://jwildfire.github.io/sim.study/#scenario=three-who-left) for its chart over time.
+
+A site's roof shows its risk color in the Classic city, and a chart over time no longer draws a missing score as 0. Monitoring is ready for study files that carry gsm's results by country, its site risk score and its study limits. No study on the page has those yet.
+
+## What was wrong
+
+- **Gray roofs.** The Classic city, the view the page opens with, left every site's roof gray, whatever gsm's review said.
+- **Scores that were not there.** A chart of a metric over time drew a site with no score at 0. On the pilot's study discontinuation rate, 42 of the 43 values drawn were such zeros.
+- **One sentence in a case.** "First read of the adverse event table" called nausea the most common event. It is tied with fatigue, at 12 of 57 participants each, and the step now says so.
+
+## What's new
+
+- **Roofs in risk colors.** study.machine 0.3.4 colors a roof green, amber or red by gsm's latest review of the site. The status line and each site's label for a screen reader say the color too. A site gsm has not reviewed stays gray.
+- **Only real scores.** A chart over time has a dot or a box only where gsm gave a score. The case "Three who left" used to explain the zeros; two of its texts now describe the one dot that is there. Its questions, answers and checked numbers are the same.
+- **Country risk.** For a study file with gsm's country metrics, Monitoring adds a table with a row for each country and a column for each metric. A column head opens gsm.viz's chart by country.
+- **Site risk score.** For a file that has it, it is the last column of the site table, from 0 to 100, higher for more risk.
+- **Study limits.** For a file with gsm's study limits, a line for each: the study's rate, the limit, and whether it is crossed. gsm's own flag decides that.
+
+## Good to know
+
+- Country risk, the site risk score and study limits show only for a study built with gsm's full results. The built-in pilot and the ready-made studies on study.builder's list were built before that, so none of them shows these parts today. Their Monitoring tab reads as before.
+- Roof colors, the news and the counts of red and amber sites come from gsm's site metrics alone, with or without the fuller results.
+- The file does not hold a study limit itself. The page works it out with gsm.qtl's formula, from the expected rate in the file and the number of participants.
+- gsm also has a metric for each participant. The page does not show it.
+
+## Network and storage
+
+- Nothing new: no new request, font, tracker or storage.
+- Every script's version moved to 0.11.0, and the portfolio stylesheet's to 0.3.4. The copied study.machine modules still load at plain addresses, as before. A browser that opened the page in the ten minutes before the update can hold old and new copies side by side. Until the old ones expire, roofs can stay gray, or the page can show its own built-in city, with roofs in risk colors, and none of the views in the View menu.
+
+## Checked
+
+- `node test/browser.mjs`: 553 checks pass, none fail. `node test/browser.mjs --offline`: 560 checks pass, none fail, the portfolio checks included.
+- New checks on a small study cut from one built with gsm's full results: the country table, the risk score and the study limits match the file's own rows at each of three reviews, playing forward, going back and jumping. A rate exactly on its limit reads as gsm flags it, HTML in a name shows as text, and the same file without these results shows the site table alone.
+- New checks on the pilot: every dot and box on 16 charts over time is a score gsm gave, and the roof colors match the page's own flags at the last review and at an earlier one.
+- The side panel of the pilot, and of copies of the 11 ready-made studies, was compared with 0.10.5 through each whole study: Monitoring every day, the other departments and HQ every 15 days. Nothing differs.
+- `node test/vendor.mjs`: 71 checks pass. `node test/viz-skill.mjs`: 37 pass. `node test/portfolio.mjs`: 8 tests pass.
+- Screenshots at 1280 and 390 wide were looked at by eye: the city and Monitoring on the pilot, and the new parts on a study that has them.
+
+## Not checked
+
+- Real phones and tablets, Safari, Firefox, a screen reader in use, and the copy on GitHub Pages.
+
 # sim.study v0.10.5
 
 **See it:** [Sim Study](https://jwildfire.github.io/sim.study/): in the Study list, pick "CDISC pilot protocol, for monitoring", press Play and open Data cleaning. Then open HQ on the pilot for its protocol.
